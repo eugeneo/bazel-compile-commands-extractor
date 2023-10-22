@@ -153,35 +153,34 @@ bool operator==(const Tensor<V, Dim, Dims...>& t1,
   return std::equal(t1.begin(), t1.end(), t2.begin(), t2.end());
 }
 
-// 2d
-template <typename V1, size_t Dim1, size_t Dim2, typename V2, size_t Dim3>
-auto operator*(const Tensor<V1, Dim1, Dim2>& t1,
-               const Tensor<V2, Dim2, Dim3>& t2)
-    -> Tensor<decltype(V1() * V2()), Dim1, Dim3> {
-  Tensor<decltype(V1() * V2()), Dim1, Dim3> result;
+// Matrix x Matrix
+template <typename V1, typename V2, size_t CommonDim, size_t Dim1, size_t Dim2>
+auto operator*(const Tensor<V1, Dim1, CommonDim>& t1,
+               const Tensor<V2, CommonDim, Dim2>& t2)
+    -> Tensor<decltype(V1() * V2()), Dim1, Dim2> {
+  Tensor<decltype(V1() * V2()), Dim1, Dim2> result;
+  auto t = Transpose(t2);
   for (size_t i = 0; i < Dim1; ++i) {
-    for (size_t j = 0; j < Dim3; ++j) {
-      for (size_t k = 0; k < Dim2; ++k) {
-        result[i][j] += t1[i][k] * t2[k][j];
-      }
+    for (size_t j = 0; j < Dim2; ++j) {
+      result[i][j] = t1[i] * t[j];
     }
   }
   return result;
 }
 
+// Matrix x Vector
 template <typename V1, size_t Dim1, size_t Dim2, typename V2>
 auto operator*(const Tensor<V1, Dim1, Dim2>& t1, const Tensor<V2, Dim2>& t2)
     -> Tensor<decltype(V1() * V2()), Dim1> {
   Tensor<decltype(V1() * V2()), Dim1> result;
   for (size_t i = 0; i < Dim1; ++i) {
-    for (size_t k = 0; k < Dim2; ++k) {
-      result[i] += t1[i][k] * t2[k];
-    }
+    result[i] += t1[i] * t2;
   }
   return result;
 }
 
-template <typename V1, size_t Dim, typename V2>
+// Vector x Vector
+template <typename V1, typename V2, size_t Dim>
 auto operator*(const Tensor<V1, Dim>& t1, const Tensor<V2, Dim>& t2)
     -> decltype(V1() * V2()) {
   decltype(V1() * V2()) result = decltype(V1() * V2())();
