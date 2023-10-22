@@ -1,21 +1,9 @@
-#include <array>
-#include <cstddef>
-#include <initializer_list>
-#include <span>
 #include <string>
-#include <string_view>
-#include <vector>
 
-#include "absl/log/globals.h"
-#include "absl/log/initialize.h"
-#include "absl/log/log.h"
 #include "absl/strings/str_format.h"
-
-#include "gtest/gtest.h"
 
 namespace uchen {
 namespace {
-
 template <size_t Dim, size_t... Dims>
 struct DimensionsString {
   std::string operator()() const {
@@ -27,10 +15,19 @@ template <size_t Dim>
 struct DimensionsString<Dim> {
   std::string operator()() const { return absl::StrFormat("%ld", Dim); }
 };
+}  // namespace
 
 template <typename V, size_t Dim, size_t... Dims>
 class Tensor {
  public:
+  using iterator = typename std::array<Tensor<V, Dims...>, Dim>::iterator;
+  using const_iterator =
+      typename std::array<Tensor<V, Dims...>, Dim>::const_iterator;
+  using reverse_iterator =
+      typename std::array<Tensor<V, Dims...>, Dim>::reverse_iterator;
+  using const_reverse_iterator =
+      typename std::array<Tensor<V, Dims...>, Dim>::const_reverse_iterator;
+
   constexpr Tensor() = default;
 
   constexpr Tensor(std::initializer_list<Tensor<V, Dims...>> values) {
@@ -65,6 +62,19 @@ class Tensor {
     return result + "}";
   }
 
+  iterator begin() { return values_.begin(); }
+  iterator end() { return values_.end(); }
+  const_iterator begin() const { return values_.begin(); }
+  const_iterator end() const { return values_.end(); }
+  const_iterator cbegin() const { return values_.cbegin(); }
+  const_iterator cend() const { return values_.cend(); }
+  reverse_iterator rbegin() { return values_.rbegin(); }
+  reverse_iterator rend() { return values_.rend(); }
+  const_reverse_iterator rbegin() const { return values_.rbegin(); }
+  const_reverse_iterator rend() const { return values_.rend(); }
+  const_reverse_iterator crbegin() const { return values_.crbegin(); }
+  const_reverse_iterator crend() const { return values_.crend(); }
+
  private:
   std::array<Tensor<V, Dims...>, Dim> values_;
 };
@@ -72,6 +82,12 @@ class Tensor {
 template <typename V, size_t Dim>
 class Tensor<V, Dim> {
  public:
+  using iterator = typename std::array<V, Dim>::iterator;
+  using const_iterator = typename std::array<V, Dim>::const_iterator;
+  using reverse_iterator = typename std::array<V, Dim>::reverse_iterator;
+  using const_reverse_iterator =
+      typename std::array<V, Dim>::const_reverse_iterator;
+
   constexpr Tensor() {
     for (size_t i = 0; i < Dim; ++i) {
       values_[i] = 0;
@@ -113,6 +129,19 @@ class Tensor<V, Dim> {
     return result + "}";
   }
 
+  iterator begin() { return values_.begin(); }
+  iterator end() { return values_.end(); }
+  const_iterator begin() const { return values_.begin(); }
+  const_iterator end() const { return values_.end(); }
+  const_iterator cbegin() const { return values_.cbegin(); }
+  const_iterator cend() const { return values_.cend(); }
+  reverse_iterator rbegin() { return values_.rbegin(); }
+  reverse_iterator rend() { return values_.rend(); }
+  const_reverse_iterator rbegin() const { return values_.rbegin(); }
+  const_reverse_iterator rend() const { return values_.rend(); }
+  const_reverse_iterator crbegin() const { return values_.crbegin(); }
+  const_reverse_iterator crend() const { return values_.crend(); }
+
  private:
   std::array<V, Dim> values_;
 };
@@ -120,41 +149,7 @@ class Tensor<V, Dim> {
 template <typename V, size_t Dim, size_t... Dims>
 bool operator==(const Tensor<V, Dim, Dims...>& t1,
                 const Tensor<V, Dim, Dims...>& t2) {
-  for (size_t i = 0; i < Dim; ++i) {
-    if (t1[i] != t2[i]) return false;
-  }
-  return true;
+  return std::equal(t1.begin(), t1.end(), t2.begin(), t2.end());
 }
 
-TEST(Tensor, Basic1D) {
-  Tensor<float, 3> tensor{1.f, 2.f};
-  EXPECT_EQ(tensor[0], 1);
-  EXPECT_EQ(tensor[1], 2);
-  EXPECT_EQ(tensor[2], 0.f);
-  EXPECT_EQ(tensor.size(), 3);
-  EXPECT_EQ(absl::StrFormat("%v", tensor), "Tensor(3){1.0000, 2.0000, 0.0000}");
-  Tensor<float, 3> other{1.f, 2.f, 0.f};
-  EXPECT_EQ(tensor, other);
-}
-
-TEST(Tensor, Basic3D) {
-  Tensor<float, 4, 3, 2> tensor({{{1.f, 2.f}, {3.f, 4.f}}, {{5.f}, {6.f}}});
-  EXPECT_EQ(tensor[0][0][1], 2.f);
-  Tensor<float, 2> expected{6.f, 0.f};
-  EXPECT_EQ(tensor[1][1], expected) << absl::StrFormat("%v", tensor[1][1]);
-  EXPECT_EQ(absl::StrFormat("%v", tensor),
-            "Tensor(4, 3, 2){"
-            "{{1.0000, 2.0000}, {3.0000, 4.0000}, {0.0000, 0.0000}}, "
-            "{{5.0000, 0.0000}, {6.0000, 0.0000}, {0.0000, 0.0000}}, "
-            "{{0.0000, 0.0000}, {0.0000, 0.0000}, {0.0000, 0.0000}}, "
-            "{{0.0000, 0.0000}, {0.0000, 0.0000}, {0.0000, 0.0000}}}");
-}
-}  // namespace
 }  // namespace uchen
-
-int main() {
-  absl::InitializeLog();
-  absl::SetStderrThreshold(absl::LogSeverity::kInfo);
-  ::testing::InitGoogleTest();
-  return RUN_ALL_TESTS();
-}
