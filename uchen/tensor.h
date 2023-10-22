@@ -201,4 +201,7 @@ Tensor<V, Dim2, Dim1> Transpose(const Tensor<V, Dim1, Dim2>& t) {
   return result;
 }
 
+template <size_t... Dims>
+using FloatTensor = Tensor<float, Dims...>;
+
 }  // namespace uchen
