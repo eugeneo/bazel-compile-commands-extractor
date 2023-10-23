@@ -1,7 +1,13 @@
+#ifndef UCHEN_TENSOR_H_
+
+#define UCHEN_TENSOR_H_
+
 #include <cstddef>
 #include <string>
 
 #include "absl/strings/str_format.h"
+
+#include "uchen/value_holder.h"
 
 namespace uchen {
 namespace {
@@ -16,6 +22,7 @@ template <size_t Dim>
 struct DimensionsString<Dim> {
   std::string operator()() const { return absl::StrFormat("%ld", Dim); }
 };
+
 }  // namespace
 
 template <typename V, size_t Dim, size_t... Dims>
@@ -205,3 +212,5 @@ template <size_t... Dims>
 using FloatTensor = Tensor<float, Dims...>;
 
 }  // namespace uchen
+
+#endif  // UCHEN_TENSOR_H_
