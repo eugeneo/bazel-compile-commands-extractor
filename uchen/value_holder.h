@@ -23,7 +23,12 @@ struct HolderTraits<Dim> {
 template <typename V, size_t... Dims>
 class ValueHolder {
  public:
-  constexpr ValueHolder() = default;
+  constexpr ValueHolder() {
+    for (size_t i = 0; i < values_.size(); ++i) {
+      values_[i] = V();
+    }
+  }
+
   constexpr ValueHolder(std::initializer_list<V> values) {
     size_t i = 0;
     for (const V& init : values) {
@@ -88,6 +93,21 @@ struct Ops<Va, D> {
   static Va& Item(std::span<Va, D> store, size_t i) {
     DCHECK(i < store.size());
     return store[i];
+  }
+};
+
+template <typename V>
+struct Ops2 {};
+
+template <typename Va, size_t... Dims>
+struct Ops2<ValueHolder<Va, Dims...>> {
+  static auto Item(ValueHolder<Va, Dims...>& store, size_t i)
+      -> decltype(Ops<Va, Dims...>::Item(store.store(), i)) {
+    return Ops<Va, Dims...>::Item(store.store(), i);
+  }
+
+  static size_t Size(const ValueHolder<Va, Dims...>& store) {
+    return store.size();
   }
 };
 
