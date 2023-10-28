@@ -1,34 +1,44 @@
 #include "uchen/value_holder.h"
 
+#include <cstddef>
+#include <type_traits>
+#include <vector>
+
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
+#include "absl/log/log.h"
+#include "absl/strings/str_format.h"
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 
 namespace uchen {
 namespace {
-TEST(ValueHolder, Holder1D) {
-  internal::ValueHolder<float, 4> holder{1.f, 2.f, 3.f};
-  using Ops = internal::Ops<float, 4>;
-  EXPECT_EQ(holder.size(), 4);
-  EXPECT_EQ(Ops::Item(holder.store(), 2), 3.f);
-  EXPECT_EQ(Ops::Item(holder.store(), 3), 0.f);
-  Ops::Item(holder.store(), 3) = 42;
-  EXPECT_EQ(holder.store()[3], 42.f);
+
+TEST(ValueHolderTest, SingleDimension) {
+  internal::ValueHolder<float, 4> holder({1, 2, 3, 4, 5});
+  holder[0] = 42;
+  holder.item({2}) = 45;
+  EXPECT_EQ(holder[0], 42);
+  EXPECT_EQ(holder[1], 2);
+  EXPECT_EQ(holder[2], 45);
 }
 
-TEST(ValueHolder, Holder2D) {
-  internal::ValueHolder<float, 2, 3> holder{1.f, 2.f, 3.f, 4.f, 5.f, 6.f};
-  using Ops = internal::Ops<float, 2, 3>;
-  EXPECT_EQ(holder.size(), 2);
-  EXPECT_EQ(Ops::Item(holder.store(), 0).size(), 3);
-  float v =
-      internal::Ops<float, 3>::Item(Ops::Item(holder.store(), 1).store(), 1);
-  EXPECT_EQ(v, 5.f);
-  internal::Ops<float, 3>::Item(Ops::Item(holder.store(), 1).store(), 1) = 42;
-  EXPECT_THAT(holder.store(),
-              ::testing::ElementsAre(1.f, 2.f, 3.f, 4.f, 42.f, 6.f));
+TEST(ValueHolderTest, ThreeDimensions) {
+  internal::ValueHolder<float, 2, 3, 4> holder = {{{29, 3}, {4, 42}}, {{5}}};
+  holder[1][2][3] = 88;
+  std::map<std::array<size_t, 3>, float> expected = {
+      {{{0, 0, 0}}, 29}, {{{0, 0, 1}}, 3},  {{{0, 1, 0}}, 4},
+      {{{1, 0, 0}}, 5},  {{{0, 1, 1}}, 42}, {{1, 2, 3}, 88}};
+  for (size_t i = 0; i < 2; ++i) {
+    for (size_t j = 0; j < 3; ++j) {
+      for (size_t k = 0; k < 4; ++k) {
+        std::array<size_t, 3> index = {i, j, k};
+        EXPECT_EQ(holder[i][j][k], expected[index])
+            << absl::StreamFormat("(%ld, %ld, %ld)", i, j, k);
+      }
+    }
+  }
 }
 
 }  // namespace

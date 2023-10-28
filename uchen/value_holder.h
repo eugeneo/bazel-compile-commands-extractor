@@ -3,114 +3,134 @@
 
 #include <array>
 #include <cstddef>
+#include <initializer_list>
 #include <span>
+#include <type_traits>
 
 #include "absl/log/check.h"
 
 namespace uchen::internal {
-template <size_t Dim, size_t... Dims>
-struct HolderTraits {
-  constexpr static size_t size() { return Dim; }
-  constexpr static size_t store_size() { return Dim * (Dims * ...); }
-};
+namespace {
 
-template <size_t Dim>
-struct HolderTraits<Dim> {
-  constexpr static size_t size() { return Dim; }
-  constexpr static size_t store_size() { return Dim; }
-};
+template <typename T, size_t Dim, size_t... Dims>
+struct Initter {
+  using InitList =
+      std::initializer_list<typename Initter<T, Dims...>::InitList>;
 
-template <typename V, size_t... Dims>
-class ValueHolder {
- public:
-  constexpr ValueHolder() {
-    for (size_t i = 0; i < values_.size(); ++i) {
-      values_[i] = V();
-    }
-  }
-
-  constexpr ValueHolder(std::initializer_list<V> values) {
+  static void Init(std::vector<T>& data, size_t start, const InitList& init) {
     size_t i = 0;
-    for (const V& init : values) {
-      values_[i++] = init;
-      if (i == values_.size()) break;
-    }
-    for (; i < values_.size(); ++i) {
-      values_[i] = 0;
+    for (const auto& item : init) {
+      Initter<T, Dims...>::Init(data, start + (i * (Dims * ...)), item);
+      if (++i == Dim) break;
     }
   }
-
-  size_t size() const { return internal::HolderTraits<Dims...>::size(); }
-
-  std::span<V, internal::HolderTraits<Dims...>::store_size()> store() {
-    return values_;
-  }
-
- private:
-  std::array<V, internal::HolderTraits<Dims...>::store_size()> values_;
 };
 
-template <typename V, size_t Dim, size_t... Dims>
+template <typename T, size_t Dim>
+struct Initter<T, Dim> {
+  using InitList = std::initializer_list<T>;
+
+  static void Init(std::vector<T>& data, size_t index, const InitList& init) {
+    size_t i = 0;
+    for (const auto& item : init) {
+      data[index + i] = std::move(item);
+      if (++i == Dim) break;
+    }
+  }
+};
+
+template <size_t PathLen, size_t TensorDims, typename Store>
+class View;
+
+template <bool V, size_t PathLen, size_t TensorDims, typename Store>
+struct ValueGetter {
+  using ItemType = View<PathLen, TensorDims, Store>;
+  static ItemType value(Store* values,
+                        const std::array<size_t, PathLen>& index);
+};
+
+template <size_t PathLen, size_t TensorDims, typename Store>
+struct ValueGetter<true, PathLen, TensorDims, Store> {
+  using ItemType = typename Store::ValueType&;
+  static ItemType& value(Store* store,
+                         const std::array<size_t, PathLen>& index) {
+    return store->item(index);
+  }
+};
+
+template <size_t PathLen, size_t TensorDims, typename Store>
 class View {
  public:
-  using Store = std::span<V, Dim*(Dims*...)>;
-  explicit View(Store store) : store_(store) {}
+  using Getter =
+      ValueGetter<PathLen + 1 == TensorDims, PathLen + 1, TensorDims, Store>;
+  using ValueType = typename Store::ValueType;
 
-  Store store() { return store_; }
+  View(std::array<size_t, PathLen> path, Store* store)
+      : path_(path), store_(store) {}
 
-  size_t size() const { return Dim; }
+  typename Getter::ItemType operator[](size_t i) {
+    std::array<size_t, PathLen + 1> new_path;
+    for (size_t j = 0; j < PathLen; ++j) {
+      new_path[j] = path_[j];
+    }
+    new_path[PathLen] = i;
+    return Getter::value(store_, new_path);
+  }
 
  private:
-  Store store_;
+  std::array<size_t, PathLen> path_;
+  Store* store_;
 };
 
-template <typename V, size_t Dim>
-class View<V, Dim> {
+template <bool V, size_t PathLen, size_t TensorDims, typename Store>
+View<PathLen, TensorDims, Store>
+ValueGetter<V, PathLen, TensorDims, Store>::value(
+    Store* values, const std::array<size_t, PathLen>& index) {
+  return View<PathLen, TensorDims, Store>(index, values);
+}
+
+template <size_t... Dims>
+size_t IndexToOffset(const std::array<size_t, sizeof...(Dims)>& indices) {
+  static_assert(sizeof...(Dims) > 0);
+  static_assert(((Dims > 0) && ...));
+  size_t offset = 0;
+  size_t i = -1;
+  for (size_t dim : {Dims...}) {
+    size_t element = indices[++i];
+    DCHECK(element < dim && element >= 0);
+    offset *= dim;
+    offset += element;
+  }
+  return offset;
+}
+
+}  // namespace
+
+template <typename T, size_t... Dims>
+class ValueHolder {
  public:
-  using Store = std::span<V, Dim>;
-  explicit View(Store store) : store_(store) {}
+  using Getter =
+      ValueGetter<sizeof...(Dims) == 1, 1, sizeof...(Dims), ValueHolder>;
+  using ValueType = T;
 
-  Store store() { return store_; }
+  ValueHolder() : data_((Dims * ...)) {}
 
-  size_t size() const { return Dim; }
+  ValueHolder(const typename Initter<T, Dims...>::InitList& values)
+      : data_((Dims * ...)) {
+    Initter<T, Dims...>::Init(data_, 0, values);
+  }
+
+  typename Getter::ItemType operator[](size_t i) {
+    return Getter::value(this, {i});
+  }
+
+  T& item(const std::array<size_t, sizeof...(Dims)>& indices) {
+    return data_[IndexToOffset<Dims...>(indices)];
+  }
 
  private:
-  Store store_;
+  std::vector<T> data_;
 };
-
-template <typename Va, size_t D, size_t... Ds>
-struct Ops {
-  static View<Va, Ds...> Item(std::span<Va, D*(Ds*...)> store, size_t i) {
-    DCHECK(i < store.size());
-    constexpr size_t stride = (Ds * ...);
-    return View<Va, Ds...>(
-        std::span<Va, stride>(store.subspan(i * stride, stride)));
-  }
-};
-
-template <typename Va, size_t D>
-struct Ops<Va, D> {
-  static Va& Item(std::span<Va, D> store, size_t i) {
-    DCHECK(i < store.size());
-    return store[i];
-  }
-};
-
-template <typename V>
-struct Ops2 {};
-
-template <typename Va, size_t... Dims>
-struct Ops2<ValueHolder<Va, Dims...>> {
-  static auto Item(ValueHolder<Va, Dims...>& store, size_t i)
-      -> decltype(Ops<Va, Dims...>::Item(store.store(), i)) {
-    return Ops<Va, Dims...>::Item(store.store(), i);
-  }
-
-  static size_t Size(const ValueHolder<Va, Dims...>& store) {
-    return store.size();
-  }
-};
-
 }  // namespace uchen::internal
 
 #endif  // UCHEN_VALUE_HOLDER_H_
