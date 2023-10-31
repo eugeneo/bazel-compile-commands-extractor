@@ -2,10 +2,13 @@
 #define UCHEN_VALUE_HOLDER_H_
 
 #include <array>
+#include <concepts>
 #include <cstddef>
+#include <functional>
 #include <initializer_list>
 #include <span>
 #include <type_traits>
+#include <vector>
 
 #include "absl/log/check.h"
 
@@ -39,78 +42,88 @@ struct Initter<T, Dim> {
   }
 };
 
-template <size_t PathLen, size_t TensorDims, typename Store>
+template <typename Store, typename ValueType, size_t Dim, size_t... Dims>
 class View;
 
-template <bool V, size_t PathLen, size_t TensorDims, typename Store>
+template <typename Store, typename ValueType, size_t Dim, size_t... Dims>
 struct ValueGetter {
-  using ItemType = View<PathLen, TensorDims, Store>;
-  static ItemType value(Store* values,
-                        const std::array<size_t, PathLen>& index);
+  using ItemType = View<Store, ValueType, Dims...>;
+  static auto value(Store values, size_t index);
 };
 
-template <size_t PathLen, size_t TensorDims, typename Store>
-struct ValueGetter<true, PathLen, TensorDims, Store> {
-  using ItemType = typename Store::ValueType&;
-  static ItemType& value(Store* store,
-                         const std::array<size_t, PathLen>& index) {
-    return store->item(index);
+template <typename Store, typename ValueType, size_t Dim>
+struct ValueGetter<Store, ValueType, Dim> {
+  using ItemType = ValueType&;
+  static ItemType& value(Store store, size_t index) {
+    return store.item(index);
   }
 };
 
-template <size_t PathLen, size_t TensorDims, typename Store>
+template <typename Store, typename ValueType, size_t Dim, size_t... Dims>
 class View {
  public:
-  using Getter =
-      ValueGetter<PathLen + 1 == TensorDims, PathLen + 1, TensorDims, Store>;
-  using ValueType = typename Store::ValueType;
+  using Getter = ValueGetter<Store, ValueType, Dim, Dims...>;
 
-  View(std::array<size_t, PathLen> path, Store* store)
-      : path_(path), store_(store) {}
+  View(Store store, size_t index) : store_(store), index_(index) {}
 
   typename Getter::ItemType operator[](size_t i) {
-    std::array<size_t, PathLen + 1> new_path;
-    for (size_t j = 0; j < PathLen; ++j) {
-      new_path[j] = path_[j];
-    }
-    new_path[PathLen] = i;
-    return Getter::value(store_, new_path);
+    size_t index = index_ * Dim + i;
+    return Getter::value(store_, index);
   }
 
  private:
-  std::array<size_t, PathLen> path_;
-  Store* store_;
+  Store store_;
+  size_t index_;
 };
 
-template <bool V, size_t PathLen, size_t TensorDims, typename Store>
-View<PathLen, TensorDims, Store>
-ValueGetter<V, PathLen, TensorDims, Store>::value(
-    Store* values, const std::array<size_t, PathLen>& index) {
-  return View<PathLen, TensorDims, Store>(index, values);
+template <typename Store, typename ValueType, size_t Dim, size_t... Dims>
+auto ValueGetter<Store, ValueType, Dim, Dims...>::value(Store values,
+                                                        size_t index) {
+  return View<Store, ValueType, Dims...>(values, index);
 }
 
-template <size_t... Dims>
-size_t IndexToOffset(const std::array<size_t, sizeof...(Dims)>& indices) {
-  static_assert(sizeof...(Dims) > 0);
-  static_assert(((Dims > 0) && ...));
-  size_t offset = 0;
-  size_t i = -1;
-  for (size_t dim : {Dims...}) {
-    size_t element = indices[++i];
-    DCHECK(element < dim && element >= 0);
-    offset *= dim;
-    offset += element;
+template <size_t I, size_t Dim>
+void AbsIndexToArray(size_t index, std::array<size_t, Dim>* array) {
+  (*array)[I] = index;
+}
+
+template <size_t I, size_t... Dims, size_t Dim>
+void AbsIndexToArray(size_t index, std::array<size_t, Dim>* array) {
+  (*array)[I] = index % Dim;
+  AbsIndexToArray<I - 1, Dims...>(index / Dim, array);
+}
+
+template <typename V, size_t L, size_t... Dims>
+std::vector<V> Init(
+    const std::function<V(const std::array<size_t, L>)>& provider) {
+  std::vector<V> data;
+  std::array<size_t, sizeof...(Dims)> ind;
+  for (size_t i = 0; i < (Dims * ...); ++i) {
+    AbsIndexToArray<sizeof...(Dims) - 1, Dims...>(i, &ind);
+    data.push_back(provider(ind));
   }
-  return offset;
+  return data;
 }
 
 }  // namespace
 
+template <typename Store>
+class StorePointer {
+ public:
+  StorePointer(Store* store) : store_(store) {}
+
+  auto item(size_t value) -> decltype(std::declval<Store>().item(value)) {
+    return store_->item(value);
+  }
+
+ private:
+  Store* store_;
+};
+
 template <typename T, size_t... Dims>
 class ValueHolder {
  public:
-  using Getter =
-      ValueGetter<sizeof...(Dims) == 1, 1, sizeof...(Dims), ValueHolder>;
+  using Getter = ValueGetter<StorePointer<ValueHolder>, T, Dims...>;
   using ValueType = T;
 
   ValueHolder() : data_((Dims * ...)) {}
@@ -120,12 +133,19 @@ class ValueHolder {
     Initter<T, Dims...>::Init(data_, 0, values);
   }
 
+  explicit ValueHolder(
+      const std::function<T(const std::array<size_t, sizeof...(Dims)>)>&
+          provider)
+      : data_(Init<T, sizeof...(Dims), sizeof...(Dims)>(provider)) {}
+
   typename Getter::ItemType operator[](size_t i) {
     return Getter::value(this, {i});
   }
 
-  T& item(const std::array<size_t, sizeof...(Dims)>& indices) {
-    return data_[IndexToOffset<Dims...>(indices)];
+  T& item(size_t index) {
+    DCHECK_LT(index, data_.size());
+    DCHECK_GE(index, 0);
+    return data_[index];
   }
 
  private:

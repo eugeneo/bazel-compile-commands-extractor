@@ -18,10 +18,9 @@ namespace {
 TEST(ValueHolderTest, SingleDimension) {
   internal::ValueHolder<float, 4> holder({1, 2, 3, 4, 5});
   holder[0] = 42;
-  holder.item({2}) = 45;
   EXPECT_EQ(holder[0], 42);
   EXPECT_EQ(holder[1], 2);
-  EXPECT_EQ(holder[2], 45);
+  EXPECT_EQ(holder[2], 3);
 }
 
 TEST(ValueHolderTest, ThreeDimensions) {
