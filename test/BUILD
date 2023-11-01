@@ -1,4 +1,14 @@
 cc_test(
+    name = "compile_time_mul_test",
+    srcs = ["compile_time_mul.test.cc"],
+    deps = [
+        "@com_google_absl//absl/log",
+        "@com_google_absl//absl/log:initialize",
+        "@com_google_googletest//:gtest_main",
+    ],
+)
+
+cc_test(
     name = "tensor_test",
     srcs = ["tensor.test.cc"],
     deps = [
@@ -10,8 +20,8 @@ cc_test(
 )
 
 cc_test(
-    name = "value_holder_test",
-    srcs = ["value_holder.test.cc"],
+    name = "transpose_test",
+    srcs = ["transpose.test.cc"],
     deps = [
         "//uchen:tensor",
         "@com_google_absl//absl/log",
@@ -21,8 +31,8 @@ cc_test(
 )
 
 cc_test(
-    name = "transpose_test",
-    srcs = ["transpose.test.cc"],
+    name = "value_holder_test",
+    srcs = ["value_holder.test.cc"],
     deps = [
         "//uchen:tensor",
         "@com_google_absl//absl/log",
