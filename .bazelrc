@@ -6,10 +6,11 @@ startup --windows_enable_symlinks
 common --enable_platform_specific_config
 
 build:windows --cxxopt='/std:c++20'
-build:windows --host_cxxopt='/std:c++20'
-build:linux   --cxxopt=-fno-exceptions --cxxopt=-std=c++20 --cxxopt=-O3
-build:linux   --host_cxxopt=-fno-exceptions --host_cxxopt=-std=c++20 --host_cxxopt=-O3
-build:macos   --cxxopt=-fno-exceptions --cxxopt=-std=c++20 --cxxopt=-O3
-build:macos   --host_cxxopt=-fno-exceptions --host_cxxopt=-std=c++20 --host_cxxopt=-O3
-build:freebsd   --cxxopt=-fno-exceptions --cxxopt=-std=c++20 --cxxopt=-O3
-build:freebsd   --host_cxxopt=-fno-exceptions --host_cxxopt=-std=c++20 --host_cxxopt=-O3
+build:linux   --cxxopt=-std=c++20
+build:macos   --cxxopt=-std=c++20
+build:freebsd   --cxxopt=-std=c++20
+
+# build:windows --host_cxxopt='/std:c++20'
+# build:linux   --host_cxxopt=-std=c++20
+# build:macos   --host_cxxopt=-std=c++20
+# build:freebsd   --host_cxxopt=-std=c++20
