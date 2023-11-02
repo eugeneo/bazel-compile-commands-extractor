@@ -176,6 +176,18 @@ class ValueHolder {
   std::vector<T> data_;
 };
 
+template <typename V, size_t... Dims>
+using Provider = std::function<V(const std::array<size_t, sizeof...(Dims)>&)>;
+
+template <typename V, size_t... Dims>
+using Tensor = View<ValueHolder<V, Dims...>, V, Dims...>;
+
+template <typename V, size_t... Dims>
+Tensor<V, Dims...> MakeTensor(const Provider<V, Dims...>& provider) {
+  using Store = ValueHolder<V, Dims...>;
+  return View<Store, V, Dims...>(Store(provider), 0);
+}
+
 template <typename V, size_t Dim1, size_t Dim2>
 auto Transpose2d(ValueHolder<V, Dim1, Dim2>& value) {
   using TV =

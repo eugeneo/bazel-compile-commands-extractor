@@ -54,14 +54,14 @@ TEST(ValueHolderTest, TwoDimensions) {
 }
 
 TEST(ValueHolderTest, InitFunction) {
-  internal::ValueHolder<int, 2, 3> holder(
+  auto tensor = internal::MakeTensor<int, 2, 3>(
       [](const auto& index) { return index[0] * 3 + index[1]; });
-  EXPECT_EQ(holder[0][0], 0);
-  EXPECT_EQ(holder[0][1], 1);
-  EXPECT_EQ(holder[0][2], 2);
-  EXPECT_EQ(holder[1][0], 3);
-  EXPECT_EQ(holder[1][1], 4);
-  EXPECT_EQ(holder[1][2], 5);
+  EXPECT_EQ(tensor[0][0], 0);
+  EXPECT_EQ(tensor[0][1], 1);
+  EXPECT_EQ(tensor[0][2], 2);
+  EXPECT_EQ(tensor[1][0], 3);
+  EXPECT_EQ(tensor[1][1], 4);
+  EXPECT_EQ(tensor[1][2], 5);
 }
 
 }  // namespace
