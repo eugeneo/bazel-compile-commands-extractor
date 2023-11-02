@@ -15,6 +15,18 @@
 namespace uchen::internal {
 namespace {
 
+template <size_t... Dims>
+  requires(sizeof...(Dims) > 0 && ((Dims > 0) && ...))
+std::array<size_t, sizeof...(Dims)> FromAbsolute(size_t index) {
+  std::array<size_t, sizeof...(Dims)> dimensions = {Dims...};
+  std::array<size_t, sizeof...(Dims)> result;
+  for (size_t i = dimensions.size(); i > 0; i--) {
+    result[i - 1] = index % dimensions[i - 1];
+    index /= dimensions[i - 1];
+  }
+  return result;
+}
+
 template <typename T, size_t Dim, size_t... Dims>
 struct Initter {
   using InitList =
@@ -82,30 +94,40 @@ auto ValueGetter<Store, ValueType, Dim, Dims...>::value(Store values,
   return View<Store, ValueType, Dims...>(values, index);
 }
 
-template <size_t I, size_t Dim>
-void AbsIndexToArray(size_t index, std::array<size_t, Dim>* array) {
-  (*array)[I] = index;
-}
-
 template <size_t I, size_t... Dims, size_t Dim>
 void AbsIndexToArray(size_t index, std::array<size_t, Dim>* array) {
   (*array)[I] = index % Dim;
   AbsIndexToArray<I - 1, Dims...>(index / Dim, array);
 }
 
-template <typename V, size_t L, size_t... Dims>
+template <typename Store, typename V, size_t D1, size_t D2>
+class TransposedView {
+ public:
+  TransposedView(Store store) : store_(std::move(store)) {}
+
+  V& item(size_t index) {
+    size_t d1 = index / D2;
+    size_t d2 = index % D2;
+    return store_.item(d2 * D1 + d1);
+  }
+
+ private:
+  Store store_;
+};
+
+}  // namespace
+
+template <typename V, size_t... Dims>
 std::vector<V> Init(
-    const std::function<V(const std::array<size_t, L>)>& provider) {
+    const std::function<V(const std::array<size_t, sizeof...(Dims)>&)>&
+        provider) {
   std::vector<V> data;
-  std::array<size_t, sizeof...(Dims)> ind;
   for (size_t i = 0; i < (Dims * ...); ++i) {
-    AbsIndexToArray<sizeof...(Dims) - 1, Dims...>(i, &ind);
-    data.push_back(provider(ind));
+    std::array<size_t, sizeof...(Dims)> index = FromAbsolute<Dims...>(i);
+    data.push_back(provider(index));
   }
   return data;
 }
-
-}  // namespace
 
 template <typename Store>
 class StorePointer {
@@ -134,9 +156,11 @@ class ValueHolder {
   }
 
   explicit ValueHolder(
-      const std::function<T(const std::array<size_t, sizeof...(Dims)>)>&
+      const std::function<T(const std::array<size_t, sizeof...(Dims)>&)>&
           provider)
-      : data_(Init<T, sizeof...(Dims), sizeof...(Dims)>(provider)) {}
+      : data_(Init<T, Dims...>(provider)) {
+    DCHECK_EQ(data_.size(), (Dims * ...));
+  }
 
   typename Getter::ItemType operator[](size_t i) {
     return Getter::value(this, {i});
@@ -151,6 +175,14 @@ class ValueHolder {
  private:
   std::vector<T> data_;
 };
+
+template <typename V, size_t Dim1, size_t Dim2>
+auto Transpose2d(ValueHolder<V, Dim1, Dim2>& value) {
+  using TV =
+      TransposedView<StorePointer<ValueHolder<V, Dim1, Dim2>>, V, Dim2, Dim1>;
+  return internal::View<TV, V, Dim2, Dim1>(TV(&value), 0);
+}
+
 }  // namespace uchen::internal
 
 #endif  // UCHEN_VALUE_HOLDER_H_

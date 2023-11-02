@@ -1,5 +1,6 @@
 #include "uchen/value_holder.h"
 
+#include <array>
 #include <cstddef>
 #include <type_traits>
 #include <vector>
@@ -38,6 +39,29 @@ TEST(ValueHolderTest, ThreeDimensions) {
       }
     }
   }
+}
+
+TEST(ValueHolderTest, TwoDimensions) {
+  internal::ValueHolder<int, 2, 3> holder = {{{1, 2, 3}, {4, 5, 6}}};
+  auto t = Transpose2d(holder);
+  for (size_t i = 0; i < 2; i++) {
+    for (size_t j = 0; j < 3; j++) {
+      EXPECT_EQ(holder[i][j], t[j][i]);
+    }
+  }
+  t[1][0] = 24;
+  EXPECT_EQ(holder[0][1], 24);
+}
+
+TEST(ValueHolderTest, InitFunction) {
+  internal::ValueHolder<int, 2, 3> holder(
+      [](const auto& index) { return index[0] * 3 + index[1]; });
+  EXPECT_EQ(holder[0][0], 0);
+  EXPECT_EQ(holder[0][1], 1);
+  EXPECT_EQ(holder[0][2], 2);
+  EXPECT_EQ(holder[1][0], 3);
+  EXPECT_EQ(holder[1][1], 4);
+  EXPECT_EQ(holder[1][2], 5);
 }
 
 }  // namespace
