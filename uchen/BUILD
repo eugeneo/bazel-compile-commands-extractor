@@ -1,6 +1,7 @@
 cc_library(
     name = "tensor",
     hdrs = [
+        "index.h",
         "tensor.h",
         "value_holder.h",
     ],
