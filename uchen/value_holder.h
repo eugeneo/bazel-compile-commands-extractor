@@ -11,8 +11,10 @@
 #include <vector>
 
 #include "absl/log/check.h"
+#include "absl/log/log.h"
 
-namespace uchen::internal {
+namespace uchen {
+namespace internal {
 namespace {
 
 template <size_t... Dims>
@@ -28,6 +30,7 @@ std::array<size_t, sizeof...(Dims)> FromAbsolute(size_t index) {
 }
 
 template <typename T, size_t Dim, size_t... Dims>
+  requires(Dim > 0 && ((Dims > 0) && ...))
 struct Initter {
   using InitList =
       std::initializer_list<typename Initter<T, Dims...>::InitList>;
@@ -42,6 +45,7 @@ struct Initter {
 };
 
 template <typename T, size_t Dim>
+  requires(Dim > 0)
 struct Initter<T, Dim> {
   using InitList = std::initializer_list<T>;
 
@@ -76,10 +80,15 @@ class View {
  public:
   using Getter = ValueGetter<Store, ValueType, Dim, Dims...>;
 
-  View(Store store, size_t index) : store_(store), index_(index) {}
+  View(Store&& store, size_t index) : store_(store), index_(index) {}
+
+  View(const Store& store, size_t index) : store_(store), index_(index) {}
+
+  size_t size() const { return Dim; }
 
   typename Getter::ItemType operator[](size_t i) {
     size_t index = index_ * Dim + i;
+    DLOG(INFO) << "index: " << index_ << ", i: " << i;
     return Getter::value(store_, index);
   }
 
@@ -103,18 +112,30 @@ void AbsIndexToArray(size_t index, std::array<size_t, Dim>* array) {
 template <typename Store, typename V, size_t D1, size_t D2>
 class TransposedView {
  public:
-  TransposedView(Store store) : store_(std::move(store)) {}
+  explicit TransposedView(const View<Store, V, D1, D2>& store)
+      : store_(store) {}
 
   V& item(size_t index) {
     size_t d1 = index / D2;
     size_t d2 = index % D2;
-    return store_.item(d2 * D1 + d1);
+    return store_[d2][d1];
   }
 
  private:
-  Store store_;
+  View<Store, V, D1, D2> store_;
 };
 
+template <class Store>
+class SharedStorePointer {
+ public:
+  explicit SharedStorePointer(std::shared_ptr<Store> store)
+      : store_(std::move(store)) {}
+
+  typename Store::ValueType& item(size_t index) { return store_->item(index); }
+
+ private:
+  std::shared_ptr<Store> store_;
+};
 }  // namespace
 
 template <typename V, size_t... Dims>
@@ -129,23 +150,9 @@ std::vector<V> Init(
   return data;
 }
 
-template <typename Store>
-class StorePointer {
- public:
-  StorePointer(Store* store) : store_(store) {}
-
-  auto item(size_t value) -> decltype(std::declval<Store>().item(value)) {
-    return store_->item(value);
-  }
-
- private:
-  Store* store_;
-};
-
 template <typename T, size_t... Dims>
 class ValueHolder {
  public:
-  using Getter = ValueGetter<StorePointer<ValueHolder>, T, Dims...>;
   using ValueType = T;
 
   ValueHolder() : data_((Dims * ...)) {}
@@ -155,15 +162,15 @@ class ValueHolder {
     Initter<T, Dims...>::Init(data_, 0, values);
   }
 
+  ValueHolder(ValueHolder&& other) : data_(std::move(other.data_)) {}
+
+  ValueHolder(const ValueHolder& other) = delete;
+
   explicit ValueHolder(
       const std::function<T(const std::array<size_t, sizeof...(Dims)>&)>&
           provider)
       : data_(Init<T, Dims...>(provider)) {
     DCHECK_EQ(data_.size(), (Dims * ...));
-  }
-
-  typename Getter::ItemType operator[](size_t i) {
-    return Getter::value(this, {i});
   }
 
   T& item(size_t index) {
@@ -176,25 +183,37 @@ class ValueHolder {
   std::vector<T> data_;
 };
 
+}  // namespace internal
+
 template <typename V, size_t... Dims>
 using Provider = std::function<V(const std::array<size_t, sizeof...(Dims)>&)>;
 
 template <typename V, size_t... Dims>
-using Tensor = View<ValueHolder<V, Dims...>, V, Dims...>;
+using Tensor = internal::View<
+    internal::SharedStorePointer<internal::ValueHolder<V, Dims...>>, V,
+    Dims...>;
 
 template <typename V, size_t... Dims>
 Tensor<V, Dims...> MakeTensor(const Provider<V, Dims...>& provider) {
-  using Store = ValueHolder<V, Dims...>;
-  return View<Store, V, Dims...>(Store(provider), 0);
+  using Store = internal::ValueHolder<V, Dims...>;
+  return internal::View<internal::SharedStorePointer<Store>, V, Dims...>(
+      internal::SharedStorePointer(std::make_shared<Store>(provider)), 0);
 }
 
-template <typename V, size_t Dim1, size_t Dim2>
-auto Transpose2d(ValueHolder<V, Dim1, Dim2>& value) {
-  using TV =
-      TransposedView<StorePointer<ValueHolder<V, Dim1, Dim2>>, V, Dim2, Dim1>;
-  return internal::View<TV, V, Dim2, Dim1>(TV(&value), 0);
+template <typename T, size_t... Dims>
+Tensor<T, Dims...> MakeTensor(
+    const typename internal::Initter<T, Dims...>::InitList& values) {
+  using Store = internal::ValueHolder<T, Dims...>;
+  return internal::View<internal::SharedStorePointer<Store>, T, Dims...>(
+      internal::SharedStorePointer(std::make_shared<Store>(values)), 0);
 }
 
-}  // namespace uchen::internal
+template <typename Store, typename V, size_t Dim1, size_t Dim2>
+auto Transpose2d(internal::View<Store, V, Dim1, Dim2>& value) {
+  using TV = internal::TransposedView<Store, V, Dim1, Dim2>;
+  TV transposed(value);
+  return internal::View<TV, V, Dim2, Dim1>(std::move(transposed), 0);
+}
+}  // namespace uchen
 
 #endif  // UCHEN_VALUE_HOLDER_H_
