@@ -34,7 +34,7 @@ IncludeCategories:
   - Regex: '^"include/'
     Priority: 100
   # source headers go last
-  - Regex: '^"src/'
+  - Regex: '^"uchen/'
     Priority: 110
   # source headers go last
   - Regex: '^"test/'

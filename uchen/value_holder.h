@@ -82,9 +82,11 @@ class View {
  public:
   using Getter = ValueGetter<Store, ValueType, Dim, Dims...>;
 
-  View(Store&& store, size_t index) : store_(store), index_(index) {}
+  explicit View(Store&& store, size_t index = 0)
+      : store_(store), index_(index) {}
 
-  View(const Store& store, size_t index) : store_(store), index_(index) {}
+  explicit View(const Store& store, size_t index = 0)
+      : store_(store), index_(index) {}
 
   size_t size() const { return Dim; }
 
@@ -110,24 +112,6 @@ void AbsIndexToArray(size_t index, std::array<size_t, Dim>* array) {
   (*array)[I] = index % Dim;
   AbsIndexToArray<I - 1, Dims...>(index / Dim, array);
 }
-
-template <typename Store, typename V, size_t D1, size_t D2>
-class TransposedView {
- public:
-  explicit TransposedView(const View<Store, V, D1, D2>& store)
-      : store_(store) {}
-
-  V& item(size_t index) {
-    auto idx = Transpose2d(IndexFromAbsolute<D1, D2>(index));
-    DLOG(INFO) << "index: " << index
-               << ", idx: " << IndexFromAbsolute<D1, D2>(index)
-               << ", transposed: " << idx;
-    return store_[idx[0]][idx[1]];
-  }
-
- private:
-  View<Store, V, D1, D2> store_;
-};
 
 template <class Store>
 class SharedStorePointer {
@@ -212,12 +196,6 @@ Tensor<T, Dims...> MakeTensor(
       internal::SharedStorePointer(std::make_shared<Store>(values)), 0);
 }
 
-template <typename Store, typename V, size_t Dim1, size_t Dim2>
-auto Transpose2d(internal::View<Store, V, Dim1, Dim2>& value) {
-  using TV = internal::TransposedView<Store, V, Dim1, Dim2>;
-  TV transposed(value);
-  return internal::View<TV, V, Dim2, Dim1>(std::move(transposed), 0);
-}
 }  // namespace uchen
 
 #endif  // UCHEN_VALUE_HOLDER_H_

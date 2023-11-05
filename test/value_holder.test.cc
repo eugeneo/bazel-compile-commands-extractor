@@ -37,18 +37,6 @@ TEST(ValueHolderTest, SingleDimension) {
   EXPECT_EQ(tensor[4], 5);
 }
 
-TEST(ValueHolderTest, Transpose2d) {
-  auto tensor = MakeTensor<int, 2, 3>({{1, 2, 3}, {4, 5, 6}});
-  auto t = Transpose2d(tensor);
-  for (size_t i = 0; i < 2; i++) {
-    for (size_t j = 0; j < 3; j++) {
-      EXPECT_EQ(tensor[i][j], t[j][i]);
-    }
-  }
-  t[1][0] = 24;
-  EXPECT_EQ(tensor[0][1], 24);
-}
-
 TEST(ValueHolderTest, Construct4d) {
   auto provider = TestProvider<2, 3, 4, 5>;
   auto tensor = MakeTensor<int, 2, 3, 4, 5>(provider);

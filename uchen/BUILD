@@ -2,7 +2,7 @@ cc_library(
     name = "tensor",
     hdrs = [
         "index.h",
-        "tensor.h",
+        "operations.h",
         "value_holder.h",
     ],
     visibility = ["//visibility:public"],

@@ -9,8 +9,8 @@ cc_test(
 )
 
 cc_test(
-    name = "tensor_test",
-    srcs = ["tensor.test.cc"],
+    name = "index_test",
+    srcs = ["index.test.cc"],
     deps = [
         "//uchen:tensor",
         "@com_google_absl//absl/log",
@@ -18,6 +18,28 @@ cc_test(
         "@com_google_googletest//:gtest_main",
     ],
 )
+
+cc_test(
+    name = "operations_test",
+    srcs = ["operations.test.cc"],
+    deps = [
+        "//uchen:tensor",
+        "@com_google_absl//absl/log",
+        "@com_google_absl//absl/log:initialize",
+        "@com_google_googletest//:gtest_main",
+    ],
+)
+
+# cc_test(
+#     name = "tensor_test",
+#     srcs = ["tensor.test.cc"],
+#     deps = [
+#         "//uchen:tensor",
+#         "@com_google_absl//absl/log",
+#         "@com_google_absl//absl/log:initialize",
+#         "@com_google_googletest//:gtest_main",
+#     ],
+# )
 
 cc_test(
     name = "value_holder_test",
@@ -30,13 +52,3 @@ cc_test(
     ],
 )
 
-cc_test(
-    name = "index_test",
-    srcs = ["index.test.cc"],
-    deps = [
-        "//uchen:tensor",
-        "@com_google_absl//absl/log",
-        "@com_google_absl//absl/log:initialize",
-        "@com_google_googletest//:gtest_main",
-    ],
-)
