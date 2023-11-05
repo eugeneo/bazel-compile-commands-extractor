@@ -2,6 +2,9 @@
 #define UCHEN_INDEX_H_
 
 #include <cstddef>
+#include <initializer_list>
+#include <span>
+#include <type_traits>
 
 #include "absl/log/check.h"
 #include "absl/strings/str_format.h"
@@ -78,20 +81,34 @@ class ElementRef : public ConstElementRef {
   size_t* abs_index_;
 };
 
+template <typename Container, size_t... Dims>
+  requires(sizeof...(Dims) > 1 && ((Dims > 0) && ...))
+size_t AbsoluteFromSpan(const Container& indexes) {
+  size_t result = 0;
+  auto it = indexes.begin();
+  for (size_t dim : {Dims...}) {
+    DCHECK_GE(*it, 0) << absl::StrFormat("Index %d is negative at position %d",
+                                         *it, it - indexes.begin());
+    DCHECK_LT(*it, dim) << absl::StrFormat(
+        "Index %d exceeds dimension %d at position %d", *it, dim,
+        it - indexes.begin());
+    result = result * dim + *(it++);
+  }
+  return result;
+}
+
 }  // namespace internal
 
 template <size_t... Dims>
   requires(sizeof...(Dims) > 1 && ((Dims > 0) && ...))
 class Index {
  public:
-  explicit constexpr Index(std::array<size_t, sizeof...(Dims)> index) {
-    auto it = index.begin();
-    for (size_t dim : {Dims...}) {
-      DCHECK_LT(*it, dim) << absl::StrFormat(
-          "Index %d exceeds dimension %d at position %d", *it, dim,
-          it - index.begin());
-      index_ = index_ * dim + *(it++);
-    }
+  constexpr Index() = default;
+  explicit constexpr Index(size_t index) : index_(index) {}
+
+  constexpr Index(std::initializer_list<size_t> index)
+      : index_(internal::AbsoluteFromSpan<decltype(index), Dims...>(index)) {
+    DCHECK_EQ(index.size(), sizeof...(Dims));
   }
 
   internal::ConstElementRef operator[](size_t i) const {
@@ -101,7 +118,7 @@ class Index {
     for (size_t j = dimensions.size() - 1; j > i; j--) {
       result *= dimensions[j];
     }
-    return ConstElementRef(index_, result, dimensions[i]);
+    return internal::ConstElementRef(index_, result, dimensions[i]);
   }
 
   internal::ElementRef operator[](size_t i) {
@@ -114,11 +131,39 @@ class Index {
     return internal::ElementRef(&index_, result, dimensions[i]);
   }
 
+  bool operator==(const Index& other) const { return index_ == other.index_; }
+
   size_t absolute_index() const { return index_; }
+
+  size_t length() const { return sizeof...(Dims); }
+
+  template <typename Sink>
+  friend void AbslStringify(Sink& sink, const Index& index) {
+    std::ostringstream oss;
+    oss << "Index(" << size_t(index[0]);
+    for (size_t i = 1; i < index.length(); i++) {
+      oss << ", " << size_t(index[i]);
+    }
+    oss << ")";
+    sink.Append(oss.str());
+  }
 
  private:
   size_t index_ = 0;
 };
+
+template <size_t D1, size_t D2>
+  requires(D1 > 0, D2 > 0)
+Index<D2, D1> Transpose2d(const Index<D1, D2>& index) {
+  return Index<D2, D1>({index[1], index[0]});
+}
+
+template <size_t... Dims>
+  requires(sizeof...(Dims) > 1 && ((Dims > 0) && ...))
+Index<Dims...> IndexFromAbsolute(size_t index) {
+  DCHECK_LT(index, (Dims * ...)) << "Index out of bounds";
+  return Index<Dims...>(index);
+}
 
 }  // namespace uchen
 

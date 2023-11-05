@@ -13,6 +13,8 @@
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 
+#include "uchen/index.h"
+
 namespace uchen {
 namespace internal {
 namespace {
@@ -116,9 +118,11 @@ class TransposedView {
       : store_(store) {}
 
   V& item(size_t index) {
-    size_t d1 = index / D2;
-    size_t d2 = index % D2;
-    return store_[d2][d1];
+    auto idx = Transpose2d(IndexFromAbsolute<D1, D2>(index));
+    DLOG(INFO) << "index: " << index
+               << ", idx: " << IndexFromAbsolute<D1, D2>(index)
+               << ", transposed: " << idx;
+    return store_[idx[0]][idx[1]];
   }
 
  private:

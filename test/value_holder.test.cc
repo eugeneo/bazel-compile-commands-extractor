@@ -37,7 +37,7 @@ TEST(ValueHolderTest, SingleDimension) {
   EXPECT_EQ(tensor[4], 5);
 }
 
-TEST(ValueHolderTest, DISABLED_Transpose2d) {
+TEST(ValueHolderTest, Transpose2d) {
   auto tensor = MakeTensor<int, 2, 3>({{1, 2, 3}, {4, 5, 6}});
   auto t = Transpose2d(tensor);
   for (size_t i = 0; i < 2; i++) {
