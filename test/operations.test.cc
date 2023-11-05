@@ -12,7 +12,7 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "uchen/value_holder.h"
+#include "uchen/tensor.h"
 
 namespace uchen {
 namespace {

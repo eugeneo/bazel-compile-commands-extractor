@@ -7,7 +7,7 @@
 #include "absl/strings/str_format.h"
 
 #include "uchen/index.h"
-#include "uchen/value_holder.h"
+#include "uchen/tensor.h"
 
 namespace uchen {
 namespace {

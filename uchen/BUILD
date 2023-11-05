@@ -3,7 +3,7 @@ cc_library(
     hdrs = [
         "index.h",
         "operations.h",
-        "value_holder.h",
+        "tensor.h",
     ],
     visibility = ["//visibility:public"],
     deps = [
