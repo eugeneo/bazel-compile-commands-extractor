@@ -21,7 +21,7 @@ int TestProvider(const Index<Dims...>& index) {
   return index.absolute_index() + 42;
 }
 
-TEST(ValueHolderTest, SingleDimension) {
+TEST(TensorTest, SingleDimension) {
   auto tensor = MakeTensor<int, 5>({1, 2, 3, 4, 5});
   EXPECT_EQ(tensor[0], 1);
   EXPECT_EQ(tensor[1], 2);
@@ -30,7 +30,7 @@ TEST(ValueHolderTest, SingleDimension) {
   EXPECT_EQ(tensor[4], 5);
 }
 
-TEST(ValueHolderTest, Construct4d) {
+TEST(TensorTest, Construct4d) {
   std::function<int(const Index<2, 3, 4, 5>&)> provider =
       TestProvider<2, 3, 4, 5>;
   auto tensor = MakeTensor<int, 2, 3, 4, 5>(provider);

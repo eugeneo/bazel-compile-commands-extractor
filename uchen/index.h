@@ -1,8 +1,10 @@
 #ifndef UCHEN_INDEX_H_
 #define UCHEN_INDEX_H_
 
+#include <array>
 #include <cstddef>
 #include <initializer_list>
+#include <ranges>
 #include <span>
 #include <type_traits>
 
@@ -81,17 +83,17 @@ class ElementRef : public ConstElementRef {
   size_t* abs_index_;
 };
 
-template <typename Container, size_t... Dims>
+template <size_t... Dims>
   requires(sizeof...(Dims) > 1 && ((Dims > 0) && ...))
-size_t AbsoluteFromSpan(const Container& indexes) {
+size_t AbsoluteFromSpan(const std::initializer_list<size_t>& indexes) {
+  DCHECK_EQ(indexes.size(), sizeof...(Dims));
   size_t result = 0;
   auto it = indexes.begin();
   for (size_t dim : {Dims...}) {
-    DCHECK_GE(*it, 0) << absl::StrFormat("Index %d is negative at position %d",
-                                         *it, it - indexes.begin());
-    DCHECK_LT(*it, dim) << absl::StrFormat(
-        "Index %d exceeds dimension %d at position %d", *it, dim,
-        it - indexes.begin());
+    DCHECK(*it >= 0 && *it < dim)
+        << absl::StrFormat("Index %d at position %d should be between 0 and %d",
+                           *it, it - indexes.begin(), dim);
+    // DCHECK_NE(it, indexes.end());
     result = result * dim + *(it++);
   }
   return result;
@@ -120,8 +122,14 @@ class Index {
   constexpr Index() = default;
   explicit constexpr Index(size_t index) : index_(index) {}
 
+  template <typename... Args>
+    requires(sizeof...(Args) > 1 && ((std::is_integral_v<Args>)&&...))
+  constexpr Index(Args... args)
+      : index_(internal::AbsoluteFromSpan<Dims...>(
+            {static_cast<size_t>(args)...})) {}
+
   constexpr Index(std::initializer_list<size_t> index)
-      : index_(internal::AbsoluteFromSpan<decltype(index), Dims...>(index)) {
+      : index_(internal::AbsoluteFromSpan<Dims...>(index)) {
     DCHECK_EQ(index.size(), sizeof...(Dims));
   }
 

@@ -2,6 +2,7 @@
 #define UCHEN_VALUE_HOLDER_H_
 
 #include <array>
+#include <climits>
 #include <concepts>
 #include <cstddef>
 #include <functional>
@@ -78,8 +79,9 @@ class View {
   size_t size() const { return Dim; }
 
   typename Getter::ItemType operator[](size_t i) {
-    size_t index = index_ * Dim + i;
-    return Getter::value(store_, index);
+    DCHECK_LT(i, Dim);
+    return Getter::value(store_,
+                         Index<SIZE_MAX, Dim>(index_, i).absolute_index());
   }
 
  private:

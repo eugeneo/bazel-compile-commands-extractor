@@ -1,7 +1,10 @@
 #include "uchen/index.h"
 
+#include <bits/ranges_algobase.h>
+
 #include <array>
 #include <cstddef>
+#include <ranges>
 #include <type_traits>
 #include <vector>
 
@@ -18,7 +21,7 @@ namespace uchen {
 namespace {
 
 TEST(IndexTest, Simple) {
-  Index<4, 5, 6> index({2, 3, 5});
+  Index<4, 5, 6> index(2, 3, 5);
   EXPECT_EQ(index[0], 2);
   EXPECT_EQ(index[1], 3);
   EXPECT_EQ(index[2], 5);
@@ -26,7 +29,7 @@ TEST(IndexTest, Simple) {
 }
 
 TEST(IndexTest, IncrementDecrement) {
-  Index<4, 5, 6> index({2, 3, 5});
+  Index<4, 5, 6> index(2, 3, 5);
   EXPECT_EQ(index.absolute_index(), 83);
   ++index[0];
   EXPECT_EQ(index.absolute_index(), 113);
@@ -36,13 +39,13 @@ TEST(IndexTest, IncrementDecrement) {
 
 TEST(IndexTest, IndexFromAbsolute) {
   auto index = IndexFromAbsolute<4, 5, 6>(37);
-  Index<4, 5, 6> expected = {1, 1, 1};
+  Index<4, 5, 6> expected(1, 1, 1);
   EXPECT_EQ(index, expected);
 }
 
 TEST(IndexTest, Transpose2d) {
-  Index<4, 5> index({2, 3});
-  EXPECT_EQ(Transpose2d(index), decltype(Transpose2d(index))({3, 2}));
+  Index<4, 5> index(2, 3);
+  EXPECT_EQ(Transpose2d(index), decltype(Transpose2d(index))(3, 2));
 }
 
 }  // namespace
