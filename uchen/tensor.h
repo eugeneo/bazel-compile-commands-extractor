@@ -20,7 +20,6 @@
 
 namespace uchen {
 namespace internal {
-namespace {
 
 template <typename T, size_t Dim, size_t... Dims>
   requires(Dim > 0 && ((Dims > 0) && ...))
@@ -51,30 +50,65 @@ struct Initter<T, Dim> {
   }
 };
 
-template <typename Store, typename ValueType, size_t Dim, size_t... Dims>
+template <typename Store, size_t Dim, size_t... Dims>
 class View;
 
-template <typename Store, typename ValueType, size_t Dim, size_t... Dims>
+template <typename Store, size_t Dim, size_t... Dims>
 struct ValueGetter {
-  using ItemType = View<Store, ValueType, Dims...>;
+  using ItemType = View<Store, Dims...>;
   static auto value(Store& values, size_t index);
 };
 
-template <typename Store, typename ValueType, size_t Dim>
-struct ValueGetter<Store, ValueType, Dim> {
-  using ItemType = ValueType&;
-  static ItemType& value(Store& store, size_t index) {
+template <typename Store, size_t Dim>
+struct ValueGetter<Store, Dim> {
+  using ItemType = decltype(((Store*)nullptr)->item(0));
+  static ItemType value(Store& store, size_t index) {
     return store.item(index);
   }
 };
 
-template <typename Store, typename ValueType, size_t Dim, size_t... Dims>
+template <size_t Depth, typename Store, size_t Dim, size_t... Dims>
+  requires(Depth <= sizeof...(Dims))
+struct Subview {
+  using type = typename Subview<Depth - 1, Store, Dims...>::type;
+};
+
+template <typename Store, size_t Dim, size_t... Dims>
+struct Subview<0, Store, Dim, Dims...> {
+  using type = View<Store, Dim, Dims...>;
+};
+
+constexpr bool same_dims(std::initializer_list<size_t> prefix,
+                         std::initializer_list<size_t> dimensions) {
+  if (prefix.size() != dimensions.size()) return false;
+  for (auto it1 = prefix.begin(), it2 = dimensions.begin(); it1 != prefix.end();
+       ++it1, ++it2) {
+    if (*it1 != *it2) return false;
+  }
+  return true;
+}
+
+constexpr bool is_prefix(std::initializer_list<size_t> prefix,
+                         std::initializer_list<size_t> dimensions) {
+  if (prefix.size() >= dimensions.size()) return false;
+  for (auto it1 = prefix.begin(), it2 = dimensions.begin(); it1 != prefix.end();
+       ++it1, ++it2) {
+    if (*it1 != *it2) return false;
+  }
+  return true;
+}
+
+template <typename Store, size_t Dim, size_t... Dims>
 class View {
  public:
-  using Getter = ValueGetter<Store, ValueType, Dim, Dims...>;
+  using Getter = ValueGetter<Store, Dim, Dims...>;
 
-  explicit View(Store&& store, size_t index = 0)
-      : store_(store), index_(index) {}
+  // template <typename... Args>
+  // explicit View(Args&&... args)
+  //     : store_(std::forward<Args>(args)...), index_(0) {}
+
+  View(size_t index, const Store& store) : store_(store), index_(index) {}
+  View(size_t index, Store&& store) : store_(store), index_(index) {}
 
   size_t size() const { return Dim; }
 
@@ -84,18 +118,36 @@ class View {
                          Index<SIZE_MAX, Dim>(index_, i).absolute_index());
   }
 
+  template <size_t... IndexDims>
+  std::enable_if_t<same_dims({IndexDims...}, {Dim, Dims...}),
+                   decltype(((Store*)nullptr)->item(0))>
+  operator[](const Index<IndexDims...>& index) {
+    return store_.item(index_ * (IndexDims * ...) + index.absolute_index());
+  }
+
+  template <size_t... IndexDims>
+  std::enable_if_t<
+      is_prefix({IndexDims...}, {Dim, Dims...}),
+      typename Subview<sizeof...(IndexDims), Store, Dim, Dims...>::type>
+  operator[](const Index<IndexDims...>& index) {
+    return typename Subview<sizeof...(IndexDims), Store, Dim, Dims...>::type(
+        index_ * (IndexDims * ...) + index.absolute_index(), store_);
+  }
+
+  template <typename... Args>
+  static View MakeView(Args&&... args) {
+    return View(0, Store(std::forward<Args>(args)...));
+  }
+
  private:
   Store store_;
   size_t index_;
 };
 
-template <typename Store, typename ValueType, size_t Dim, size_t... Dims>
-auto ValueGetter<Store, ValueType, Dim, Dims...>::value(Store& values,
-                                                        size_t index) {
-  return View<Store, ValueType, Dims...>(Store(values), index);
+template <typename Store, size_t Dim, size_t... Dims>
+auto ValueGetter<Store, Dim, Dims...>::value(Store& values, size_t index) {
+  return View<Store, Dims...>(index, Store(values));
 }
-
-}  // namespace
 
 template <typename T>
 class SharedVectorStore {
@@ -112,22 +164,34 @@ class SharedVectorStore {
   std::shared_ptr<std::vector<T>> data_;
 };
 
+template <typename ValueType, size_t Dim, size_t... Dims>
+class GeneratorStore {
+ public:
+  explicit GeneratorStore(
+      std::function<ValueType(const Index<Dim, Dims...>&)> generator)
+      : generator_(std::move(generator)) {}
+
+  ValueType item(size_t index) const {
+    return generator_(Index<Dim, Dims...>(index));
+  }
+
+ private:
+  std::function<ValueType(const Index<Dim, Dims...>&)> generator_;
+};
+
 }  // namespace internal
 
 template <typename V, size_t... Dims>
-using Provider = std::function<V(const Index<Dims...>&)>;
+using Generator = std::function<V(const Index<Dims...>&)>;
 
 template <typename V, size_t... Dims>
-using Tensor = internal::View<internal::SharedVectorStore<V>, V, Dims...>;
+using Tensor = internal::View<internal::SharedVectorStore<V>, Dims...>;
 
 template <typename V, size_t... Dims>
-Tensor<V, Dims...> MakeTensor(const Provider<V, Dims...>& provider) {
-  auto data = std::make_shared<std::vector<V>>((Dims * ...));
-  for (size_t i = 0; i < (Dims * ...); ++i) {
-    (*data)[i] = provider(IndexFromAbsolute<Dims...>(i));
-  }
-  using Store = internal::SharedVectorStore<V>;
-  return internal::View<Store, V, Dims...>(Store(std::move(data)));
+internal::View<internal::GeneratorStore<V, Dims...>, Dims...> MakeTensor(
+    Generator<V, Dims...> provider) {
+  return internal::View<internal::GeneratorStore<V, Dims...>,
+                        Dims...>::MakeView(std::move(provider));
 }
 
 template <typename V, size_t... Dims>
@@ -135,8 +199,7 @@ Tensor<V, Dims...> MakeTensor(
     const typename internal::Initter<V, Dims...>::InitList& values) {
   auto data = std::make_shared<std::vector<V>>((Dims * ...));
   internal::Initter<V, Dims...>::Init(*data, 0, values);
-  using Store = internal::SharedVectorStore<V>;
-  return internal::View<Store, V, Dims...>(Store(std::move(data)));
+  return Tensor<V, Dims...>::MakeView(std::move(data));
 }
 
 }  // namespace uchen

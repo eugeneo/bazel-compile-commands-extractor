@@ -34,26 +34,29 @@ TEST(TensorTest, Construct4d) {
   std::function<int(const Index<2, 3, 4, 5>&)> provider =
       TestProvider<2, 3, 4, 5>;
   auto tensor = MakeTensor<int, 2, 3, 4, 5>(provider);
-  tensor[1][1][1][1] = 88;
-  for (size_t i = 0; i < tensor.size(); i++) {
-    auto s1 = tensor[i];
-    for (size_t j = 0; j < s1.size(); j++) {
-      auto s2 = s1[j];
-      for (size_t k = 0; k < s2.size(); k++) {
-        auto s3 = s2[k];
-        for (size_t l = 0; l < s3.size(); l++) {
-          size_t expected = provider({i, j, k, l});
-          if (i == 1 && j == 1 && k == 1 && l == 1) {
-            expected = 88;
-          }
-          EXPECT_EQ(s3[l], expected)
-              << "(" << i << ", " << j << ", " << k << ", " << l << ")";
-        }
-      }
-    }
+  for (Index<2, 3, 4, 5> ind; !ind.is_end(); ++ind) {
+    int expected = provider(ind);
+    EXPECT_EQ(tensor[ind], expected) << absl::StrFormat("%v", ind);
   }
 }
 
+TEST(TensorTest, IndexAccessor) {
+  auto tensor = MakeTensor<int, 2, 3>({{1, 2, 3}, {4, 5, 6}});
+  using Index = Index<2, 3>;
+  EXPECT_EQ(tensor[Index(1, 2)], 6);
+  tensor[Index(1, 0)] = 42;
+  EXPECT_EQ(tensor[Index(1, 0)], 42);
+}
+
+TEST(TensorTest, Tensor3) {
+  auto tensor = MakeTensor<int, 2, 3, 4>(
+      {{{1, 2, 3, 4}, {5, 6, 7, 8}, {9, 10, 11, 12}},
+       {{13, 14, 15, 16}, {17, 18, 19, 20}, {21, 22, 23, 24}}});
+  using Ind = Index<2, 3>;
+  EXPECT_EQ(tensor[Ind(0, 2)][2], 11);
+  tensor[Ind(0, 2)][2] = 42;
+  EXPECT_EQ(tensor[Ind(0, 2)][2], 42);
+}
 }  // namespace
 }  // namespace uchen
 

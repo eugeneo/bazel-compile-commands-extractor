@@ -90,9 +90,6 @@ size_t AbsoluteFromSpan(const std::initializer_list<size_t>& indexes) {
   size_t result = 0;
   auto it = indexes.begin();
   for (size_t dim : {Dims...}) {
-    DCHECK(*it >= 0 && *it < dim)
-        << absl::StrFormat("Index %d at position %d should be between 0 and %d",
-                           *it, it - indexes.begin(), dim);
     // DCHECK_NE(it, indexes.end());
     result = result * dim + *(it++);
   }
@@ -117,7 +114,6 @@ struct Transposed<D1, D2> {
 template <size_t... Dims>
   requires(sizeof...(Dims) > 1 && ((Dims > 0) && ...))
 class Index {
- private:
  public:
   constexpr Index() = default;
   explicit constexpr Index(size_t index) : index_(index) {}
@@ -155,6 +151,30 @@ class Index {
 
   bool operator==(const Index& other) const { return index_ == other.index_; }
 
+  Index operator--() {
+    DCHECK_GT(index_, 0);
+    --index_;
+    return *this;
+  }
+
+  Index operator--(int) {
+    DCHECK_GT(index_, 0);
+    Index result = *this;
+    --index_;
+    return result;
+  }
+
+  Index operator++() {
+    ++index_;
+    return *this;
+  }
+
+  Index operator++(int) {
+    Index result = *this;
+    ++index_;
+    return result;
+  }
+
   size_t absolute_index() const { return index_; }
 
   size_t length() const { return sizeof...(Dims); }
@@ -169,6 +189,10 @@ class Index {
     oss << ")";
     sink.Append(oss.str());
   }
+
+  // Index one beyond the last element. This is useful for iterating over all
+  // indexes in a way that is similar to STL.
+  bool is_end() const { return index_ == (Dims * ...); }
 
  private:
   size_t index_ = 0;
