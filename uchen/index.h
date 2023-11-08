@@ -99,7 +99,6 @@ size_t AbsoluteFromSpan(const std::initializer_list<size_t>& indexes) {
 }  // namespace internal
 
 template <size_t... Dims>
-  requires(sizeof...(Dims) > 1 && ((Dims > 0) && ...))
 class Index;
 
 template <size_t... Dims>
@@ -112,7 +111,6 @@ struct Transposed<D1, D2> {
 };
 
 template <size_t... Dims>
-  requires(sizeof...(Dims) > 1 && ((Dims > 0) && ...))
 class Index {
  public:
   constexpr Index() = default;

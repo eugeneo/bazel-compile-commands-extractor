@@ -56,15 +56,11 @@ class View;
 template <typename Store, size_t Dim, size_t... Dims>
 struct ValueGetter {
   using ItemType = View<Store, Dims...>;
-  static auto value(Store& values, size_t index);
 };
 
 template <typename Store, size_t Dim>
 struct ValueGetter<Store, Dim> {
-  using ItemType = decltype(((Store*)nullptr)->item(0));
-  static ItemType value(Store& store, size_t index) {
-    return store.item(index);
-  }
+  using ItemType = decltype(std::declval<Store>().item(0));
 };
 
 template <size_t Depth, typename Store, size_t Dim, size_t... Dims>
@@ -103,9 +99,7 @@ class View {
  public:
   using Getter = ValueGetter<Store, Dim, Dims...>;
 
-  // template <typename... Args>
-  // explicit View(Args&&... args)
-  //     : store_(std::forward<Args>(args)...), index_(0) {}
+  // using ImmediateValue = decltype(std::declval<View>()[Index<Dim>()]);
 
   View(size_t index, const Store& store) : store_(store), index_(index) {}
   View(size_t index, Store&& store) : store_(store), index_(index) {}
@@ -114,13 +108,12 @@ class View {
 
   typename Getter::ItemType operator[](size_t i) {
     DCHECK_LT(i, Dim);
-    return Getter::value(store_,
-                         Index<SIZE_MAX, Dim>(index_, i).absolute_index());
+    return (*this)[Index<Dim>(i)];
   }
 
   template <size_t... IndexDims>
   std::enable_if_t<same_dims({IndexDims...}, {Dim, Dims...}),
-                   decltype(((Store*)nullptr)->item(0))>
+                   decltype(std::declval<Store>().item(0))>
   operator[](const Index<IndexDims...>& index) {
     return store_.item(index_ * (IndexDims * ...) + index.absolute_index());
   }
@@ -143,11 +136,6 @@ class View {
   Store store_;
   size_t index_;
 };
-
-template <typename Store, size_t Dim, size_t... Dims>
-auto ValueGetter<Store, Dim, Dims...>::value(Store& values, size_t index) {
-  return View<Store, Dims...>(index, Store(values));
-}
 
 template <typename T>
 class SharedVectorStore {
