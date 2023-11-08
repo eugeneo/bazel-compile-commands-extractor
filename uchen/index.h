@@ -102,15 +102,6 @@ template <size_t... Dims>
 class Index;
 
 template <size_t... Dims>
-struct Transposed {};
-
-template <size_t D1, size_t D2>
-  requires(D1 > 0, D2 > 0)
-struct Transposed<D1, D2> {
-  using Type = Index<D2, D1>;
-};
-
-template <size_t... Dims>
 class Index {
  public:
   constexpr Index() = default;

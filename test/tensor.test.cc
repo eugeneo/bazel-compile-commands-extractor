@@ -33,7 +33,7 @@ TEST(TensorTest, SingleDimension) {
 TEST(TensorTest, Construct4d) {
   std::function<int(const Index<2, 3, 4, 5>&)> provider =
       TestProvider<2, 3, 4, 5>;
-  auto tensor = MakeTensor<int, 2, 3, 4, 5>(provider);
+  auto tensor = Generate<int, 2, 3, 4, 5>(provider);
   for (Index<2, 3, 4, 5> ind; !ind.is_end(); ++ind) {
     int expected = provider(ind);
     EXPECT_EQ(tensor[ind], expected) << absl::StrFormat("%v", ind);
@@ -57,6 +57,24 @@ TEST(TensorTest, Tensor3) {
   tensor[Ind(0, 2)][2] = 42;
   EXPECT_EQ(tensor[Ind(0, 2)][2], 42);
 }
+
+TEST(TensorTest, Assignment) {
+  Tensor<int, 2, 3> t;
+  for (auto i = t.begin_index(); !i.is_end(); ++i) {
+    EXPECT_EQ(t[i], 0);
+  }
+  t = Generate<int, 2, 3>(Generator<int, 2, 3>(
+      [](const auto& i) -> int { return i.absolute_index(); }));
+  for (auto i = t.begin_index(); !i.is_end(); ++i) {
+    EXPECT_EQ(t[i], i.absolute_index());
+  }
+  Index<2, 3> index(1, 2);
+  t[index] = 42;
+  EXPECT_EQ(t[index], 42);
+}
+
+TEST(TensorTest, Vector) { Tensor<int, 5> t; }
+
 }  // namespace
 }  // namespace uchen
 

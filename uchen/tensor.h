@@ -94,6 +94,14 @@ constexpr bool is_prefix(std::initializer_list<size_t> prefix,
   return true;
 }
 
+constexpr size_t Mul(std::initializer_list<size_t> dims) {
+  size_t result = 1;
+  for (auto dim : dims) {
+    result *= dim;
+  }
+  return result;
+}
+
 template <typename Store, size_t Dim, size_t... Dims>
 class View {
  public:
@@ -101,10 +109,16 @@ class View {
 
   // using ImmediateValue = decltype(std::declval<View>()[Index<Dim>()]);
 
+  View() : store_(Mul({Dim, Dims...})), index_(0) {}
+
   View(size_t index, const Store& store) : store_(store), index_(index) {}
   View(size_t index, Store&& store) : store_(store), index_(index) {}
 
   size_t size() const { return Dim; }
+
+  constexpr Index<Dim, Dims...> begin_index() const {
+    return Index<Dim, Dims...>();
+  }
 
   typename Getter::ItemType operator[](size_t i) {
     DCHECK_LT(i, Dim);
@@ -120,9 +134,17 @@ class View {
 
   template <size_t... IndexDims>
   std::enable_if_t<
+      same_dims({IndexDims...}, {Dim, Dims...}),
+      decltype(std::declval<typename std::add_const<Store>::type>().item(0))>
+  operator[](const Index<IndexDims...>& index) const {
+    return store_.item(index_ * (IndexDims * ...) + index.absolute_index());
+  }
+
+  template <size_t... IndexDims>
+  std::enable_if_t<
       is_prefix({IndexDims...}, {Dim, Dims...}),
       typename Subview<sizeof...(IndexDims), Store, Dim, Dims...>::type>
-  operator[](const Index<IndexDims...>& index) {
+  operator[](const Index<IndexDims...>& index) const {
     return typename Subview<sizeof...(IndexDims), Store, Dim, Dims...>::type(
         index_ * (IndexDims * ...) + index.absolute_index(), store_);
   }
@@ -130,6 +152,14 @@ class View {
   template <typename... Args>
   static View MakeView(Args&&... args) {
     return View(0, Store(std::forward<Args>(args)...));
+  }
+
+  template <typename S2>
+  View& operator=(const View<S2, Dim, Dims...>& other) {
+    for (auto i = begin_index(); !i.is_end(); ++i) {
+      (*this)[i] = other[i];
+    }
+    return *this;
   }
 
  private:
@@ -140,6 +170,9 @@ class View {
 template <typename T>
 class SharedVectorStore {
  public:
+  SharedVectorStore(size_t size)
+      : data_(std::make_shared<std::vector<T>>(size)) {}
+
   explicit SharedVectorStore(std::shared_ptr<std::vector<T>>&& data)
       : data_(std::move(data)) {}
 
@@ -147,6 +180,8 @@ class SharedVectorStore {
   explicit SharedVectorStore(SharedVectorStore&& other) = default;
 
   T& item(size_t index) { return (*data_)[index]; }
+
+  T item(size_t index) const { return (*data_)[index]; }
 
  private:
   std::shared_ptr<std::vector<T>> data_;
@@ -176,7 +211,7 @@ template <typename V, size_t... Dims>
 using Tensor = internal::View<internal::SharedVectorStore<V>, Dims...>;
 
 template <typename V, size_t... Dims>
-internal::View<internal::GeneratorStore<V, Dims...>, Dims...> MakeTensor(
+internal::View<internal::GeneratorStore<V, Dims...>, Dims...> Generate(
     Generator<V, Dims...> provider) {
   return internal::View<internal::GeneratorStore<V, Dims...>,
                         Dims...>::MakeView(std::move(provider));
