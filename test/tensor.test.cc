@@ -88,7 +88,7 @@ TEST(TensorTest, AssignmentsAreNotTangled) {
   EXPECT_EQ(t1[1][2], 5);
 }
 
-TEST(TensorTest, BM_AssignToTransposed) {
+TEST(TensorTest, AssignToTransposed) {
   // Tensor<int, 5, 5> t2 = Generate(Generator<V, Dims...> provider)
 }
 

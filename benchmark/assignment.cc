@@ -13,39 +13,13 @@
 #include "uchen/operations.h"
 #include "uchen/tensor.h"
 
-constexpr size_t kSize = 1000 * 1000;
-
-template <size_t Size>
-class Multiplier {
- public:
-  Multiplier() {
-    for (size_t i = 0; i < Size; ++i) {
-      a1_[i] = static_cast<float>(rand());
-      a2_[i] = static_cast<float>(rand());
-    }
-  }
-
-  float mul() {
-    float result = 0;
-    for (size_t i = 0; i < Size; ++i) {
-      result += a1_[i] * a2_[i];
-    }
-    return result;
-  }
-
- private:
-  std::array<float, Size> a1_;
-  std::array<float, Size> a2_;
-};
-
 constexpr int incremental(const uchen::Index<10000, 10000>& index) {
   return index.absolute_index();
 }
 
 static void BM_Assign10000p2(benchmark::State& state) {
   uchen::Tensor<int, 10000, 10000> t1 =
-      uchen::Generate(uchen::Generator<int, 10000, 10000>(incremental));
-  auto a1 = std::make_unique<Multiplier<kSize>>();
+      uchen::Generate<int, 10000, 10000>(incremental);
   for (auto _ : state) {
     uchen::Tensor<int, 10000, 10000> t2 = t1;
     benchmark::DoNotOptimize(t2);
@@ -54,8 +28,7 @@ static void BM_Assign10000p2(benchmark::State& state) {
 
 static void BM_Assign10000p2Transposed(benchmark::State& state) {
   uchen::Tensor<int, 10000, 10000> t1 =
-      uchen::Generate(uchen::Generator<int, 10000, 10000>(incremental));
-  auto a1 = std::make_unique<Multiplier<kSize>>();
+      uchen::Generate<int, 10000, 10000>(incremental);
   for (auto _ : state) {
     uchen::Tensor<int, 10000, 10000> t2 = uchen::Transpose(t1);
     benchmark::DoNotOptimize(t2);
@@ -64,8 +37,7 @@ static void BM_Assign10000p2Transposed(benchmark::State& state) {
 
 static void BM_AssignToTransposed(benchmark::State& state) {
   uchen::Tensor<int, 10000, 10000> t1 =
-      uchen::Generate(uchen::Generator<int, 10000, 10000>(incremental));
-  auto a1 = std::make_unique<Multiplier<kSize>>();
+      uchen::Generate<int, 10000, 10000>(incremental);
   for (auto _ : state) {
     uchen::Tensor<int, 10000, 10000> t2;
     uchen::Transpose(t2) = t1;
@@ -75,12 +47,12 @@ static void BM_AssignToTransposed(benchmark::State& state) {
 
 static void BM_AssignTransposedToTransposed(benchmark::State& state) {
   uchen::Tensor<int, 10000, 10000> t1 =
-      uchen::Generate(uchen::Generator<int, 10000, 10000>(incremental));
-  auto a1 = std::make_unique<Multiplier<kSize>>();
+      uchen::Generate<int, 10000, 10000>(incremental);
   for (auto _ : state) {
-    uchen::Tensor<int, 10000, 10000> t2;
-    uchen::Transpose(t2) = uchen::Transpose(t1);
-    benchmark::DoNotOptimize(t2);
+    auto a = uchen::Transpose(uchen::Tensor<int, 10000, 10000>());
+    auto b = uchen::Transpose(t1);
+    a = b;
+    benchmark::DoNotOptimize(a);
   }
 }
 
