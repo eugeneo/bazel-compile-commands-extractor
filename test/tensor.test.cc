@@ -12,6 +12,8 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "uchen/index.h"
+#include "uchen/operations.h"
 
 namespace uchen {
 namespace {
@@ -89,7 +91,20 @@ TEST(TensorTest, AssignmentsAreNotTangled) {
 }
 
 TEST(TensorTest, AssignToTransposed) {
-  // Tensor<int, 5, 5> t2 = Generate(Generator<V, Dims...> provider)
+  Tensor<int, 2, 2> t1 = Generate<int, 2, 2>([](const auto& i){ return i.absolute_index() + 10; });
+  Tensor<int, 2, 2> t2;
+  Transpose(t2) = Transpose(t1);
+  t2[1][0] = 42;
+  for (auto i = t1.begin_index(); !i.is_end(); ++i) {
+    EXPECT_EQ(t1[i], i.absolute_index() + 10);
+  }
+  for (auto i = t2.begin_index(); !i.is_end(); ++i) {
+    if (i.absolute_index() == 2) {
+      EXPECT_EQ(t2[i], 42);
+    } else {
+      EXPECT_EQ(t2[i], i.absolute_index() + 10);
+    }
+  }
 }
 
 TEST(TensorTest, Vector) { Tensor<int, 5> t; }

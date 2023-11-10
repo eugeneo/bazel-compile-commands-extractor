@@ -180,6 +180,12 @@ class View {
     return *this;
   }
 
+template <typename S2>
+  View& operator=(View<S2, Dim, Dims...>&& other) {
+    assign(this, other);
+    return *this;
+  }
+
  private:
   template <typename S2>
   static void assign(View* v, const View<S2, Dim, Dims...>& other) {
