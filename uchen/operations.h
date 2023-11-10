@@ -52,7 +52,7 @@ class TransposedStore {
   auto item(size_t index) const
       -> decltype(std::declval<std::add_const_t<Store>>().item(0)) {
     auto ind = IndexFromAbsolute<D2, D1>(index);
-    return view_[Index<D1, D2>(ind[1], ind[0])];
+    return view_[Index<D1, D2>({ind[1], ind[0]})];
   }
 
  private:

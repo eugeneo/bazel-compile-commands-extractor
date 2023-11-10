@@ -1,3 +1,5 @@
+#include "uchen/tensor.h"
+
 #include <array>
 #include <cstddef>
 #include <type_traits>
@@ -10,7 +12,6 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "uchen/tensor.h"
 
 namespace uchen {
 namespace {
@@ -31,11 +32,9 @@ TEST(TensorTest, SingleDimension) {
 }
 
 TEST(TensorTest, Construct4d) {
-  std::function<int(const Index<2, 3, 4, 5>&)> provider =
-      TestProvider<2, 3, 4, 5>;
-  auto tensor = Generate<int, 2, 3, 4, 5>(provider);
+  auto tensor = Generate<int, 2, 3, 4, 5>(TestProvider<2, 3, 4, 5>);
   for (Index<2, 3, 4, 5> ind; !ind.is_end(); ++ind) {
-    int expected = provider(ind);
+    int expected = TestProvider<2, 3, 4, 5>(ind);
     EXPECT_EQ(tensor[ind], expected) << absl::StrFormat("%v", ind);
   }
 }
@@ -63,14 +62,34 @@ TEST(TensorTest, Assignment) {
   for (auto i = t.begin_index(); !i.is_end(); ++i) {
     EXPECT_EQ(t[i], 0);
   }
-  t = Generate<int, 2, 3>(Generator<int, 2, 3>(
-      [](const auto& i) -> int { return i.absolute_index(); }));
+  t = Generate<int, 2, 3>(
+      [](const auto& i) -> int { return i.absolute_index(); });
   for (auto i = t.begin_index(); !i.is_end(); ++i) {
     EXPECT_EQ(t[i], i.absolute_index());
   }
   Index<2, 3> index(1, 2);
   t[index] = 42;
   EXPECT_EQ(t[index], 42);
+}
+
+TEST(TensorTest, AssignmentsAreNotTangled) {
+  Tensor<int, 2, 3> t1 = Generate<int, 2, 3>(
+      [](const auto& i) -> int { return i.absolute_index(); });
+  for (auto i = t1.begin_index(); !i.is_end(); ++i) {
+    EXPECT_EQ(t1[i], i.absolute_index());
+  }
+  Tensor<int, 2, 3> t2 = t1;
+  EXPECT_NE(&t1[0][0], &t2[0][0]);
+  for (auto i = t2.begin_index(); !i.is_end(); ++i) {
+    EXPECT_EQ(t2[i], i.absolute_index());
+  }
+  t2[1][2] = 42;
+  EXPECT_EQ(t2[1][2], 42);
+  EXPECT_EQ(t1[1][2], 5);
+}
+
+TEST(TensorTest, BM_AssignToTransposed) {
+  // Tensor<int, 5, 5> t2 = Generate(Generator<V, Dims...> provider)
 }
 
 TEST(TensorTest, Vector) { Tensor<int, 5> t; }

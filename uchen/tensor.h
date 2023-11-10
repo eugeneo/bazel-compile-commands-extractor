@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "absl/functional/any_invocable.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 
@@ -114,6 +115,19 @@ class View {
   View(size_t index, const Store& store) : store_(store), index_(index) {}
   View(size_t index, Store&& store) : store_(store), index_(index) {}
 
+  template <typename S2>
+  View(View<S2, Dim, Dims...>&& other)
+      : store_(Mul({Dim, Dims...})), index_(0) {
+    *this = other;
+  }
+
+  template <typename S2>
+  View(View<S2, Dim, Dims...>& other) : store_(Mul({Dim, Dims...})), index_(0) {
+    *this = other;
+  }
+
+  ~View() = default;
+
   size_t size() const { return Dim; }
 
   constexpr Index<Dim, Dims...> begin_index() const {
@@ -156,13 +170,24 @@ class View {
 
   template <typename S2>
   View& operator=(const View<S2, Dim, Dims...>& other) {
-    for (auto i = begin_index(); !i.is_end(); ++i) {
-      (*this)[i] = other[i];
-    }
+    assign(this, other);
+    return *this;
+  }
+
+  template <typename S2>
+  View& operator=(View<S2, Dim, Dims...>& other) {
+    assign(this, other);
     return *this;
   }
 
  private:
+  template <typename S2>
+  static void assign(View* v, const View<S2, Dim, Dims...>& other) {
+    for (auto i = v->begin_index(); !i.is_end(); ++i) {
+      (*v)[i] = other[i];
+    }
+  }
+
   Store store_;
   size_t index_;
 };
@@ -190,29 +215,29 @@ class SharedVectorStore {
 template <typename ValueType, size_t Dim, size_t... Dims>
 class GeneratorStore {
  public:
-  explicit GeneratorStore(
-      std::function<ValueType(const Index<Dim, Dims...>&)> generator)
-      : generator_(std::move(generator)) {}
+  using Fn = absl::AnyInvocable<ValueType(const Index<Dim, Dims...>&)>;
+
+  explicit GeneratorStore(Fn generator)
+      : generator_(std::make_shared<Fn>(std::move(generator))) {}
+
+  GeneratorStore(GeneratorStore&& other) = default;
 
   ValueType item(size_t index) const {
     return generator_(Index<Dim, Dims...>(index));
   }
 
  private:
-  std::function<ValueType(const Index<Dim, Dims...>&)> generator_;
+  std::shared_ptr<Fn> generator_;
 };
 
 }  // namespace internal
-
-template <typename V, size_t... Dims>
-using Generator = std::function<V(const Index<Dims...>&)>;
 
 template <typename V, size_t... Dims>
 using Tensor = internal::View<internal::SharedVectorStore<V>, Dims...>;
 
 template <typename V, size_t... Dims>
 internal::View<internal::GeneratorStore<V, Dims...>, Dims...> Generate(
-    Generator<V, Dims...> provider) {
+    typename internal::GeneratorStore<V, Dims...>::Fn provider) {
   return internal::View<internal::GeneratorStore<V, Dims...>,
                         Dims...>::MakeView(std::move(provider));
 }
