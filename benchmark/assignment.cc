@@ -50,8 +50,7 @@ static void BM_AssignTransposedToTransposed(benchmark::State& state) {
       uchen::Generate<int, 10000, 10000>(incremental);
   for (auto _ : state) {
     auto a = uchen::Transpose(uchen::Tensor<int, 10000, 10000>());
-    auto b = uchen::Transpose(t1);
-    a = b;
+    a = uchen::Transpose(t1);
     benchmark::DoNotOptimize(a);
   }
 }

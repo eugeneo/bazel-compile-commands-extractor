@@ -91,7 +91,8 @@ TEST(TensorTest, AssignmentsAreNotTangled) {
 }
 
 TEST(TensorTest, AssignToTransposed) {
-  Tensor<int, 2, 2> t1 = Generate<int, 2, 2>([](const auto& i){ return i.absolute_index() + 10; });
+  Tensor<int, 2, 2> t1 = Generate<int, 2, 2>(
+      [](const auto& i) { return i.absolute_index() + 10; });
   Tensor<int, 2, 2> t2;
   Transpose(t2) = Transpose(t1);
   t2[1][0] = 42;
@@ -107,7 +108,23 @@ TEST(TensorTest, AssignToTransposed) {
   }
 }
 
-TEST(TensorTest, Vector) { Tensor<int, 5> t; }
+TEST(TensorTest, Assign4d) {
+  Tensor<float, 2, 3, 4, 5> t =
+      Generate<float, 2, 3, 4, 5>(TestProvider<2, 3, 4, 5>);
+  for (auto i = t.begin_index(); !i.is_end(); ++i) {
+    EXPECT_EQ(t[i], i.absolute_index() + 42);
+  }
+  t[1][2][3][4] = 42;
+  EXPECT_EQ(t[1][2][3][4], 42);
+  t[1][2] = Generate<float, 4, 5>([](auto i) { return 0.1f; });
+  for (auto i = t.begin_index(); !i.is_end(); ++i) {
+    if (i[0] == 1 && i[1] == 2) {
+      EXPECT_EQ(t[i], 0.1f);
+    } else {
+      EXPECT_EQ(t[i], i.absolute_index() + 42);
+    }
+  }
+}
 
 }  // namespace
 }  // namespace uchen
