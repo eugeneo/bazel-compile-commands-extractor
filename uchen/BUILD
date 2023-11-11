@@ -2,6 +2,7 @@ cc_library(
     name = "tensor",
     hdrs = [
         "index.h",
+        "iterator.h",
         "operations.h",
         "tensor.h",
     ],
@@ -21,5 +22,5 @@ cc_library(
     deps = [
         ":tensor",
         "@com_google_absl//absl/functional:any_invocable",
-    ]
+    ],
 )

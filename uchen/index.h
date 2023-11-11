@@ -61,7 +61,7 @@ class Index {
 
   bool operator==(const Index& other) const { return index_ == other.index_; }
 
-  Index operator--() {
+  Index& operator--() {
     DCHECK_GT(index_, 0);
     --index_;
     return *this;
@@ -74,7 +74,7 @@ class Index {
     return result;
   }
 
-  Index operator++() {
+  Index& operator++() {
     ++index_;
     return *this;
   }
@@ -85,24 +85,46 @@ class Index {
     return result;
   }
 
+  Index& operator+=(size_t offset) {
+    index_ += offset;
+    return *this;
+  }
+
+  Index& operator-=(size_t offset) {
+    index_ -= offset;
+    return *this;
+  }
+
   size_t absolute_index() const { return index_; }
 
   size_t length() const { return sizeof...(Dims); }
 
-  template <typename Sink>
-  friend void AbslStringify(Sink& sink, const Index& index) {
-    std::ostringstream oss;
-    oss << "Index(" << size_t(index[0]);
-    for (size_t i = 1; i < index.length(); i++) {
-      oss << ", " << size_t(index[i]);
-    }
-    oss << ")";
-    sink.Append(oss.str());
-  }
-
   // Index one beyond the last element. This is useful for iterating over all
   // indexes in a way that is similar to STL.
   bool is_end() const { return index_ == (Dims * ...); }
+
+  friend void PrintTo(const Index& index, std::ostream* os) {
+    *os << "Index<";
+    size_t i = 0;
+    for (size_t d : {Dims...}) {
+      if (i++ > 0) {
+        *os << ", ";
+      }
+      *os << d;
+    }
+    *os << ">(" << size_t(index[0]);
+    for (size_t i = 1; i < index.length(); i++) {
+      *os << ", " << size_t(index[i]);
+    }
+    *os << ")";
+  }
+
+  template <typename Sink>
+  friend void AbslStringify(Sink& sink, const Index& index) {
+    std::ostringstream oss;
+    PrintTo(index, &oss);
+    sink.Append(oss.str());
+  }
 
  private:
   size_t index_ = 0;
@@ -119,6 +141,12 @@ template <size_t... Dims>
 Index<Dims...> IndexFromAbsolute(size_t index) {
   DCHECK_LT(index, (Dims * ...)) << "Index out of bounds";
   return Index<Dims...>(index);
+}
+
+template <size_t... Dims>
+  requires(sizeof...(Dims) > 1 && ((Dims > 0) && ...))
+Index<Dims...> operator+(const Index<Dims...>& index, size_t offset) {
+  return Index<Dims...>(index.absolute_index() + offset);
 }
 
 }  // namespace uchen

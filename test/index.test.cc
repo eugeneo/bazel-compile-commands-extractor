@@ -67,6 +67,11 @@ TEST(IndexTest, InitializerList) {
   EXPECT_EQ(TakesIndex({2, 3, 4}), 82);
 }
 
+TEST(IndexTest, Add) {
+  using Ind = Index<10, 10, 10>;
+  EXPECT_EQ(Ind(1, 2, 3) + 222, Ind(3, 4, 5));
+}
+
 }  // namespace
 }  // namespace uchen
 

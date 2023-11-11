@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <iterator>
 #include <type_traits>
 #include <vector>
 
@@ -125,6 +126,23 @@ TEST(TensorTest, Assign4d) {
       EXPECT_EQ(t[i], i.absolute_index() + 42);
     }
   }
+}
+
+TEST(TensorTest, Iterator) {
+  auto t = MakeTensor<int, 2, 2, 2, 2>(
+      {{{{1, 2}, {3, 4}}, {{5, 6}, {7, 8}}},
+       {{{9, 10}, {11, 12}}, {{13, 14}, {15, 16}}}});
+  auto b = t[1].begin();
+  EXPECT_EQ(*b, 9);
+  EXPECT_EQ(*(++b), 10);
+  EXPECT_EQ(*(b++), 10);
+  EXPECT_EQ(*b, 11);
+  auto e = t[1].end();
+  EXPECT_EQ(*(--e), 16);
+  EXPECT_EQ(*(e--), 16);
+  EXPECT_EQ(*e, 15);
+  EXPECT_EQ(t[1].begin() + 8, t[1].end());
+  // std::vector<int> v(t[1].begin(), t[1].end());
 }
 
 }  // namespace

@@ -1,5 +1,5 @@
-#ifndef UCHEN_VALUE_HOLDER_H_
-#define UCHEN_VALUE_HOLDER_H_
+#ifndef UCHEN_TENSOR_H_
+#define UCHEN_TENSOR_H_
 
 #include <array>
 #include <climits>
@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <functional>
 #include <initializer_list>
+#include <iterator>
 #include <memory>
 #include <span>
 #include <type_traits>
@@ -18,6 +19,7 @@
 #include "absl/log/log.h"
 
 #include "uchen/index.h"
+#include "uchen/iterator.h"
 
 namespace uchen {
 namespace internal {
@@ -118,12 +120,12 @@ struct Assign {
   }
 };
 
-template <typename Store, size_t Dim, size_t... Dims>
+template <typename S, size_t Dim, size_t... Dims>
 class View {
  public:
-  using Getter = ValueGetter<Store, Dim, Dims...>;
-
-  // using ImmediateValue = decltype(std::declval<View>()[Index<Dim>()]);
+  using Getter = ValueGetter<S, Dim, Dims...>;
+  using Ind = Index<Dim, Dims...>;
+  using Store = S;
 
   View() : store_(Mul({Dim, Dims...})), index_(0) {}
 
@@ -142,6 +144,10 @@ class View {
   }
 
   ~View() = default;
+
+  auto begin() { return DoBegin<Store>(); }
+
+  auto end() { return DoEnd<Store>(); }
 
   size_t size() const { return Dim; }
 
@@ -201,7 +207,39 @@ template <typename S2>
     return *this;
   }
 
+  bool operator==(const View& other) const {
+    return store_ == other.store_ && index_ == other.index_;
+  }
+
  private:
+  template <typename St>
+  Iterator<View> DoBegin() {
+    LOG(INFO) << "Unoptimized iterator";
+    return Iterator(this, Ind());
+  }
+
+  template <typename St>
+    requires std::is_member_function_pointer<decltype(&St::begin)>::
+        value decltype(std::declval<St>().begin(size_t()))
+      DoBegin() {
+    LOG(INFO) << "Optimized iterator";
+    return store_.begin(index_ * Dim * (Dims * ...));
+  }
+
+  template <typename St>
+  Iterator<View> DoEnd() {
+    LOG(INFO) << "Unoptimized iterator";
+    return Iterator(this, Ind() + (Dim * (Dims * ...)));
+  }
+
+  template <typename St>
+    requires std::is_member_function_pointer<
+        decltype(&St::begin)>::value decltype(std::declval<St>().end(size_t()))
+  DoEnd() {
+    LOG(INFO) << "Optimized iterator";
+    return store_.end((index_ + 1) * Dim * (Dims * ...));
+  }
+
   template <typename S2>
   static void assign(View* v, const View<S2, Dim, Dims...>& other) {
     UnorderedElementWise<Assign<Store, S2>, Store, S2, Dim, Dims...>(*v, other);
@@ -223,9 +261,17 @@ class SharedVectorStore {
   explicit SharedVectorStore(const SharedVectorStore& other) = default;
   explicit SharedVectorStore(SharedVectorStore&& other) = default;
 
+  // typename std::vector<T>::iterator begin(size_t offset) {
+  //   return data_->begin() + offset;
+  // }
+
   T& item(size_t index) { return (*data_)[index]; }
 
   T item(size_t index) const { return (*data_)[index]; }
+
+  bool operator==(const SharedVectorStore& other) const {
+    return data_.get() == other.data_.get();
+  }
 
  private:
   std::shared_ptr<std::vector<T>> data_;
@@ -246,4 +292,4 @@ Tensor<V, Dims...> MakeTensor(
 
 }  // namespace uchen
 
-#endif  // UCHEN_VALUE_HOLDER_H_
+#endif  // UCHEN_TENSOR_H_
