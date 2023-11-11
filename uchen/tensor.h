@@ -228,15 +228,18 @@ template <typename S2>
 
   template <typename St>
   Iterator<View> DoEnd() {
-    LOG(INFO) << "Unoptimized iterator";
-    return Iterator(this, Ind() + (Dim * (Dims * ...)));
+    size_t mul = Dim;
+    if constexpr (sizeof...(Dims) > 0) {
+      mul *= (Dims * ...);
+    }
+
+    return Iterator(this, Ind() + mul);
   }
 
   template <typename St>
     requires std::is_member_function_pointer<
         decltype(&St::begin)>::value decltype(std::declval<St>().end(size_t()))
   DoEnd() {
-    LOG(INFO) << "Optimized iterator";
     return store_.end((index_ + 1) * Dim * (Dims * ...));
   }
 
@@ -261,9 +264,13 @@ class SharedVectorStore {
   explicit SharedVectorStore(const SharedVectorStore& other) = default;
   explicit SharedVectorStore(SharedVectorStore&& other) = default;
 
-  // typename std::vector<T>::iterator begin(size_t offset) {
-  //   return data_->begin() + offset;
-  // }
+  typename std::vector<T>::iterator begin(size_t offset) {
+    return data_->begin() + offset;
+  }
+
+  typename std::vector<T>::iterator end(size_t offset) {
+    return data_->begin() + offset;
+  }
 
   T& item(size_t index) { return (*data_)[index]; }
 

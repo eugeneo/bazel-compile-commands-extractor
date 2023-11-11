@@ -137,14 +137,14 @@ Index<D2, D1> Transpose2d(const Index<D1, D2>& index) {
 }
 
 template <size_t... Dims>
-  requires(sizeof...(Dims) > 1 && ((Dims > 0) && ...))
+  requires(sizeof...(Dims) > 0 && ((Dims > 0) && ...))
 Index<Dims...> IndexFromAbsolute(size_t index) {
   DCHECK_LT(index, (Dims * ...)) << "Index out of bounds";
   return Index<Dims...>(index);
 }
 
 template <size_t... Dims>
-  requires(sizeof...(Dims) > 1 && ((Dims > 0) && ...))
+  requires(sizeof...(Dims) > 0 && ((Dims > 0) && ...))
 Index<Dims...> operator+(const Index<Dims...>& index, size_t offset) {
   return Index<Dims...>(index.absolute_index() + offset);
 }

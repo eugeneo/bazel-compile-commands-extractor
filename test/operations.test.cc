@@ -12,6 +12,7 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "uchen/extras.h"
 #include "uchen/tensor.h"
 
 namespace uchen {
@@ -53,6 +54,22 @@ TEST(OperationsTest, FlattenTranspose) {
   EXPECT_EQ(r[5], 6);
   r[1] = 42;
   EXPECT_EQ(v[1][0], 42);
+}
+
+TEST(OperationsTest, IterateTransposed) {
+  Tensor<int, 2, 3> t = extras::Generate<int, 2, 3>(
+      [](const Index<2, 3>& ind) { return ind.absolute_index() + 1; });
+  auto transposed = Transpose(t);
+  EXPECT_THAT(std::vector<int>(transposed.begin(), transposed.end()),
+              testing::ElementsAre(1, 4, 2, 5, 3, 6));
+}
+
+TEST(OperationsTest, IterateFlatten) {
+  Tensor<int, 2, 3> t = extras::Generate<int, 2, 3>(
+      [](const Index<2, 3>& ind) { return ind.absolute_index() + 1; });
+  auto flattened = Flatten(t);
+  EXPECT_THAT(std::vector<int>(flattened.begin(), flattened.end()),
+              testing::ElementsAre(1, 2, 3, 4, 5, 6));
 }
 
 }  // namespace

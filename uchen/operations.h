@@ -33,6 +33,8 @@ class FlatStore {
     return view_[IndexFromAbsolute<D2, D1>(index)];
   }
 
+  bool operator==(const FlatStore& store) const { return view_ == store.view_; }
+
  private:
   internal::View<Store, D1, D2> view_;
 };
@@ -53,6 +55,10 @@ class TransposedStore {
       -> decltype(std::declval<std::add_const_t<Store>>().item(0)) {
     auto ind = IndexFromAbsolute<D2, D1>(index);
     return view_[Index<D1, D2>({ind[1], ind[0]})];
+  }
+
+  bool operator==(const TransposedStore& store) const {
+    return view_ == store.view_;
   }
 
  private:
