@@ -19,6 +19,10 @@ class GeneratorStore {
     return (*generator_)(Index<Dim, Dims...>(index));
   }
 
+  bool operator==(const GeneratorStore& other) const {
+    return generator_.get() == other.generator_.get();
+  }
+
  private:
   std::shared_ptr<Fn> generator_;
 };

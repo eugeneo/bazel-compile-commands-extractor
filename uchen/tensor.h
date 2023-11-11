@@ -1,6 +1,8 @@
 #ifndef UCHEN_TENSOR_H_
 #define UCHEN_TENSOR_H_
 
+#include <bits/iterator_concepts.h>
+
 #include <array>
 #include <climits>
 #include <concepts>
@@ -134,12 +136,11 @@ class View {
 
   template <typename S2>
   View(View<S2, Dim, Dims...>&& other)
-      : store_(Mul({Dim, Dims...})), index_(0) {
-    *this = other;
-  }
+      : store_(other.begin(), other.end()), index_(0) {}
 
   template <typename S2>
-  View(View<S2, Dim, Dims...>& other) : store_(Mul({Dim, Dims...})), index_(0) {
+  View(View<S2, Dim, Dims...>& other)
+      : store_(other.begin(), other.end()), index_(0) {
     *this = other;
   }
 
@@ -214,7 +215,6 @@ template <typename S2>
  private:
   template <typename St>
   Iterator<View> DoBegin() {
-    LOG(INFO) << "Unoptimized iterator";
     return Iterator(this, Ind());
   }
 
@@ -222,7 +222,6 @@ template <typename S2>
     requires std::is_member_function_pointer<decltype(&St::begin)>::
         value decltype(std::declval<St>().begin(size_t()))
       DoBegin() {
-    LOG(INFO) << "Optimized iterator";
     return store_.begin(index_ * Dim * (Dims * ...));
   }
 
@@ -257,6 +256,10 @@ class SharedVectorStore {
  public:
   SharedVectorStore(size_t size)
       : data_(std::make_shared<std::vector<T>>(size)) {}
+  // template <std::output_iterator<T> Iter>
+  template <typename Iter>
+  SharedVectorStore(Iter begin, Iter end)
+      : data_(std::make_shared<std::vector<T>>(begin, end)) {}
 
   explicit SharedVectorStore(std::shared_ptr<std::vector<T>>&& data)
       : data_(std::move(data)) {}
