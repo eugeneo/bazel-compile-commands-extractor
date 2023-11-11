@@ -39,11 +39,10 @@ class Iterator {
   }
 
   bool operator==(const Iterator& other) const {
-    LOG(INFO) << (*view_ == *other.view_) << " " << (index_ == other.index_);
     return *view_ == *other.view_ && index_ == other.index_;
   }
 
-  bool operator!=(const Iterator& other) const { return *this != other; }
+  bool operator!=(const Iterator& other) const { return !(*this == other); }
 
   Iterator& operator+=(size_t n) {
     index_ += n;

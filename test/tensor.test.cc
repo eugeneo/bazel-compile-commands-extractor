@@ -142,7 +142,12 @@ TEST(TensorTest, Iterator) {
   EXPECT_EQ(*(e--), 16);
   EXPECT_EQ(*e, 15);
   EXPECT_EQ(t[1].begin() + 8, t[1].end());
-  // std::vector<int> v(t[1].begin(), t[1].end());
+  auto t2 = MakeTensor<int, 2, 2, 2, 2>(
+      {{{{1, 2}, {3, 4}}, {{5, 6}, {7, 8}}},
+       {{{9, 10}, {11, 12}}, {{13, 14}, {15, 16}}}});
+  EXPECT_NE(t[1].begin(), t2[1].begin());
+  EXPECT_THAT(std::vector<int>(t[1].begin(), t[1].end()),
+              ::testing::ElementsAre(9, 10, 11, 12, 13, 14, 15, 16));
 }
 
 }  // namespace
