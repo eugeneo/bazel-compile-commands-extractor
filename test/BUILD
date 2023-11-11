@@ -35,6 +35,7 @@ cc_test(
     srcs = ["tensor.test.cc"],
     deps = [
         "//uchen:tensor",
+        "//uchen:extras",
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/log:initialize",
         "@com_google_googletest//:gtest_main",

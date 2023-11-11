@@ -12,6 +12,7 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "uchen/extras.h"
 #include "uchen/index.h"
 #include "uchen/operations.h"
 
@@ -34,7 +35,7 @@ TEST(TensorTest, SingleDimension) {
 }
 
 TEST(TensorTest, Construct4d) {
-  auto tensor = Generate<int, 2, 3, 4, 5>(TestProvider<2, 3, 4, 5>);
+  auto tensor = extras::Generate<int, 2, 3, 4, 5>(TestProvider<2, 3, 4, 5>);
   for (Index<2, 3, 4, 5> ind; !ind.is_end(); ++ind) {
     int expected = TestProvider<2, 3, 4, 5>(ind);
     EXPECT_EQ(tensor[ind], expected) << absl::StrFormat("%v", ind);
@@ -64,7 +65,7 @@ TEST(TensorTest, Assignment) {
   for (auto i = t.begin_index(); !i.is_end(); ++i) {
     EXPECT_EQ(t[i], 0);
   }
-  t = Generate<int, 2, 3>(
+  t = extras::Generate<int, 2, 3>(
       [](const auto& i) -> int { return i.absolute_index(); });
   for (auto i = t.begin_index(); !i.is_end(); ++i) {
     EXPECT_EQ(t[i], i.absolute_index());
@@ -75,7 +76,7 @@ TEST(TensorTest, Assignment) {
 }
 
 TEST(TensorTest, AssignmentsAreNotTangled) {
-  Tensor<int, 2, 3> t1 = Generate<int, 2, 3>(
+  Tensor<int, 2, 3> t1 = extras::Generate<int, 2, 3>(
       [](const auto& i) -> int { return i.absolute_index(); });
   for (auto i = t1.begin_index(); !i.is_end(); ++i) {
     EXPECT_EQ(t1[i], i.absolute_index());
@@ -91,7 +92,7 @@ TEST(TensorTest, AssignmentsAreNotTangled) {
 }
 
 TEST(TensorTest, AssignToTransposed) {
-  Tensor<int, 2, 2> t1 = Generate<int, 2, 2>(
+  Tensor<int, 2, 2> t1 = extras::Generate<int, 2, 2>(
       [](const auto& i) { return i.absolute_index() + 10; });
   Tensor<int, 2, 2> t2;
   Transpose(t2) = Transpose(t1);
@@ -110,13 +111,13 @@ TEST(TensorTest, AssignToTransposed) {
 
 TEST(TensorTest, Assign4d) {
   Tensor<float, 2, 3, 4, 5> t =
-      Generate<float, 2, 3, 4, 5>(TestProvider<2, 3, 4, 5>);
+      extras::Generate<float, 2, 3, 4, 5>(TestProvider<2, 3, 4, 5>);
   for (auto i = t.begin_index(); !i.is_end(); ++i) {
     EXPECT_EQ(t[i], i.absolute_index() + 42);
   }
   t[1][2][3][4] = 42;
   EXPECT_EQ(t[1][2][3][4], 42);
-  t[1][2] = Generate<float, 4, 5>([](auto i) { return 0.1f; });
+  t[1][2] = extras::Generate<float, 4, 5>([](auto i) { return 0.1f; });
   for (auto i = t.begin_index(); !i.is_end(); ++i) {
     if (i[0] == 1 && i[1] == 2) {
       EXPECT_EQ(t[i], 0.1f);

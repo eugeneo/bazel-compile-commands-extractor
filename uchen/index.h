@@ -14,75 +14,6 @@
 namespace uchen {
 namespace internal {
 
-class ConstElementRef {
- public:
-  ConstElementRef(size_t abs_index, size_t lower_dims, size_t this_dim)
-      : const_abs_index_(abs_index),
-        lower_dims_(lower_dims),
-        this_dim_(this_dim) {}
-
-  operator size_t() const { return value(); }
-
-  template <typename Sink>
-  friend void AbslStringify(Sink& sink, const ConstElementRef& element_ref) {
-    absl::Format(&sink, "%ld", element_ref.value());
-  }
-
- protected:
-  size_t const_abs_index_;
-  const size_t lower_dims_;
-  const size_t this_dim_;
-  size_t value() const { return (const_abs_index_ / lower_dims_) % this_dim_; }
-};
-
-class ElementRef : public ConstElementRef {
- public:
-  ElementRef(size_t* abs_index, size_t lower_dims, size_t this_dim)
-      : ConstElementRef(*abs_index, lower_dims, this_dim),
-        abs_index_(abs_index) {}
-
-  ElementRef(const ElementRef& other) = delete;
-  ElementRef& operator=(const ElementRef& other) = delete;
-  ElementRef(ElementRef&& other) = delete;
-  ElementRef& operator=(ElementRef&& other) = delete;
-
-  // Increment and decrement operators.
-  size_t operator++(int) {
-    size_t result = value();
-    Update(1);
-    return result;
-  }
-
-  // Increment and decrement operators.
-  ElementRef& operator++() {
-    Update(1);
-    return *this;
-  }
-
-  // Increment and decrement operators.
-  size_t operator--(int) {
-    size_t result = value();
-    Update(-1);
-    return result;
-  }
-
-  // Increment and decrement operators.
-  ElementRef& operator--() {
-    Update(-1);
-    return *this;
-  }
-
- private:
-  void Update(size_t delta) {
-    DCHECK_LT(value() + delta, this_dim_);
-    DCHECK_GE(value() + delta, 0);
-    *abs_index_ += delta * lower_dims_;
-    const_abs_index_ = *abs_index_;
-  }
-
-  size_t* abs_index_;
-};
-
 template <size_t... Dims>
   requires(sizeof...(Dims) > 1 && ((Dims > 0) && ...))
 size_t AbsoluteFromSpan(const std::initializer_list<size_t>& indexes) {
@@ -118,24 +49,14 @@ class Index {
     DCHECK_EQ(index.size(), sizeof...(Dims));
   }
 
-  internal::ConstElementRef operator[](size_t i) const {
+  size_t operator[](size_t i) const {
     DCHECK_LT(i, sizeof...(Dims));
     size_t result = 1;
     std::array<size_t, sizeof...(Dims)> dimensions = {Dims...};
     for (size_t j = dimensions.size() - 1; j > i; j--) {
       result *= dimensions[j];
     }
-    return internal::ConstElementRef(index_, result, dimensions[i]);
-  }
-
-  internal::ElementRef operator[](size_t i) {
-    DCHECK_LT(i, sizeof...(Dims));
-    size_t result = 1;
-    std::array<size_t, sizeof...(Dims)> dimensions = {Dims...};
-    for (size_t j = dimensions.size() - 1; j > i; j--) {
-      result *= dimensions[j];
-    }
-    return internal::ElementRef(&index_, result, dimensions[i]);
+    return (index_ / result) % dimensions[i];
   }
 
   bool operator==(const Index& other) const { return index_ == other.index_; }

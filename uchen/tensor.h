@@ -103,6 +103,21 @@ constexpr size_t Mul(std::initializer_list<size_t> dims) {
   return result;
 }
 
+template <typename Op, typename S1, typename S2, size_t... Dims>
+void UnorderedElementWise(View<S1, Dims...>& v1, const View<S2, Dims...>& v2) {
+  for (auto i = v1.begin_index(); !i.is_end(); ++i) {
+    Op::apply(v1[i], v2[i]);
+  }
+}
+
+template <typename S1, typename S2>
+struct Assign {
+  template <typename T1, typename T2>
+  static void apply(T1& v1, const T2& v2) {
+    v1 = v2;
+  }
+};
+
 template <typename Store, size_t Dim, size_t... Dims>
 class View {
  public:
@@ -189,9 +204,7 @@ template <typename S2>
  private:
   template <typename S2>
   static void assign(View* v, const View<S2, Dim, Dims...>& other) {
-    for (auto i = v->begin_index(); !i.is_end(); ++i) {
-      (*v)[i] = other[i];
-    }
+    UnorderedElementWise<Assign<Store, S2>, Store, S2, Dim, Dims...>(*v, other);
   }
 
   Store store_;
@@ -218,36 +231,10 @@ class SharedVectorStore {
   std::shared_ptr<std::vector<T>> data_;
 };
 
-template <typename ValueType, size_t Dim, size_t... Dims>
-class GeneratorStore {
- public:
-  using Fn = absl::AnyInvocable<ValueType(const Index<Dim, Dims...>&)>;
-
-  explicit GeneratorStore(Fn generator)
-      : generator_(std::make_shared<Fn>(std::move(generator))) {}
-
-  GeneratorStore(GeneratorStore& other) = default;
-  GeneratorStore(GeneratorStore&& other) = default;
-
-  ValueType item(size_t index) const {
-    return (*generator_)(Index<Dim, Dims...>(index));
-  }
-
- private:
-  std::shared_ptr<Fn> generator_;
-};
-
 }  // namespace internal
 
 template <typename V, size_t... Dims>
 using Tensor = internal::View<internal::SharedVectorStore<V>, Dims...>;
-
-template <typename V, size_t... Dims>
-internal::View<internal::GeneratorStore<V, Dims...>, Dims...> Generate(
-    typename internal::GeneratorStore<V, Dims...>::Fn provider) {
-  return internal::View<internal::GeneratorStore<V, Dims...>,
-                        Dims...>::MakeView(std::move(provider));
-}
 
 template <typename V, size_t... Dims>
 Tensor<V, Dims...> MakeTensor(

@@ -13,6 +13,7 @@ cc_binary(
     name = "assignment",
     srcs = ["assignment.cc"],
     deps = [
+        "//uchen:extras",
         "//uchen:tensor",
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/log:check",

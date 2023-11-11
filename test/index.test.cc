@@ -18,21 +18,14 @@
 namespace uchen {
 namespace {
 
+size_t TakesIndex(Index<4, 5, 6> index) { return index.absolute_index(); }
+
 TEST(IndexTest, Simple) {
   Index<4, 5, 6> index(2, 3, 5);
   EXPECT_EQ(index[0], 2);
   EXPECT_EQ(index[1], 3);
   EXPECT_EQ(index[2], 5);
   EXPECT_EQ(index.absolute_index(), 83);
-}
-
-TEST(IndexTest, IncrementDecrementElement) {
-  Index<4, 5, 6> index(2, 3, 5);
-  EXPECT_EQ(index.absolute_index(), 83);
-  ++index[0];
-  EXPECT_EQ(index.absolute_index(), 113);
-  -- --index[0];
-  EXPECT_EQ(index.absolute_index(), 53);
 }
 
 TEST(IndexTest, DecrementIndex) {
@@ -66,6 +59,12 @@ TEST(IndexTest, IsEnd) {
   using Ind = Index<1, 2, 3>;
   EXPECT_FALSE(Ind(0, 1, 2).is_end());
   EXPECT_TRUE(Ind(0, 1, 3).is_end());
+}
+
+TEST(IndexTest, InitializerList) {
+  Index<4, 5, 6> index = {2, 3, 5};
+  EXPECT_EQ(index.absolute_index(), 83);
+  EXPECT_EQ(TakesIndex({2, 3, 4}), 82);
 }
 
 }  // namespace

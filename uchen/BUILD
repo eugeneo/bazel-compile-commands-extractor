@@ -11,3 +11,15 @@ cc_library(
         "@com_google_absl//absl/strings",
     ],
 )
+
+cc_library(
+    name = "extras",
+    hdrs = [
+        "extras.h",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":tensor",
+        "@com_google_absl//absl/functional:any_invocable",
+    ]
+)
