@@ -3,6 +3,7 @@ cc_library(
     hdrs = [
         "index.h",
         "iterator.h",
+        "multiplication.h",
         "operations.h",
         "tensor.h",
     ],

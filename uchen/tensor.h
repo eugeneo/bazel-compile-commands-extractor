@@ -129,7 +129,9 @@ class View {
   using Ind = Index<Dim, Dims...>;
   using Store = S;
 
-  View() : store_(Mul({Dim, Dims...})), index_(0) {}
+  static constexpr size_t Length = Mul({Dim, Dims...});
+
+  View() : store_(Length), index_(0) {}
 
   View(size_t index, const Store& store) : store_(store), index_(index) {}
   View(size_t index, Store&& store) : store_(store), index_(index) {}
@@ -222,24 +224,19 @@ template <typename S2>
     requires std::is_member_function_pointer<decltype(&St::begin)>::
         value decltype(std::declval<St>().begin(size_t()))
       DoBegin() {
-    return store_.begin(index_ * Dim * (Dims * ...));
+    return store_.begin(index_ * Length);
   }
 
   template <typename St>
   Iterator<View> DoEnd() {
-    size_t mul = Dim;
-    if constexpr (sizeof...(Dims) > 0) {
-      mul *= (Dims * ...);
-    }
-
-    return Iterator(this, Ind() + mul);
+    return Iterator(this, Ind() + Length);
   }
 
   template <typename St>
     requires std::is_member_function_pointer<
         decltype(&St::begin)>::value decltype(std::declval<St>().end(size_t()))
   DoEnd() {
-    return store_.end((index_ + 1) * Dim * (Dims * ...));
+    return store_.end((index_ + 1) * Length);
   }
 
   template <typename S2>

@@ -150,6 +150,23 @@ TEST(TensorTest, IterableStore) {
               ::testing::ElementsAre(9, 10, 11, 12, 13, 14, 15, 16));
 }
 
+TEST(TensorTest, Vector) {
+  Tensor<float, 5> v = extras::Generate<float, 5>(
+      [](auto ind) { return (ind.absolute_index() + 10) / 10.f; });
+  EXPECT_THAT(std::vector<float>(v.begin(), v.end()),
+              ::testing::ElementsAre(1, 1.1, 1.2, 1.3, 1.4));
+  Tensor<float, 5, 5> t;
+  t[1] = v;
+  t[2] = MakeTensor<float, 5>({8, 9, 10, 11, 12});
+  v = t[2];
+  v[2] = 42;
+  EXPECT_THAT(std::vector<float>(v.begin(), v.end()),
+              ::testing::ElementsAre(8, 9, 42, 11, 12));
+  EXPECT_THAT(std::vector<float>(t.begin(), t.end()),
+              ::testing::ElementsAre(0, 0, 0, 0, 0, 1, 1.1, 1.2, 1.3, 1.4, 8, 9,
+                                     10, 11, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+}
+
 }  // namespace
 }  // namespace uchen
 
