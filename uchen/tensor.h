@@ -123,7 +123,7 @@ struct Assign {
 };
 
 template <typename S, size_t Dim, size_t... Dims>
-class View : public Iterable<View<S, Dim, Dims...>> {
+class View : public Iterable<View<S, Dim, Dims...>, S> {
  public:
   using Getter = ValueGetter<S, Dim, Dims...>;
   using Ind = Index<Dim, Dims...>;
@@ -131,19 +131,19 @@ class View : public Iterable<View<S, Dim, Dims...>> {
 
   static constexpr size_t Length = Mul({Dim, Dims...});
 
-  View() : Iterable<View>(0), store_(Length) {}
+  View() : Iterable<View, S>(0), store_(Length) {}
 
   View(size_t index, const Store& store)
-      : Iterable<View>(index), store_(store) {}
-  View(size_t index, Store&& store) : Iterable<View>(index), store_(store) {}
+      : Iterable<View, S>(index), store_(store) {}
+  View(size_t index, Store&& store) : Iterable<View, S>(index), store_(store) {}
 
   template <typename S2>
   View(View<S2, Dim, Dims...>&& other)
-      : Iterable<View>(0), store_(other.begin(), other.end()) {}
+      : Iterable<View, S>(0), store_(other.begin(), other.end()) {}
 
   template <typename S2>
   View(View<S2, Dim, Dims...>& other)
-      : Iterable<View>(0), store_(other.begin(), other.end()) {
+      : Iterable<View, S>(0), store_(other.begin(), other.end()) {
     *this = other;
   }
 

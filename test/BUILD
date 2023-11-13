@@ -20,6 +20,17 @@ cc_test(
 )
 
 cc_test(
+    name = "iterator_test",
+    srcs = ["iterator.test.cc"],
+    deps = [
+        "//uchen:tensor",
+        "@com_google_absl//absl/log",
+        "@com_google_absl//absl/log:initialize",
+        "@com_google_googletest//:gtest_main",
+    ],
+)
+
+cc_test(
     name = "multiplication_test",
     srcs = ["multiplication.test.cc"],
     deps = [
