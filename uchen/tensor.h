@@ -123,7 +123,7 @@ struct Assign {
 };
 
 template <typename S, size_t Dim, size_t... Dims>
-class View {
+class View : public Iterable<View<S, Dim, Dims...>> {
  public:
   using Getter = ValueGetter<S, Dim, Dims...>;
   using Ind = Index<Dim, Dims...>;
@@ -131,26 +131,23 @@ class View {
 
   static constexpr size_t Length = Mul({Dim, Dims...});
 
-  View() : store_(Length), index_(0) {}
+  View() : Iterable<View>(0), store_(Length) {}
 
-  View(size_t index, const Store& store) : store_(store), index_(index) {}
-  View(size_t index, Store&& store) : store_(store), index_(index) {}
+  View(size_t index, const Store& store)
+      : Iterable<View>(index), store_(store) {}
+  View(size_t index, Store&& store) : Iterable<View>(index), store_(store) {}
 
   template <typename S2>
   View(View<S2, Dim, Dims...>&& other)
-      : store_(other.begin(), other.end()), index_(0) {}
+      : Iterable<View>(0), store_(other.begin(), other.end()) {}
 
   template <typename S2>
   View(View<S2, Dim, Dims...>& other)
-      : store_(other.begin(), other.end()), index_(0) {
+      : Iterable<View>(0), store_(other.begin(), other.end()) {
     *this = other;
   }
 
   ~View() = default;
-
-  auto begin() { return DoBegin<Store>(); }
-
-  auto end() { return DoEnd<Store>(); }
 
   size_t size() const { return Dim; }
 
@@ -167,7 +164,8 @@ class View {
   std::enable_if_t<same_dims({IndexDims...}, {Dim, Dims...}),
                    decltype(std::declval<Store>().item(0))>
   operator[](const Index<IndexDims...>& index) {
-    return store_.item(index_ * (IndexDims * ...) + index.absolute_index());
+    return store_.item(this->index() * (IndexDims * ...) +
+                       index.absolute_index());
   }
 
   template <size_t... IndexDims>
@@ -175,7 +173,8 @@ class View {
       same_dims({IndexDims...}, {Dim, Dims...}),
       decltype(std::declval<typename std::add_const<Store>::type>().item(0))>
   operator[](const Index<IndexDims...>& index) const {
-    return store_.item(index_ * (IndexDims * ...) + index.absolute_index());
+    return store_.item(this->index() * (IndexDims * ...) +
+                       index.absolute_index());
   }
 
   template <size_t... IndexDims>
@@ -184,7 +183,7 @@ class View {
       typename Subview<sizeof...(IndexDims), Store, Dim, Dims...>::type>
   operator[](const Index<IndexDims...>& index) const {
     return typename Subview<sizeof...(IndexDims), Store, Dim, Dims...>::type(
-        index_ * (IndexDims * ...) + index.absolute_index(), store_);
+        this->index() * (IndexDims * ...) + index.absolute_index(), store_);
   }
 
   template <typename... Args>
@@ -211,41 +210,18 @@ template <typename S2>
   }
 
   bool operator==(const View& other) const {
-    return store_ == other.store_ && index_ == other.index_;
+    return store_ == other.store_ && this->index() == other.index();
   }
+
+  Store* store() { return &store_; }
 
  private:
-  template <typename St>
-  Iterator<View> DoBegin() {
-    return Iterator(this, Ind());
-  }
-
-  template <typename St>
-    requires std::is_member_function_pointer<decltype(&St::begin)>::
-        value decltype(std::declval<St>().begin(size_t()))
-      DoBegin() {
-    return store_.begin(index_ * Length);
-  }
-
-  template <typename St>
-  Iterator<View> DoEnd() {
-    return Iterator(this, Ind() + Length);
-  }
-
-  template <typename St>
-    requires std::is_member_function_pointer<
-        decltype(&St::begin)>::value decltype(std::declval<St>().end(size_t()))
-  DoEnd() {
-    return store_.end((index_ + 1) * Length);
-  }
-
   template <typename S2>
   static void assign(View* v, const View<S2, Dim, Dims...>& other) {
     UnorderedElementWise<Assign<Store, S2>, Store, S2, Dim, Dims...>(*v, other);
   }
 
   Store store_;
-  size_t index_;
 };
 
 template <typename T>
