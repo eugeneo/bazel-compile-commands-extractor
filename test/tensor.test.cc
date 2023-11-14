@@ -77,8 +77,10 @@ TEST(TensorTest, Assignment) {
 }
 
 TEST(TensorTest, AssignmentsAreNotTangled) {
+  LOG(INFO) << 1;
   Tensor<int, 2, 3> t1 = extras::Generate<int, 2, 3>(
       [](const auto& i) -> int { return i.absolute_index(); });
+  LOG(INFO) << 2;
   for (auto i = t1.begin_index(); !i.is_end(); ++i) {
     EXPECT_EQ(t1[i], i.absolute_index());
   }

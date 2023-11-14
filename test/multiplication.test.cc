@@ -24,7 +24,7 @@ namespace {
 TEST(MultiplyTest, VectorTimesVector) {
   Tensor<float, 5> t1 = MakeTensor<float, 5>({1, 2, 3, 4, 5});
   Tensor<float, 5> t2 = MakeTensor<float, 5>({1, 2, 3, 4, 5});
-  // EXPECT_EQ(DotProduct(t1, t2), 55);
+  EXPECT_EQ(DotProduct(t1, t2), 55);
 }
 
 }  // namespace

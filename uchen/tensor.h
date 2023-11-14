@@ -160,6 +160,12 @@ class View : public Iterable<View<S, Dim, Dims...>, S> {
     return (*this)[Index<Dim>(i)];
   }
 
+  typename std::remove_reference<typename Getter::ItemType>::type operator[](
+      size_t i) const {
+    DCHECK_LT(i, Dim);
+    return (*this)[Index<Dim>(i)];
+  }
+
   template <size_t... IndexDims>
   std::enable_if_t<same_dims({IndexDims...}, {Dim, Dims...}),
                    decltype(std::declval<Store>().item(0))>
@@ -203,7 +209,7 @@ class View : public Iterable<View<S, Dim, Dims...>, S> {
     return *this;
   }
 
-template <typename S2>
+  template <typename S2>
   View& operator=(View<S2, Dim, Dims...>&& other) {
     assign(this, other);
     return *this;
@@ -214,6 +220,7 @@ template <typename S2>
   }
 
   Store* store() { return &store_; }
+  const Store* store() const { return &store_; }
 
  private:
   template <typename S2>
@@ -245,6 +252,14 @@ class SharedVectorStore {
   }
 
   typename std::vector<T>::iterator end(size_t offset) {
+    return data_->begin() + offset;
+  }
+
+  typename std::vector<T>::iterator begin(size_t offset) const {
+    return data_->begin() + offset;
+  }
+
+  typename std::vector<T>::iterator end(size_t offset) const {
     return data_->begin() + offset;
   }
 

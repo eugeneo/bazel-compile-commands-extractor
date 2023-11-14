@@ -12,9 +12,6 @@ class GeneratorStore {
   explicit GeneratorStore(Fn generator)
       : generator_(std::make_shared<Fn>(std::move(generator))) {}
 
-  GeneratorStore(GeneratorStore& other) = default;
-  GeneratorStore(GeneratorStore&& other) = default;
-
   ValueType item(size_t index) const {
     return (*generator_)(Index<Dim, Dims...>(index));
   }
