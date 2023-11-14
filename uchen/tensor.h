@@ -109,8 +109,8 @@ constexpr size_t Mul(std::initializer_list<size_t> dims) {
 
 template <typename Op, typename S1, typename S2, size_t... Dims>
 void UnorderedElementWise(View<S1, Dims...>& v1, const View<S2, Dims...>& v2) {
-  for (auto i = v1.begin_index(); !i.is_end(); ++i) {
-    Op::apply(v1[i], v2[i]);
+  for (Index<Dims...> index; !index.is_end(); index++) {
+    Op::apply(v1[index], v2[index]);
   }
 }
 
@@ -150,10 +150,6 @@ class View : public Iterable<View<S, Dim, Dims...>, S> {
   ~View() = default;
 
   size_t size() const { return Dim; }
-
-  constexpr Index<Dim, Dims...> begin_index() const {
-    return Index<Dim, Dims...>();
-  }
 
   typename Getter::ItemType operator[](size_t i) {
     DCHECK_LT(i, Dim);

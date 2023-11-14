@@ -63,13 +63,14 @@ TEST(TensorTest, Tensor3) {
 
 TEST(TensorTest, Assignment) {
   Tensor<int, 2, 3> t;
-  for (auto i = t.begin_index(); !i.is_end(); ++i) {
-    EXPECT_EQ(t[i], 0);
+  for (auto i : t) {
+    EXPECT_EQ(i, 0);
   }
   t = extras::Generate<int, 2, 3>(
       [](const auto& i) -> int { return i.absolute_index(); });
-  for (auto i = t.begin_index(); !i.is_end(); ++i) {
-    EXPECT_EQ(t[i], i.absolute_index());
+  int j = 0;
+  for (auto i : t) {
+    EXPECT_EQ(i, j++);
   }
   Index<2, 3> index(1, 2);
   t[index] = 42;
@@ -77,17 +78,17 @@ TEST(TensorTest, Assignment) {
 }
 
 TEST(TensorTest, AssignmentsAreNotTangled) {
-  LOG(INFO) << 1;
   Tensor<int, 2, 3> t1 = extras::Generate<int, 2, 3>(
       [](const auto& i) -> int { return i.absolute_index(); });
-  LOG(INFO) << 2;
-  for (auto i = t1.begin_index(); !i.is_end(); ++i) {
-    EXPECT_EQ(t1[i], i.absolute_index());
+  size_t j = 0;
+  for (auto i : t1) {
+    EXPECT_EQ(i, j++);
   }
   Tensor<int, 2, 3> t2 = t1;
   EXPECT_NE(&t1[0][0], &t2[0][0]);
-  for (auto i = t2.begin_index(); !i.is_end(); ++i) {
-    EXPECT_EQ(t2[i], i.absolute_index());
+  j = 0;
+  for (auto i : t2) {
+    EXPECT_EQ(i, j++);
   }
   t2[1][2] = 42;
   EXPECT_EQ(t2[1][2], 42);
@@ -100,28 +101,32 @@ TEST(TensorTest, AssignToTransposed) {
   Tensor<int, 2, 2> t2;
   Transpose(t2) = Transpose(t1);
   t2[1][0] = 42;
-  for (auto i = t1.begin_index(); !i.is_end(); ++i) {
-    EXPECT_EQ(t1[i], i.absolute_index() + 10);
+  size_t j = 10;
+  for (auto i : t1) {
+    EXPECT_EQ(i, j++);
   }
-  for (auto i = t2.begin_index(); !i.is_end(); ++i) {
-    if (i.absolute_index() == 2) {
-      EXPECT_EQ(t2[i], 42);
+  j = 10;
+  for (auto i : t2) {
+    if (j == 12) {
+      EXPECT_EQ(i, 42);
     } else {
-      EXPECT_EQ(t2[i], i.absolute_index() + 10);
+      EXPECT_EQ(i, j);
     }
+    j += 1;
   }
 }
 
 TEST(TensorTest, Assign4d) {
   Tensor<float, 2, 3, 4, 5> t =
       extras::Generate<float, 2, 3, 4, 5>(TestProvider<2, 3, 4, 5>);
-  for (auto i = t.begin_index(); !i.is_end(); ++i) {
-    EXPECT_EQ(t[i], i.absolute_index() + 42);
+  size_t j = 42;
+  for (auto i : t) {
+    EXPECT_EQ(i, j++);
   }
   t[1][2][3][4] = 42;
   EXPECT_EQ(t[1][2][3][4], 42);
   t[1][2] = extras::Generate<float, 4, 5>([](auto i) { return 0.1f; });
-  for (auto i = t.begin_index(); !i.is_end(); ++i) {
+  for (decltype(t)::Ind i; !i.is_end(); ++i) {
     if (i[0] == 1 && i[1] == 2) {
       EXPECT_EQ(t[i], 0.1f);
     } else {

@@ -21,18 +21,19 @@ BM_AssignTransposedToTransposed  620501000 ns    620501000 ns            1
 Intel(R) Core(TM) i7-9700K CPU @ 3.60GHz   3.60 GHz
 
 ```
-Run on (8 X 3600 MHz CPU s)
-CPU Caches:
-  L1 Data 32 KiB (x8)
-  L1 Instruction 32 KiB (x8)
-  L2 Unified 256 KiB (x8)
-  L3 Unified 12288 KiB (x1)
-Load Average: 0.62, 0.31, 0.23
 --------------------------------------------------------------------------
 Benchmark                                Time             CPU   Iterations
 --------------------------------------------------------------------------
-BM_Assign10000p2                  81393030 ns     81392944 ns            9
-BM_Assign10000p2Transposed       763751745 ns    748549200 ns            1
-BM_AssignToTransposed            612236023 ns    612236400 ns            1
-BM_AssignTransposedToTransposed 1283405066 ns   1281057000 ns            1
+BM_AssignDirect<int, 10>               139 ns          139 ns      4609691
+BM_AssignDirect<int, 100>            10180 ns        10180 ns        68127
+BM_AssignDirect<int, 1000>         1097323 ns      1097318 ns          633
+BM_AssignDirect<int, 10000>      154922307 ns    154922350 ns            4
+BM_AssignDirect<uint, 10000>     160936022 ns    160935940 ns            5
+BM_AssignDirect<int8_t, 10000>   211404800 ns    211403233 ns            3
+BM_AssignDirect<int16_t, 10000>  123704290 ns    123704220 ns            5
+BM_AssignDirect<float, 10000>    182835817 ns    182834300 ns            3
+BM_AssignDirect<double, 10000>   252633969 ns    251895433 ns            3
+BM_Assign10000p2Transposed       689925909 ns    689919100 ns            1
+BM_AssignToTransposed            624830008 ns    608967700 ns            1
+BM_AssignTransposedToTransposed 1247721672 ns   1247715500 ns            1
 ```

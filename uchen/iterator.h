@@ -101,7 +101,6 @@ class ConstIterator : public IteratorBase<View, ConstIterator<View>> {
   typename std::remove_reference_t<
       decltype(std::declval<typename View::Store>().item(0))>
   operator*() const {
-    LOG(INFO) << __func__;
     return (*view_)[this->index()];
   }
 

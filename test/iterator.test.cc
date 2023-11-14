@@ -49,6 +49,13 @@ TEST(IteratorTest, DoesNotUseStoreIterator) {
   EXPECT_EQ(*t.begin(), 0);
 }
 
+TEST(IteratorTest, IteratorAssignable) {
+  Tensor<float, 2> t;
+  *t.begin() = 42;
+  EXPECT_THAT(std::vector<float>(t.begin(), t.end()),
+              testing::ElementsAre(42, 0));
+}
+
 }  // namespace
 }  // namespace uchen
 
