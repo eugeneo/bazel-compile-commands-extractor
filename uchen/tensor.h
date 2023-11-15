@@ -271,6 +271,24 @@ class SharedVectorStore {
   std::shared_ptr<std::vector<T>> data_;
 };
 
+template <typename S2, size_t D1, size_t D2>
+void PrintTo(const View<S2, D1, D2>& t, std::ostream* os) {
+  *os << "{ ";
+  for (size_t i = 0; i < D1; i++) {
+    const auto& row = t[i];
+    for (size_t j = 0; j < D2; j++) {
+      if (j > 0) {
+        *os << ", ";
+      }
+      *os << absl::StrFormat("%2.2f", row[j]);
+    }
+    if (i < D1 - 1) {
+      *os << "\n";
+    }
+  }
+  *os << " }";
+}
+
 }  // namespace internal
 
 template <typename V, size_t... Dims>

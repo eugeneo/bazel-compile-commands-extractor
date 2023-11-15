@@ -34,6 +34,7 @@ cc_test(
     name = "multiplication_test",
     srcs = ["multiplication.test.cc"],
     deps = [
+        ":test_lib",
         "//uchen:extras",
         "//uchen:tensor",
         "@com_google_absl//absl/log",
@@ -58,6 +59,7 @@ cc_test(
     name = "tensor_test",
     srcs = ["tensor.test.cc"],
     deps = [
+        ":test_lib",
         "//uchen:extras",
         "//uchen:tensor",
         "@com_google_absl//absl/log",
@@ -66,3 +68,11 @@ cc_test(
     ],
 )
 
+cc_library(
+    name = "test_lib",
+    testonly = True,
+    hdrs = ["uchen_test_lib.h"],
+    deps = [
+        "@com_google_googletest//:gtest",
+    ],
+)

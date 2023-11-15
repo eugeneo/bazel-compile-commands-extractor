@@ -13,11 +13,12 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "test/uchen_test_lib.h"
 #include "uchen/extras.h"
 #include "uchen/index.h"
 #include "uchen/operations.h"
 
-namespace uchen {
+namespace uchen::testing {
 namespace {
 
 template <size_t... Dims>
@@ -174,8 +175,16 @@ TEST(TensorTest, Vector) {
                                      10, 11, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
 }
 
+TEST(TensorTest, Init2d) {
+  Tensor<float, 4, 3> t1 = MakeTensor<float, 4, 3>(
+      {{1.1, 1.2, 1.3}, {2.1, 2.2, 2.3}, {3.1, 3.2, 3.3}, {4.1, 4.2, 4.3}});
+  EXPECT_THAT(t1, MatchesPredicate([](const Index<4, 3>& ind) {
+                return 1 + ind[0] + ((ind[1] + 1) / 10.f);
+              }));
+}
+
 }  // namespace
-}  // namespace uchen
+}  // namespace uchen::testing
 
 int main() {
   absl::InitializeLog();

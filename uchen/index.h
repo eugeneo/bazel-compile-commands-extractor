@@ -4,6 +4,7 @@
 #include <array>
 #include <cstddef>
 #include <initializer_list>
+#include <ostream>
 #include <ranges>
 #include <span>
 #include <type_traits>
@@ -147,6 +148,12 @@ template <size_t... Dims>
   requires(sizeof...(Dims) > 0 && ((Dims > 0) && ...))
 Index<Dims...> operator+(const Index<Dims...>& index, size_t offset) {
   return Index<Dims...>(index.absolute_index() + offset);
+}
+
+template <size_t... Dims>
+std::ostream& operator<<(std::ostream& os, const Index<Dims...>& index) {
+  PrintTo(index, &os);
+  return os;
 }
 
 }  // namespace uchen
