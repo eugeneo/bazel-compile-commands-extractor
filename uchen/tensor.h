@@ -55,7 +55,12 @@ struct Initter<T, Dim> {
   }
 };
 
-template <typename Store, size_t Dim, size_t... Dims>
+template <typename S>
+concept Store = requires(S s) {
+                  { s.item(0) };
+                };
+
+template <Store Store, size_t Dim, size_t... Dims>
 class View;
 
 template <typename Store, size_t Dim, size_t... Dims>
@@ -122,12 +127,16 @@ struct Assign {
   }
 };
 
-template <typename S, size_t Dim, size_t... Dims>
+template <Store S, size_t Dim, size_t... Dims>
 class View : public Iterable<View<S, Dim, Dims...>, S> {
  public:
   using Getter = ValueGetter<S, Dim, Dims...>;
   using Ind = Index<Dim, Dims...>;
   using Store = S;
+  using ValueType = std::remove_reference_t<typename Getter::ItemType>;
+
+  static constexpr std::array<size_t, sizeof...(Dims) + 1> Dimensions{Dim,
+                                                                      Dims...};
 
   static constexpr size_t Length = Mul({Dim, Dims...});
 

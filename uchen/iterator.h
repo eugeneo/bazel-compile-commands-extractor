@@ -148,6 +148,9 @@ struct IsStoreIterable<Store> {
 template <typename V, typename Store>
 class Iterable {
  public:
+  using value_type =
+      std::remove_reference_t<decltype(std::declval<Store>().item(0))>;
+
   explicit Iterable(size_t index) : index_(index) {}
 
   Iterator<V> begin() { return {static_cast<V*>(this), typename V::Ind()}; }
