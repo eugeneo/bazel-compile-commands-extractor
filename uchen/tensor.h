@@ -257,7 +257,7 @@ class SharedVectorStore {
   }
 
   typename std::vector<T>::iterator end(size_t offset) {
-    return data_->begin() + offset;
+    return data_->end() + offset;
   }
 
   typename std::vector<T>::iterator begin(size_t offset) const {
@@ -265,7 +265,7 @@ class SharedVectorStore {
   }
 
   typename std::vector<T>::iterator end(size_t offset) const {
-    return data_->begin() + offset;
+    return data_->end() + offset;
   }
 
   T& item(size_t index) { return (*data_)[index]; }

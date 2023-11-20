@@ -1,4 +1,5 @@
 #include <concepts>
+#include <cstddef>
 #include <functional>
 #include <span>
 #include <type_traits>
@@ -83,6 +84,10 @@ class SpanStore {
     DCHECK(index < data_.size());
     return data_[index];
   }
+
+  auto begin(size_t index) const { return data_.begin() + index; }
+
+  auto end(size_t index) const { return data_.end() + index; }
 
  private:
   std::span<V> data_;
