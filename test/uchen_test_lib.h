@@ -17,8 +17,8 @@ bool matches(const T& arg, const P& predicate,
        ++ind) {
     if (arg[ind] != predicate(ind)) {
       ok = false;
-      *result_listener << "at index " << ind << " with value " << arg[ind]
-                       << " expected to match " << predicate(ind) << "\n";
+      *result_listener << "\nat " << ind << " is " << arg[ind] << " expected "
+                       << predicate(ind);
     }
   }
   return ok;
