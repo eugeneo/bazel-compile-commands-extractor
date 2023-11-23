@@ -16,6 +16,20 @@ cc_library(
 )
 
 cc_library(
+    name = "uchen",
+    hdrs = [
+        "linear.h",
+        "loss.h",
+        "model.h",
+        "nonlinear.h",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":tensor",
+    ],
+)
+
+cc_library(
     name = "extras",
     hdrs = [
         "extras.h",

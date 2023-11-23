@@ -35,6 +35,7 @@ cc_test(
     srcs = ["model.test.cc"],
     deps = [
         ":test_lib",
+        "//uchen",
         "//uchen:extras",
         "//uchen:tensor",
         "@com_google_absl//absl/log",
