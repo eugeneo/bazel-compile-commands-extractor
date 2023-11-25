@@ -14,8 +14,8 @@ class Relu {
   using Output = typename M::Output;
   static constexpr size_t ParameterCount = M::ParameterCount;
 
-  template <typename P>
-  static Output eval(const Input& input, std::span<P> parameters) {
+  template <typename Ps>
+  static Output eval(const Input& input, Ps* parameters) {
     Output result = M::eval(input, parameters);
     for (auto& n : result) {
       if (n < 0) {

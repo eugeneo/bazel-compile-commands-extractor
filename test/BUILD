@@ -9,6 +9,19 @@ cc_test(
 )
 
 cc_test(
+    name = "gradientdescent_test",
+    srcs = ["gradientdescent.test.cc"],
+    deps = [
+        ":test_lib",
+        "//uchen",
+        "//uchen:tensor",
+        "@com_google_absl//absl/log",
+        "@com_google_absl//absl/log:initialize",
+        "@com_google_googletest//:gtest_main",
+    ],
+)
+
+cc_test(
     name = "index_test",
     srcs = ["index.test.cc"],
     deps = [
@@ -36,7 +49,6 @@ cc_test(
     deps = [
         ":test_lib",
         "//uchen",
-        "//uchen:extras",
         "//uchen:tensor",
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/log:initialize",

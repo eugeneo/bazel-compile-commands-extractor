@@ -1,28 +1,57 @@
 #ifndef UCHEN_LINEAR_H_
 #define UCHEN_LINEAR_H_
 
+#include <vector>
+
 #include "uchen/model.h"
+#include "uchen/tensor.h"
 
 namespace uchen {
+
+template <typename Params, typename V, size_t Len>
+concept Parrs = requires(Params* parameters, size_t start_index,
+                         const Tensor<V, Len>& value) {
+                  {
+                    parameters->VectorMul(start_index, value)
+                    } -> std::convertible_to<V>;
+                };
+
+template <Arithmetic V, size_t Len, Parrs<V, Len> Params>
+V VectorMul(Params* parameters, size_t start_index,
+            const Tensor<V, Len>& value) {
+  return parameters->VectorMul(start_index, value);
+}
+
+template <Arithmetic V, size_t Len>
+V VectorMul(std::vector<V>* parameters, size_t start_index,
+            const Tensor<V, Len>& value) {
+  DCHECK_GE(parameters->size(), start_index + Len + 1);
+  V result = (*parameters)[start_index];
+  for (size_t i = 0; i < Len; ++i) {
+    result += (*parameters)[start_index + i + 1] * value[i];
+  }
+  return result;
+}
 
 template <typename V, Model<V> M, size_t OutputNeurons = 1>
   requires(OutputNeurons > 0)
 class Linear {
  public:
   using Input = typename M::Input;
+  using Output = Tensor<V, OutputNeurons>;
+  using Previous = M;
+
   static constexpr size_t ParameterCount =
       (M::Output::Dimensions[0] + 1) * OutputNeurons;
-  using Output = Tensor<V, OutputNeurons>;
 
-  template <typename P>
-  static Output eval(const Input& input, std::span<P> parameters) {
-    std::span<P> span = parameters.template first<M::ParameterCount>();
+  template <typename Ps>
+  static Output eval(const Input& input, Ps* parameters) {
+    auto model_out = M::eval(input, parameters);
     Output result;
     for (size_t i = 0; i < OutputNeurons; ++i) {
-      result[i] = parameters[OutputNeurons * M::Output::Dimensions[0] + i];
-      for (size_t j = 0; j < M::Output::Dimensions[0]; ++j) {
-        result[i] += input[j] * span[j + i * M::Output::Dimensions[0]];
-      }
+      result[i] = VectorMul(
+          parameters, M::ParameterCount + (M::Output::Dimensions[0] + 1) * i,
+          model_out);
     }
     return result;
   }
@@ -33,17 +62,14 @@ class Linear<V, M, 1> {
  public:
   using Input = typename M::Input;
   using Output = V;
+  using Previous = M;
+
   static constexpr size_t ParameterCount =
       M::ParameterCount + M::Output::Dimensions[0] + 1;
 
-  template <typename P>
-  static Output eval(const Input& input, std::span<P> parameters) {
-    typename M::Output v = M::eval(input, parameters);
-    V result = parameters[M::ParameterCount + M::Output::Dimensions[0]];
-    for (size_t i = 0; i < M::Output::Dimensions[0]; ++i) {
-      result += v[i] * parameters[M::ParameterCount + i];
-    }
-    return result;
+  template <typename Ps>
+  static Output eval(const Input& input, Ps* parameters) {
+    return VectorMul(parameters, M::ParameterCount, M::eval(input, parameters));
   }
 };
 

@@ -37,3 +37,7 @@ BM_Assign10000p2Transposed       689925909 ns    689919100 ns            1
 BM_AssignToTransposed            624830008 ns    608967700 ns            1
 BM_AssignTransposedToTransposed 1247721672 ns   1247715500 ns            1
 ```
+
+Q Learning:
+
+https://cs.stanford.edu/people/karpathy/convnetjs/demo/rldemo.html
