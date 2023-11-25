@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <limits>
 #include <numeric>
 #include <valarray>
 #include <vector>
@@ -110,8 +111,8 @@ class GradientDescent {
       parameters_.ResetGradients();
       auto output = M::eval(input, &parameters_);
       loss = L::apply(output, target);
-      Backprop<V, M>().operator()(loss, parameters_.gradients());
-      Explain();
+      Backprop<V, M>().operator()(L::gradient(output, target),
+                                  parameters_.gradients());
       parameters_.Update(learning_rate);
     }
     return loss;
@@ -119,6 +120,14 @@ class GradientDescent {
 
   void SetParameterValues(std::span<const V, M::ParameterCount> values) {
     parameters_.SetValues(values);
+  }
+
+  std::valarray<V> ParameterValues() const {
+    std::valarray<V> result(M::ParameterCount);
+    for (size_t i = 0; i < M::ParameterCount; ++i) {
+      result[i] = parameters_.value(i);
+    }
+    return result;
   }
 
   void Explain() {
@@ -154,17 +163,41 @@ class GradientDescent {
 TEST(GradientDescentTest, TwoXPlusOne) {
   using m1 = Linear<float, InputLayer<float, 1>>;
   GradientDescent<float, m1, SquaredLoss> gd(
-      {{MakeTensor<float, 1>({2}), 5}, {MakeTensor<float, 1>({3}), 8}});
+      {{MakeTensor<float, 1>({2}), 5}, {MakeTensor<float, 1>({10}), 21}});
   gd.SetParameterValues(std::array<float, 2>({0, 0}));
-  constexpr float target_loss = 0.001;
+  constexpr float target_loss = 0.0001;
   constexpr float learning_rate = 0.01;
   constexpr size_t max_iterations = 500;
   size_t iteration = 0;
   for (float loss = std::numeric_limits<float>::max(); loss > target_loss;
        loss = gd.Step(learning_rate)) {
     ASSERT_LT(++iteration, max_iterations);
-    LOG(INFO) << "Loss: " << loss;
   }
+  std::valarray<float> parameters = gd.ParameterValues();
+  EXPECT_NEAR(parameters[0], 1, 0.1);
+  EXPECT_NEAR(parameters[1], 2, 0.05);
+  float r = m1::eval(MakeTensor<float, 1>({7}), &parameters);
+  EXPECT_NEAR(r, 15, 0.05);
+}
+
+TEST(GradientDescentTest, TwentyMinus5x) {
+  using m1 = Linear<float, InputLayer<float, 1>>;
+  GradientDescent<float, m1, SquaredLoss> gd({{MakeTensor<float, 1>({2}), 10},
+                                              {MakeTensor<float, 1>({1}), 15},
+                                              {MakeTensor<float, 1>({4}), 0}});
+  constexpr float target_loss = 0.0001;
+  constexpr float learning_rate = 0.1;
+  constexpr size_t max_iterations = 500;
+  size_t iteration = 0;
+  for (float loss = std::numeric_limits<float>::max(); loss > target_loss;
+       loss = gd.Step(learning_rate)) {
+    ASSERT_LT(++iteration, max_iterations);
+  }
+  std::valarray<float> parameters = gd.ParameterValues();
+  EXPECT_NEAR(parameters[0], 20, 0.05);
+  EXPECT_NEAR(parameters[1], -5, 0.05);
+  float r = m1::eval(MakeTensor<float, 1>({7}), &parameters);
+  EXPECT_NEAR(r, -15, 0.05);
 }
 
 }  // namespace

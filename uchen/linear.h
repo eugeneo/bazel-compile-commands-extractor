@@ -1,6 +1,7 @@
 #ifndef UCHEN_LINEAR_H_
 #define UCHEN_LINEAR_H_
 
+#include <valarray>
 #include <vector>
 
 #include "uchen/model.h"
@@ -24,6 +25,17 @@ V VectorMul(Params* parameters, size_t start_index,
 
 template <Arithmetic V, size_t Len>
 V VectorMul(std::vector<V>* parameters, size_t start_index,
+            const Tensor<V, Len>& value) {
+  DCHECK_GE(parameters->size(), start_index + Len + 1);
+  V result = (*parameters)[start_index];
+  for (size_t i = 0; i < Len; ++i) {
+    result += (*parameters)[start_index + i + 1] * value[i];
+  }
+  return result;
+}
+
+template <Arithmetic V, size_t Len>
+V VectorMul(std::valarray<V>* parameters, size_t start_index,
             const Tensor<V, Len>& value) {
   DCHECK_GE(parameters->size(), start_index + Len + 1);
   V result = (*parameters)[start_index];

@@ -13,8 +13,10 @@ struct SquaredLoss {
     return (y - y_hat) * (y - y_hat);
   }
 
-  // template <Arithmetic T>
-  //   static T grad(T y, T y_hat) { return y_hat - y; }
+  template <Arithmetic T>
+  static auto gradient(T y, T y_hat) {
+    return y_hat - y;
+  }
 };
 
 }  // namespace uchen
