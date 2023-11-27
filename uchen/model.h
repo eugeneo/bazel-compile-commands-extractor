@@ -27,6 +27,7 @@ class InputLayer {
  public:
   using Input = Tensor<S, Dim>;
   using Output = Tensor<S, Dim>;
+  using Element = S;
   constexpr static size_t ParameterCount = 0;
 
   template <typename Ps>

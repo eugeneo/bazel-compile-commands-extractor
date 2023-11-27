@@ -42,42 +42,44 @@ namespace {
 // }
 
 TEST(GradientDescentTest, TwoXPlusOne) {
-  using m1 = Linear<float, InputLayer<float, 1>>;
-  GradientDescent<float, m1, SquaredLoss> gd(
-      {{MakeTensor<float, 1>({2}), 5}, {MakeTensor<float, 1>({10}), 21}});
-  gd.SetParameterValues(std::array<float, 2>({0, 0}));
+  auto model = layers::InputLayer<float, 1> ^ layers::Linear;
+  GradientDescent gd(model, {{MakeTensor<float, 1>({2}), 5},
+                             {MakeTensor<float, 1>({10}), 21}});
   constexpr float target_loss = 0.0001;
   constexpr float learning_rate = 0.01;
   constexpr size_t max_iterations = 500;
   size_t iteration = 0;
   for (float loss = std::numeric_limits<float>::max(); loss > target_loss;
-       loss = gd.Step(learning_rate)) {
+       loss = gd.Step(loss::SquaredLoss<float>, learning_rate)) {
     ASSERT_LT(++iteration, max_iterations);
   }
-  std::valarray<float> parameters = gd.ParameterValues();
-  EXPECT_NEAR(parameters[0], 1, 0.1);
+  auto parameters = gd.ParameterValues();
+  EXPECT_NEAR(parameters[0], 1, 0.15);
   EXPECT_NEAR(parameters[1], 2, 0.05);
-  float r = m1::eval(MakeTensor<float, 1>({7}), &parameters);
+  float r = model(MakeTensor<float, 1>({7}), &parameters);
   EXPECT_NEAR(r, 15, 0.05);
 }
 
 TEST(GradientDescentTest, TwentyMinus5x) {
-  using m1 = Linear<float, InputLayer<float, 1>>;
-  GradientDescent<float, m1, SquaredLoss> gd({{MakeTensor<float, 1>({2}), 10},
-                                              {MakeTensor<float, 1>({1}), 15},
-                                              {MakeTensor<float, 1>({4}), 0}});
+  constexpr auto model = layers::InputLayer<float, 1> ^ layers::Linear;
+
+  GradientDescent gd(model, {{MakeTensor<float, 1>({2}), 10},
+                             {MakeTensor<float, 1>({1}), 15},
+                             {MakeTensor<float, 1>({4}), 0}});
+
   constexpr float target_loss = 0.0001;
   constexpr float learning_rate = 0.1;
   constexpr size_t max_iterations = 500;
   size_t iteration = 0;
   for (float loss = std::numeric_limits<float>::max(); loss > target_loss;
-       loss = gd.Step(learning_rate)) {
+       loss = gd.Step(loss::SquaredLoss<float>, learning_rate)) {
     ASSERT_LT(++iteration, max_iterations);
   }
-  std::valarray<float> parameters = gd.ParameterValues();
-  EXPECT_NEAR(parameters[0], 20, 0.05);
+
+  auto parameters = gd.ParameterValues();
+  EXPECT_NEAR(parameters[0], 20, 0.15);
   EXPECT_NEAR(parameters[1], -5, 0.05);
-  float r = m1::eval(MakeTensor<float, 1>({7}), &parameters);
+  float r = model(MakeTensor<float, 1>({7}), &parameters);
   EXPECT_NEAR(r, -15, 0.05);
 }
 

@@ -2,16 +2,20 @@
 #define UCHEN_GRAD_H
 
 #include <algorithm>
+#include <utility>
+#include <valarray>
 
 #include "uchen/linear.h"
+#include "uchen/loss.h"
 #include "uchen/model.h"
 
 namespace uchen {
+
 namespace internal {
 
 template <typename V, Model<V> M>
 struct Backprop {
-  void operator()(float gradient, std::span<float> gradients, size_t index) {
+  void operator()(auto gradient, std::span<float> gradients, size_t index) {
     M::backprop(gradient, gradients, index);
   }
 };
@@ -19,12 +23,12 @@ struct Backprop {
 template <typename Tensor>
 struct Backprop<Tensor,
                 InputLayer<typename Tensor::ValueType, Tensor::Dimensions[0]>> {
-  void operator()(float gradient, std::span<float> gradients, size_t index) {}
+  void operator()(auto gradient, std::span<float> gradients, size_t index) {}
 };
 
 template <typename V, typename T>
 struct Backprop<V, Linear<V, T, 1>> {
-  void operator()(float gradient, std::span<float> gradients) {
+  void operator()(auto gradient, std::span<float> gradients) {
     using L = Linear<V, T, 1>;
     using Prev = typename L::Previous;
     gradients[Prev::ParameterCount] *= gradient;
@@ -81,54 +85,100 @@ class ParameterStore {
 
 }  // namespace internal
 
-template <typename Fn, typename V, typename O>
-concept LossFunction = requires(Fn fn) {
-                         {
-                           Fn::apply(std::declval<O>(), std::declval<O>())
-                           } -> std::convertible_to<V>;
-                       };
+namespace layers {
 
-template <Arithmetic V, Model<V> M, LossFunction<V, typename M::Output> L>
+template <typename T>
+class Layer {
+ public:
+  template <typename T2>
+  constexpr auto operator^(Layer<T2> layer) const {
+    return Layer<typename T2::template Wraped<T>>();
+  }
+
+  auto operator()(const auto& input, auto* parameters) const {
+    return M::eval(input, parameters);
+  }
+
+  using M = T;
+};
+
+struct LinearLayer {
+  template <typename T>
+  using Wraped = ::uchen::Linear<typename T::Element, T>;
+};
+
+template <typename T, size_t N>
+constexpr Layer<InputLayer<T, N>> InputLayer;
+constexpr Layer<LinearLayer> Linear;
+
+template <typename M>
+void Backprop(Layer<M> model, auto gradient, std::span<float> gradients) {
+  internal::Backprop<typename M::Output, M>().operator()(gradient, gradients);
+}
+
+}  // namespace layers
+
+namespace loss {
+
+template <typename Fn>
+class LossFn {
+ public:
+  auto operator()(const auto& output, const auto& target) const {
+    return Fn::apply(output, target);
+  }
+
+  auto gradient(const auto& output, const auto& target) const {
+    return Fn::gradient(output, target);
+  }
+};
+
+template <typename V>
+constexpr LossFn<::uchen::SquaredLoss<V>> SquaredLoss;
+}  // namespace loss
+
+template <typename Model>
 class GradientDescent {
  public:
-  GradientDescent(std::initializer_list<std::pair<typename M::Input, V>> batch)
-      : batch_(batch), parameters_(M::ParameterCount) {}
+  GradientDescent(Model m,
+                  std::initializer_list<std::pair<typename Model::M::Input,
+                                                  typename Model::M::Output>>
+                      batch)
+      : model_(m), batch_(batch), parameters_(Model::M::ParameterCount) {}
 
-  V Step(float learning_rate) {
-    V loss = V{0};
+  template <typename LossFn>
+  auto Step(LossFn lossFn, float learning_rate) {
+    std::valarray<float> losses(batch_.size());
+    size_t i = 0;
+
+    std::vector<int> a;
+    std::begin(a);
+
     for (const auto& [input, target] : batch_) {
       parameters_.ResetGradients();
-      auto output = M::eval(input, &parameters_);
-      loss = L::apply(output, target);
-      internal::Backprop<V, M>().operator()(L::gradient(output, target),
-                                            parameters_.gradients());
+      auto output = model_(input, &parameters_);
+      losses[i++] = lossFn(output, target);
+      auto gradient = lossFn.gradient(output, target);
+      Backprop(model_, gradient, parameters_.gradients());
+      // internal::Backprop<V, M>().operator()(gradient,
+      // parameters_.gradients());
       parameters_.Update(learning_rate);
     }
-    return loss;
+    return (losses * losses).sum() / batch_.size();
   }
 
-  void SetParameterValues(std::span<const V, M::ParameterCount> values) {
-    parameters_.SetValues(values);
-  }
-
-  std::valarray<V> ParameterValues() const {
-    std::valarray<V> result(M::ParameterCount);
-    for (size_t i = 0; i < M::ParameterCount; ++i) {
+  std::valarray<float> ParameterValues() const {
+    std::valarray<float> result(Model::M::ParameterCount);
+    for (size_t i = 0; i < Model::M::ParameterCount; ++i) {
       result[i] = parameters_.value(i);
     }
     return result;
   }
 
-  void Explain() {
-    for (size_t i = 0; i < M::ParameterCount; ++i) {
-      LOG(INFO) << "Parameter " << i << ": " << parameters_.value(i)
-                << " gradient: " << parameters_.gradients()[i];
-    }
-  }
-
  private:
-  std::vector<std::pair<typename M::Input, V>> batch_;
-  internal::ParameterStore<V> parameters_;
+  Model model_;
+  std::vector<std::pair<typename Model::M::Input, typename Model::M::Output>>
+      batch_;
+  internal::ParameterStore<float> parameters_;
 };
 }  // namespace uchen
 

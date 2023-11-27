@@ -47,10 +47,10 @@ TEST(ModelTest, Relu) {
 }
 
 TEST(ModelTest, SquaredLoss) {
-  EXPECT_EQ(SquaredLoss::apply(0, 5), 25);
-  EXPECT_EQ(SquaredLoss::apply(5.f, 0.f), 25);
-  EXPECT_EQ(SquaredLoss::apply(5, 5), 0);
-  EXPECT_EQ(SquaredLoss::apply(-5, 0), 25);
+  EXPECT_EQ(SquaredLoss<float>::apply(0, 5), 25);
+  EXPECT_EQ(SquaredLoss<float>::apply(5.f, 0.f), 25);
+  EXPECT_EQ(SquaredLoss<float>::apply(5, 5), 0);
+  EXPECT_EQ(SquaredLoss<float>::apply(-5, 0), 25);
 }
 
 }  // namespace

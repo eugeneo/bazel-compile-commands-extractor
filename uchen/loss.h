@@ -7,13 +7,12 @@
 
 namespace uchen {
 
+template <Arithmetic T>
 struct SquaredLoss {
-  template <Arithmetic T>
   static T apply(T y, T y_hat) {
     return (y - y_hat) * (y - y_hat);
   }
 
-  template <Arithmetic T>
   static auto gradient(T y, T y_hat) {
     return y_hat - y;
   }
