@@ -45,12 +45,13 @@ V VectorMul(std::valarray<V>* parameters, size_t start_index,
   return result;
 }
 
-template <typename V, Model<V> M, size_t OutputNeurons = 1>
+template <Model M, size_t OutputNeurons = 1>
   requires(OutputNeurons > 0)
 class Linear {
  public:
-  using Input = typename M::Input;
-  using Output = Tensor<V, OutputNeurons>;
+  using Element = typename M::Element;
+  using Input = typename M::Output;
+  using Output = Tensor<Element, OutputNeurons>;
   using Previous = M;
 
   static constexpr size_t ParameterCount =
@@ -58,22 +59,22 @@ class Linear {
 
   template <typename Ps>
   static Output eval(const Input& input, Ps* parameters) {
-    auto model_out = M::eval(input, parameters);
     Output result;
     for (size_t i = 0; i < OutputNeurons; ++i) {
       result[i] = VectorMul(
           parameters, M::ParameterCount + (M::Output::Dimensions[0] + 1) * i,
-          model_out);
+          input);
     }
     return result;
   }
 };
 
-template <typename V, Model<V> M>
-class Linear<V, M, 1> {
+template <Model M>
+class Linear<M, 1> {
  public:
-  using Input = typename M::Input;
-  using Output = V;
+  using Element = typename M::Element;
+  using Input = typename M::Output;
+  using Output = Element;
   using Previous = M;
 
   static constexpr size_t ParameterCount =

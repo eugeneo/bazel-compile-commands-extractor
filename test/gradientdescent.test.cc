@@ -1,6 +1,10 @@
+#include <coroutine>
 #include <cstddef>
 #include <limits>
+#include <memory>
 #include <numeric>
+#include <sstream>
+#include <string>
 #include <valarray>
 #include <vector>
 
@@ -11,69 +15,82 @@
 #include "absl/log/log.h"
 
 #include "gmock/gmock.h"
-#include "test/uchen_test_lib.h"
 #include "uchen/grad.h"
-#include "uchen/linear.h"
+#include "uchen/layer.h"
 #include "uchen/loss.h"
 #include "uchen/model.h"
 #include "uchen/multiplication.h"
-#include "uchen/nonlinear.h"
 #include "uchen/tensor.h"
 
 namespace uchen::testing {
 namespace {
 
-// TEST(GradientDescentTest, LinearRegression) {
-//   using m3 = Linear<float, Relu<float, Linear<float, InputLayer<float, 3>,
-//   2>>>; static_assert(std::is_same_v<m3::Output, float>);
-//   GradientDescent<float, m3, SquaredLoss> gd(
-//       {{MakeTensor<float, 3>({2, -3, 4}), 10}});
-//   gd.SetParameterValues(
-//       std::array<float, 11>({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}));
-//   constexpr float target_loss = 0.1;
-//   constexpr float learning_rate = 0.01;
-//   constexpr size_t max_iterations = 5;
-//   size_t iteration = 0;
-//   for (float loss = FLT_MAX; loss > target_loss;
-//        loss = gd.Step(learning_rate)) {
-//     ASSERT_LT(++iteration, max_iterations);
-//     gd.Explain();
-//   }
-// }
+TEST(GradientDescentTest, LinearRegression) {
+  auto model = layer::TensorInput<float, 1> | layer::Linear<2> | layer::Relu |
+               layer::Linear<1>;
+
+  // GradientDescent gd(model, loss::SquaredLoss<float>, 0.01);
+  // gd.SetTrainingData({{MakeTensor<float, 1>({5}), 10},
+  //                     {MakeTensor<float, 1>({10}), 20},
+  //                     {MakeTensor<float, 1>({15}), 10}});
+  // for (auto [loss, iteration] : gd.Train(0.0001)) {
+  //   std::ostringstream ss;
+  //   ss << "{";
+  //   bool first = true;
+  //   for (auto& p : gd.ParameterValues()) {
+  //     if (!first) {
+  //       ss << ", ";
+  //     }
+  //     ss << p;
+  //     first = false;
+  //   }
+  //   ss << "}";
+  //   LOG(INFO) << "Iteration " << iteration << ": loss = " << loss
+  //             << " params = " << ss.str();
+  //   ASSERT_LT(iteration, 500);
+  // }
+  // ASSERT_FALSE(true);
+
+  //   constexpr float target_loss = 0.1;
+  //   constexpr float learning_rate = 0.01;
+  //   constexpr size_t max_iterations = 5;
+  //   size_t iteration = 0;
+  //   for (float loss = FLT_MAX; loss > target_loss;
+  //        loss = gd.Step(learning_rate)) {
+  //     ASSERT_LT(++iteration, max_iterations);
+  //     gd.Explain();
+  //   }
+}
 
 TEST(GradientDescentTest, TwoXPlusOne) {
-  auto model = layers::InputLayer<float, 1> ^ layers::Linear;
-  GradientDescent gd(model, {{MakeTensor<float, 1>({2}), 5},
-                             {MakeTensor<float, 1>({10}), 21}});
-  constexpr float target_loss = 0.0001;
-  constexpr float learning_rate = 0.01;
-  constexpr size_t max_iterations = 500;
-  size_t iteration = 0;
-  for (float loss = std::numeric_limits<float>::max(); loss > target_loss;
-       loss = gd.Step(loss::SquaredLoss<float>, learning_rate)) {
-    ASSERT_LT(++iteration, max_iterations);
+  auto model = layer::TensorInput<float, 1> | layer::Linear<1>;
+
+  GradientDescent gd(model, loss::SquaredLoss<float>, 0.01);
+  gd.SetTrainingData(
+      {{MakeTensor<float, 1>({2}), 5}, {MakeTensor<float, 1>({10}), 21}});
+
+  for (auto [loss, iteration] : gd.Train(0.0001)) {
+    ASSERT_LT(iteration, 500);
   }
+
   auto parameters = gd.ParameterValues();
-  EXPECT_NEAR(parameters[0], 1, 0.15);
   EXPECT_NEAR(parameters[1], 2, 0.05);
+  EXPECT_NEAR(parameters[0], 1, 0.15);
   float r = model(MakeTensor<float, 1>({7}), &parameters);
   EXPECT_NEAR(r, 15, 0.05);
 }
 
 TEST(GradientDescentTest, TwentyMinus5x) {
-  constexpr auto model = layers::InputLayer<float, 1> ^ layers::Linear;
+  constexpr auto model = layer::TensorInput<float, 1> | layer::Linear<1>;
 
-  GradientDescent gd(model, {{MakeTensor<float, 1>({2}), 10},
-                             {MakeTensor<float, 1>({1}), 15},
-                             {MakeTensor<float, 1>({4}), 0}});
+  GradientDescent gd(model, loss::SquaredLoss<float>, 0.1);
 
-  constexpr float target_loss = 0.0001;
-  constexpr float learning_rate = 0.1;
-  constexpr size_t max_iterations = 500;
-  size_t iteration = 0;
-  for (float loss = std::numeric_limits<float>::max(); loss > target_loss;
-       loss = gd.Step(loss::SquaredLoss<float>, learning_rate)) {
-    ASSERT_LT(++iteration, max_iterations);
+  gd.SetTrainingData({{MakeTensor<float, 1>({2}), 10},
+                      {MakeTensor<float, 1>({1}), 15},
+                      {MakeTensor<float, 1>({4}), 0}});
+
+  for (auto [loss, iteration] : gd.Train(0.0001)) {
+    ASSERT_LT(iteration, 500);
   }
 
   auto parameters = gd.ParameterValues();

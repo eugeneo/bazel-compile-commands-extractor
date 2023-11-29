@@ -19,6 +19,7 @@ cc_library(
     name = "uchen",
     hdrs = [
         "grad.h",
+        "layer.h",
         "linear.h",
         "loss.h",
         "model.h",

@@ -14,13 +14,12 @@ template <typename V>
 concept Parameters =
     std::is_member_function_pointer_v<decltype(&V::operator[])>;
 
-template <typename M, typename V>
-concept Model =
-    requires(M m) {
-      typename M::Output;
-      typename M::Input;
-      std::is_arithmetic_v<decltype(M::ParameterCount)>;
-    };
+template <typename M>
+concept Model = requires(M m) {
+                  typename M::Output;
+                  typename M::Input;
+                  std::is_arithmetic_v<decltype(M::ParameterCount)>;
+                };
 
 template <typename S, size_t Dim>
 class InputLayer {

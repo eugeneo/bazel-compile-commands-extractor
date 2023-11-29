@@ -7,22 +7,23 @@
 
 namespace uchen {
 
-template <typename V, Model<V> M>
+template <Model M>
 class Relu {
  public:
-  using Input = typename M::Input;
+  using Input = typename M::Output;
   using Output = typename M::Output;
+  using Element = typename M::Element;
+  using Previous = M;
   static constexpr size_t ParameterCount = M::ParameterCount;
 
   template <typename Ps>
-  static Output eval(const Input& input, Ps* parameters) {
-    Output result = M::eval(input, parameters);
-    for (auto& n : result) {
+  static Output eval(Input input, Ps* parameters) {
+    for (auto& n : input) {
       if (n < 0) {
         n = 0;
       }
     }
-    return result;
+    return input;
   }
 };
 
