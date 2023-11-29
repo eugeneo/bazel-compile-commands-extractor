@@ -24,19 +24,7 @@ V VectorMul(Params* parameters, size_t start_index,
 }
 
 template <Arithmetic V, size_t Len>
-V VectorMul(std::vector<V>* parameters, size_t start_index,
-            const Tensor<V, Len>& value) {
-  DCHECK_GE(parameters->size(), start_index + Len + 1);
-  V result = (*parameters)[start_index];
-  for (size_t i = 0; i < Len; ++i) {
-    result += (*parameters)[start_index + i + 1] * value[i];
-  }
-  return result;
-}
-
-template <Arithmetic V, size_t Len>
-V VectorMul(std::valarray<V>* parameters, size_t start_index,
-            const Tensor<V, Len>& value) {
+V VectorMul(auto* parameters, size_t start_index, const Tensor<V, Len>& value) {
   DCHECK_GE(parameters->size(), start_index + Len + 1);
   V result = (*parameters)[start_index];
   for (size_t i = 0; i < Len; ++i) {
@@ -53,12 +41,12 @@ class Linear {
   using Input = typename M::Output;
   using Output = Tensor<Element, OutputNeurons>;
   using Previous = M;
+  using ModelInput = typename M::ModelInput;
 
   static constexpr size_t ParameterCount =
       (M::Output::Dimensions[0] + 1) * OutputNeurons;
 
-  template <typename Ps>
-  static Output eval(const Input& input, Ps* parameters) {
+  static Output eval(const Input& input, auto* parameters) {
     Output result;
     for (size_t i = 0; i < OutputNeurons; ++i) {
       result[i] = VectorMul(
@@ -76,12 +64,12 @@ class Linear<M, 1> {
   using Input = typename M::Output;
   using Output = Element;
   using Previous = M;
+  using ModelInput = typename M::ModelInput;
 
   static constexpr size_t ParameterCount =
       M::ParameterCount + M::Output::Dimensions[0] + 1;
 
-  template <typename Ps>
-  static Output eval(const Input& input, Ps* parameters) {
+  static Output eval(const Input& input, auto* parameters) {
     return VectorMul(parameters, M::ParameterCount, M::eval(input, parameters));
   }
 };

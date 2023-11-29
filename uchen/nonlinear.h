@@ -14,10 +14,10 @@ class Relu {
   using Output = typename M::Output;
   using Element = typename M::Element;
   using Previous = M;
+  using ModelInput = typename M::ModelInput;
   static constexpr size_t ParameterCount = M::ParameterCount;
 
-  template <typename Ps>
-  static Output eval(Input input, Ps* parameters) {
+  static Output eval(Input input, auto* parameters) {
     for (auto& n : input) {
       if (n < 0) {
         n = 0;

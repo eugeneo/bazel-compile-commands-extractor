@@ -3,21 +3,26 @@
 
 #include <stddef.h>
 
+#include <type_traits>
+
 #include "uchen/linear.h"
 #include "uchen/model.h"
 #include "uchen/nonlinear.h"
 
 namespace uchen::layer {
+namespace internal {
 
 template <typename L>
-struct InputLayerTag {
-  constexpr static bool IsInput = false;
+struct IsInput {
+  constexpr static bool value = false;
 };
 
 template <typename T, size_t S>
-struct InputLayerTag<InputLayer<T, S>> {
-  constexpr static bool IsInput = true;
+struct IsInput<InputLayer<T, S>> {
+  constexpr static bool value = true;
 };
+
+}  // namespace internal
 
 template <typename T>
 class Layer {
@@ -28,10 +33,10 @@ class Layer {
   }
 
   auto operator()(const auto& input, auto* parameters) const {
-    if constexpr (InputLayerTag<T>::IsInput) {
+    if constexpr (internal::IsInput<T>::value) {
       return M::eval(input, parameters);
     } else {
-      auto parent = Layer<typename M::Previous>()(input, parameters);
+      auto&& parent = Layer<typename M::Previous>()(input, parameters);
       return M::eval(parent, parameters);
     }
   }

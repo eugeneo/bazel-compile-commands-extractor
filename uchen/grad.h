@@ -85,16 +85,44 @@ class ParameterStore {
   std::vector<float> gradients_;
 };
 
-}  // namespace internal
-
-namespace layer {
-
-template <typename M>
-void Backprop(Layer<M> model, auto gradient, std::span<float> gradients) {
-  internal::Backprop<M>().operator()(gradient, gradients);
+template <typename M, bool Input = false>
+void BackpropLayer(layer::Layer<M> model, auto gradient,
+                   std::span<float> gradients) {
+  ::uchen::internal::Backprop<M>().operator()(gradient, gradients);
 }
 
-}  // namespace layer
+template <typename M, size_t Dim>
+auto LayerBackpropagation(layer::Layer<Linear<M, Dim>> /* layer */,
+                          auto gradient, std::span<float> parameter_gradients) {
+  if constexpr (Dim == 1) {
+    parameter_gradients[M::ParameterCount] *= gradient;
+    for (size_t i = 0; i < M::Output::Dimensions[0]; ++i) {
+      parameter_gradients[M::ParameterCount + i + 1] *= gradient;
+#error Completely broken. Need to think!
+    }
+    return 0.f;
+  }
+  // using L = Linear<M, Dim>;
+  // using Prev = typename L::Previous;
+  // auto prev_gradient = gradient * parameter_gradients[Prev::ParameterCount];
+  // parameter_gradients[Prev::ParameterCount] *=
+  //     LayerBackpropagation(layer::Layer<Prev>(), gradient,
+  //                          parameter_gradients).value(0);
+  // return prev_gradient;
+}
+
+template <typename M>
+auto DoBackpropagation(layer::Layer<M> model, auto gradients,
+                       std::span<float> parameter_gradients) {
+  auto backpropagate =
+      LayerBackpropagation(model, gradients, parameter_gradients);
+  if constexpr (!layer::internal::IsInput<M>::value) {
+    return DoBackpropagation(layer::Layer<typename M::Previous>(),
+                             backpropagate, parameter_gradients);
+  }
+}
+
+}  // namespace internal
 
 namespace loss {
 
@@ -171,7 +199,7 @@ class GradientDescent {
 
   void SetTrainingData(
       std::vector<
-          std::pair<typename Model::M::Input, typename Model::M::Output>>
+          std::pair<typename Model::M::ModelInput, typename Model::M::Output>>
           batch) {
     batch_ = std::move(batch);
   }
@@ -201,14 +229,16 @@ class GradientDescent {
       auto output = model_(input, &parameters_);
       losses[i++] = loss_fn_(output, target);
       auto gradient = loss_fn_.gradient(output, target);
-      Backprop(model_, gradient, parameters_.gradients());
+      // internal::BackpropLayer(model_, gradient, parameters_.gradients());
+      internal::DoBackpropagation(model_, gradient, parameters_.gradients());
       parameters_.Update(learning_rate_);
     }
     return (losses * losses).sum() / batch_.size();
   }
 
   Model model_;
-  std::vector<std::pair<typename Model::M::Input, typename Model::M::Output>>
+  std::vector<
+      std::pair<typename Model::M::ModelInput, typename Model::M::Output>>
       batch_;
   internal::ParameterStore<float> parameters_;
   LossFn loss_fn_;

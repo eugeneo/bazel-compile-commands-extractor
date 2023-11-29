@@ -29,10 +29,10 @@ TEST(GradientDescentTest, LinearRegression) {
   auto model = layer::TensorInput<float, 1> | layer::Linear<2> | layer::Relu |
                layer::Linear<1>;
 
-  // GradientDescent gd(model, loss::SquaredLoss<float>, 0.01);
-  // gd.SetTrainingData({{MakeTensor<float, 1>({5}), 10},
-  //                     {MakeTensor<float, 1>({10}), 20},
-  //                     {MakeTensor<float, 1>({15}), 10}});
+  GradientDescent gd(model, loss::SquaredLoss<float>, 0.01);
+  gd.SetTrainingData({{MakeTensor<float, 1>({5}), 10},
+                      {MakeTensor<float, 1>({10}), 20},
+                      {MakeTensor<float, 1>({15}), 10}});
   // for (auto [loss, iteration] : gd.Train(0.0001)) {
   //   std::ostringstream ss;
   //   ss << "{";
@@ -50,16 +50,6 @@ TEST(GradientDescentTest, LinearRegression) {
   //   ASSERT_LT(iteration, 500);
   // }
   // ASSERT_FALSE(true);
-
-  //   constexpr float target_loss = 0.1;
-  //   constexpr float learning_rate = 0.01;
-  //   constexpr size_t max_iterations = 5;
-  //   size_t iteration = 0;
-  //   for (float loss = FLT_MAX; loss > target_loss;
-  //        loss = gd.Step(learning_rate)) {
-  //     ASSERT_LT(++iteration, max_iterations);
-  //     gd.Explain();
-  //   }
 }
 
 TEST(GradientDescentTest, TwoXPlusOne) {
