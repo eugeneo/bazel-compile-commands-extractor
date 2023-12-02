@@ -35,6 +35,7 @@ cc_library(
     name = "v2",
     hdrs = [
         "core.h",
+        "static_utils.h",
         "v2.h",
     ],
     visibility = ["//visibility:public"],

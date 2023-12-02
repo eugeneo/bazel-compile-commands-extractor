@@ -81,6 +81,18 @@ cc_test(
 )
 
 cc_test(
+    name = "static_utils_test",
+    srcs = ["static_utils.test.cc"],
+    deps = [
+        "//uchen:v2",
+        "@com_google_absl//absl/log",
+        "@com_google_absl//absl/log:initialize",
+        "@com_google_googletest//:gtest_main",
+    ],
+)
+
+
+cc_test(
     name = "tensor_test",
     srcs = ["tensor.test.cc"],
     deps = [

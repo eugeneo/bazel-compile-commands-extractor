@@ -4,6 +4,7 @@
 #include <span>
 #include <type_traits>
 #include <utility>
+#include <valarray>
 
 #include <gtest/gtest.h>
 
@@ -20,9 +21,14 @@ namespace {
 
 TEST(ModelTest, LinearModel) {
   auto m = v2::layer::InputLayer<float, 3>;
-  std::valarray<float> p = m({1, -2, 3, -4, 5, -6}, {});
+  std::valarray<float> p = m(std::valarray<float>{1, -2, 3, -4, 5, -6}, {});
   EXPECT_THAT(std::vector(std::begin(p), std::end(p)),
               ::testing::ElementsAre(1, -2, 3, -4, 5, -6));
+  auto m2 = m | v2::layer::Linear<2>;
+  EXPECT_EQ(decltype(m2)::parameter_count_v, 8);
+  // p = m2(std::valarray<float>{1, -2, 3, -4, 5, -6}, {});
+  // EXPECT_THAT(std::vector(std::begin(p), std::end(p)),
+  //             ::testing::ElementsAre(1, -2, 3, -4, 5, -6, 0, 0));
 }
 
 // TEST(ModelTest, LinearRegressionInference) {
