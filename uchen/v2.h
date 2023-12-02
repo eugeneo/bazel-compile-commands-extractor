@@ -7,6 +7,8 @@
 
 #include "absl/log/check.h"
 
+#include "uchen/static_utils.h"
+
 namespace uchen::v2 {
 
 template <typename V>
@@ -39,6 +41,10 @@ class LinearParameters {
 template <Arithmetic V, size_t Is, size_t Outputs>
   requires(Is > 0 && Outputs > 0)
 struct Linear {
+  using input_t = std::valarray<V>;
+  using output_t = std::valarray<V>;
+  constexpr static size_t parameter_count = (Is + 1) * Outputs;
+
   static std::valarray<V> Fn(const std::valarray<V>& inputs,
                              const std::valarray<float>& params) {
     LinearParameters<Is, Outputs> parameters(&params);
@@ -61,24 +67,53 @@ struct Linear {
 
 template <Arithmetic V>
 struct Relu {
+  using input_t = std::valarray<V>;
+  using output_t = input_t;
+  constexpr static size_t parameter_count = 0;
+
   static std::valarray<V> Fn(const std::valarray<V>& inputs,
                              const std::valarray<float>& /* parameters */) {
     return inputs.apply([](V x) { return x > 0 ? x : 0; });
   }
 };
 
-template <Arithmetic V, size_t elements>
-struct Input {
+template <Arithmetic V, size_t Elements>
+struct InputLayer {
   using input_t = std::valarray<V>;
-  constexpr static size_t parameter_count_v = 0;
+  using output_t = input_t;
+  constexpr static size_t parameter_count = 0;
+  constexpr static size_t outputs = Elements;
 
-  static std::valarray<V> Fn(const std::valarray<V>& inputs,
-                             const std::valarray<float>& /* parameters */) {
+  static output_t Fn(const input_t& inputs,
+                     const std::valarray<float>& /* parameters */) {
     DCHECK_GT(inputs.size(), 0);
-    DCHECK_EQ(inputs.size() % elements, 0);
+    DCHECK_EQ(inputs.size() % Elements, 0);
     return inputs;
   }
 };
+
+template <size_t Outputs>
+struct LinearLayerDesc {
+  template <concepts::InputLayer IL>
+  using stack_t =
+      Linear<typename IL::output_t::value_type, IL::outputs, Outputs>;
+};
+
+struct ReluLayerDesc {
+  template <concepts::InputLayer IL>
+  using stack_t = Relu<typename IL::output_t::value_type>;
+};
+
+namespace layers {
+template <Arithmetic V, size_t Elements>
+constexpr Model<InputLayer<V, Elements>> SimpleInput;
+
+template <size_t Outputs>
+constexpr Layer<LinearLayerDesc<Outputs>> Linear;
+
+constexpr Layer<ReluLayerDesc> Relu;
+
+}  // namespace layers
 
 }  // namespace uchen::v2
 

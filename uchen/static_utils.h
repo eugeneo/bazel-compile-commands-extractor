@@ -34,8 +34,9 @@ struct Combine<L, L2> {
 namespace v2 {
 
 using Parameters = std::valarray<float>;
-
+namespace concepts {
 template <typename M>
+
 concept InputLayer =
     requires(M /* m */) {
       typename M::input_t;
@@ -45,11 +46,18 @@ concept InputLayer =
         M::Fn(std::declval<typename M::input_t>(), std::declval<Parameters>())
         } -> std::convertible_to<typename M::output_t>;
     };
+}
 
 template <typename L, typename... Ls>
-class Layer {};
+class Layer {
+ public:
+  template <typename... Ls2>
+  auto operator|(Layer<Ls2...> model) const {
+    return Layer<L, Ls..., Ls2...>();
+  }
+};
 
-template <InputLayer L, typename... Ls>
+template <concepts::InputLayer L, typename... Ls>
 class Model {
  public:
   using input_layer_t = L;
@@ -84,7 +92,7 @@ class Model {
   }
 };
 
-template <size_t Ind, InputLayer L0, typename L1, typename... Ls>
+template <size_t Ind, concepts::InputLayer L0, typename L1, typename... Ls>
   requires(Ind <= (sizeof...(Ls) + 1) && Ind >= 0)
 auto get(uchen::v2::Model<L0, L1, Ls...> model) {
   if constexpr (Ind == 0) {
@@ -96,7 +104,7 @@ auto get(uchen::v2::Model<L0, L1, Ls...> model) {
   }
 }
 
-template <size_t Ind, InputLayer L0>
+template <size_t Ind, concepts::InputLayer L0>
   requires(Ind == 0)
 auto get(uchen::v2::Model<L0> model) {
   return model;

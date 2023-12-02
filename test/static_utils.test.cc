@@ -4,6 +4,7 @@
 
 #include <array>
 #include <cstddef>
+#include <iterator>
 #include <span>
 #include <type_traits>
 #include <valarray>
@@ -16,6 +17,7 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "uchen/v2.h"
 
 namespace uchen {
 namespace {
@@ -87,7 +89,7 @@ class TestLayer {
 template <size_t ParCount>
 class TestLayerDesc {
  public:
-  template <v2::InputLayer IL>
+  template <v2::concepts::InputLayer IL>
   using stack_t = TestLayer<IL::parameter_count + ParCount>;
 };
 
@@ -128,6 +130,28 @@ TEST(ModelTest, Piping) {
   EXPECT_EQ(
       model(5, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17}),
       163);
+}
+
+TEST(ModelTest, PipingLayers) {
+  auto layers = kTestLayer<1> | kTestLayer<2>;
+  auto model = kTestModel | layers | layers;
+  EXPECT_EQ(model.kLayers, 5);
+  EXPECT_EQ(model.all_parameters_count(), 14);
+  EXPECT_EQ(model(5, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14}), 115);
+}
+
+TEST(ModelTest, Linear) {
+  std::valarray<float> r = v2::layers::SimpleInput<float, 2>({1, 2}, {});
+  EXPECT_THAT(std::vector(std::begin(r), std::end(r)),
+              testing::ElementsAre(1, 2));
+  r = (v2::layers::SimpleInput<float, 2> |
+       v2::layers::Linear<2>)({1, 2}, {1, 2, 3, 4, 5, 6});
+  EXPECT_THAT(std::vector(std::begin(r), std::end(r)),
+              testing::ElementsAre(8, 20));
+  r = (v2::layers::SimpleInput<float, 2> | v2::layers::Linear<2> |
+       v2::layers::Relu)({1, 2}, {1, 2, 3, 4, 5, 6});
+  EXPECT_THAT(std::vector(std::begin(r), std::end(r)),
+              testing::ElementsAre(8, 20));
 }
 
 }  // namespace

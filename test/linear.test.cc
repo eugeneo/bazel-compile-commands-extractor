@@ -77,10 +77,6 @@ TEST(Relu, BackpropInputs) {
               ::testing::IsEmpty());
 }
 
-// TEST(LinearGradient, TwoInputsOneParameterOneBatch) {
-// #error Implement me!
-// }
-
 }  // namespace
 }  // namespace uchen
 
