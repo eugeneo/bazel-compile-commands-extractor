@@ -32,6 +32,29 @@ cc_library(
 )
 
 cc_library(
+    name = "v2",
+    hdrs = [
+        "core.h",
+        "v2.h",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        "@com_google_absl//absl/log:check",
+    ],
+)
+
+cc_library(
+    name = "backprop",
+    hdrs = [
+        "backprop.h",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":v2",
+    ],
+)
+
+cc_library(
     name = "extras",
     hdrs = [
         "extras.h",

@@ -127,6 +127,27 @@ void BM_VectorMul(benchmark::State& state) {
   }
 }
 
+void BM_Relu1(benchmark::State& state) {
+  for (auto _ : state) {
+    std::valarray<float> c1(data.data(), kSize / 2);
+    std::valarray<float> c2(data.data() + kSize / 2, kSize / 2);
+    c1 = c1.apply([](auto& x) { return x > 0 ? 1.f : 0; });
+    auto c3 = c1 * c2;
+    benchmark::DoNotOptimize(c3[kSize / 4]);
+  }
+}
+
+void BM_Relu2(benchmark::State& state) {
+  for (auto _ : state) {
+    std::valarray<float> c1(data.data(), kSize / 2);
+    std::valarray<float> c2(data.data() + kSize / 2, kSize / 2);
+    std::for_each(std::execution::par_unseq, std::begin(c1), std::end(c1),
+                  [](auto& x) { x = x > 0 ? 1 : 0; });
+    std::valarray<float> c3 = c1 * c2;
+    benchmark::DoNotOptimize(c3[kSize / 4]);
+  }
+}
+
 // BENCHMARK(BM_ReluForEach<1000, true>);
 // BENCHMARK(BM_ReluForEach<1000, false>);
 // BENCHMARK(BM_ReluForEach<1000000, true>);
@@ -135,5 +156,7 @@ BENCHMARK(BM_ValArrayMul<100000>);
 BENCHMARK(BM_VectorMul<100000>);
 BENCHMARK(BM_ValArrayMul<10000000>);
 BENCHMARK(BM_VectorMul<10000000>);
+BENCHMARK(BM_Relu1);
+BENCHMARK(BM_Relu2);
 
 BENCHMARK_MAIN();
