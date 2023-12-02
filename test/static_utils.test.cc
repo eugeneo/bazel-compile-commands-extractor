@@ -149,9 +149,9 @@ TEST(ModelTest, Linear) {
   EXPECT_THAT(std::vector(std::begin(r), std::end(r)),
               testing::ElementsAre(8, 20));
   r = (v2::layers::SimpleInput<float, 2> | v2::layers::Linear<2> |
-       v2::layers::Relu)({1, 2}, {1, 2, 3, 4, 5, 6});
+       v2::layers::Relu)({1, 2}, {-1, -2, -3, 4, 5, 6});
   EXPECT_THAT(std::vector(std::begin(r), std::end(r)),
-              testing::ElementsAre(8, 20));
+              testing::ElementsAre(0, 20));
 }
 
 }  // namespace
