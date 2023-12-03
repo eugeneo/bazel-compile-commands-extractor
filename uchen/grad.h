@@ -23,8 +23,9 @@ namespace internal {
 template <typename Model>
 class Recorder {
  public:
-  void operator()(const auto& model, const std::valarray<float>& input,
-                  const std::valarray<float>& output) {
+  void operator()(const auto& model,
+                  const typename Model::input_layer_t::input_t& input,
+                  const typename Model::input_layer_t::output_t& output) {
     records_.emplace_back(
         std::make_unique<ModelRecord<
             typename std::remove_reference_t<decltype(model)>::input_layer_t>>(
@@ -93,29 +94,19 @@ class Recorder {
 };
 }  // namespace internal
 
-namespace loss {
-template <typename Fn>
-class LossFn {
- public:
-  auto operator()(const auto& output, const auto& target) const {
-    return Fn::apply(output, target);
-  }
+template <typename LF, typename Model>
+concept LossFunction =
+    requires(LF loss_fn, Model model, typename Model::output_t output,
+             typename Model::output_t target) {
+      { loss_fn(output, target) } -> std::convertible_to<float>;
+      {
+        loss_fn.gradient(output, target)
+        } -> std::convertible_to<std::valarray<float>>;
+    };
 
-  auto gradient(const auto& output, const auto& target) const {
-    return Fn::gradient(output, target);
-  }
-};
-
-template <typename V>
-constexpr LossFn<::uchen::SquaredLoss<V>> SquaredLoss;
-
-}  // namespace loss
-
-template <typename LossFn, typename... Layers>
+template <typename Model, LossFunction<Model> LossFn>
 class GradientDescent {
  public:
-  using Model = Model<Layers...>;
-
   class TrainingTracker {
    public:
     class Iterator {
@@ -133,10 +124,18 @@ class GradientDescent {
       bool operator!=(const Iterator& rhs) const { return !(*this == rhs); }
 
       Iterator& operator++() {
+        if (needs_step_) {
+          // Iter
+          *(*this);
+        }
         needs_step_ = true;
         ++iteration_;
         return *this;
       }
+
+      Iterator& operator++(int) { return ++(*this); }
+
+      std::pair<float, size_t> value() { return *(*this); }
 
       std::pair<float, size_t> operator*() {
         if (needs_step_) {
@@ -174,8 +173,13 @@ class GradientDescent {
   void SetTrainingData(
       std::vector<std::pair<typename Model::input_layer_t::input_t,
                             typename Model::output_t>>
-          data_set) {
+          data_set,
+      size_t batch_size = 1) {
+    DCHECK_EQ(data_set.empty(), false);
+    DCHECK_EQ(data_set.size() % batch_size, 0);
+    DCHECK_GT(batch_size, 0);
     data_set_ = std::move(data_set);
+    batch_size_ = batch_size;
   }
 
   void SeedParameters(float value) { parameters_ = value; }
@@ -193,7 +197,8 @@ class GradientDescent {
 
  private:
   float Step() {
-    std::valarray<float> losses(data_set_.size());
+    DCHECK_EQ(data_set_.empty(), false);
+    std::valarray<float> losses(data_set_.size() / batch_size_);
     size_t i = 0;
 
     std::vector<int> a;
@@ -207,8 +212,9 @@ class GradientDescent {
       std::valarray<float> parameter_gradients =
           recorder.ComputeParameterGradients(model_, parameters_, gradient);
       parameters_ += parameter_gradients * learning_rate_;
+      LOG(INFO) << losses[i - 1];
     }
-    return (losses * losses).sum() / data_set_.size();
+    return losses.sum() / data_set_.size();
   }
 
   Model model_;
@@ -218,6 +224,7 @@ class GradientDescent {
   std::valarray<float> parameters_;
   LossFn loss_fn_;
   float learning_rate_;
+  size_t batch_size_ = 1;
 };
 
 }  // namespace uchen

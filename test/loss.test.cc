@@ -21,12 +21,13 @@ namespace uchen {
 namespace {
 
 TEST(SquaredLoss, Forward) {
-  auto result = SquaredLoss<float>::apply({-1.5, 0, 2.5}, {0.5, 1, 2});
+  auto result = SquaredLoss<float>()({-1.5, 0, 2.5}, {0.5, 1, 2});
   EXPECT_FLOAT_EQ(result, (4 + 1 + 0.25) / 3);
 }
 
 TEST(SquaredLoss, Backward) {
-  auto result = SquaredLoss<float>::gradient({-1.5, 0, 2.5, 0}, {0.5, 1, 2, 0});
+  auto result =
+      SquaredLoss<float>().gradient({-1.5, 0, 2.5, 0}, {0.5, 1, 2, 0});
   EXPECT_THAT(result,
               testing::EqValarray(std::valarray<float>{1, 0.5, -0.25, 0}));
 }

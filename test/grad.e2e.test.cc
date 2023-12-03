@@ -30,7 +30,7 @@ TEST(GradientDescentTest, DISABLED_LinearRegression) {
   std::random_device rd;
   std::default_random_engine re(rd());
   std::uniform_real_distribution<float> dist(-1, 1);
-  GradientDescent gd(model, loss::SquaredLoss<float>, 0.01);
+  GradientDescent gd(model, SquaredLoss<float>(), 0.01);
   gd.SetTrainingData({{{-20}, {-40}}, {{5}, {10}}, {{10}, {20}}, {{15}, {10}}});
   gd.SeedParameters([&]() { return dist(re); });
   for (auto [loss, iteration] : gd.Train(0.0001)) {
@@ -54,7 +54,7 @@ TEST(GradientDescentTest, DISABLED_LinearRegression) {
 
 TEST(GradientDescentTest, TwoXPlusOne) {
   auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;
-  GradientDescent gd(model, loss::SquaredLoss<float>, 0.01);
+  GradientDescent gd(model, SquaredLoss<float>(), 0.01);
   gd.SetTrainingData({{{2}, {5}}, {{10}, {21}}});
   for (auto [loss, iteration] : gd.Train(0.0001)) {
     LOG(INFO) << "Iteration " << iteration << ": loss = " << loss;
@@ -70,7 +70,7 @@ TEST(GradientDescentTest, TwoXPlusOne) {
 TEST(GradientDescentTest, TwentyMinus5x) {
   constexpr auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;
 
-  GradientDescent gd(model, loss::SquaredLoss<float>, 0.1);
+  GradientDescent gd(model, SquaredLoss<float>(), 0.1);
 
   gd.SetTrainingData({{{2}, {10}}, {{1}, {15}}, {{4}, {0}}});
 
