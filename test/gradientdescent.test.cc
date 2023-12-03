@@ -3,6 +3,7 @@
 #include <limits>
 #include <memory>
 #include <numeric>
+#include <random>
 #include <sstream>
 #include <string>
 #include <valarray>
@@ -22,33 +23,33 @@
 namespace uchen::testing {
 namespace {
 
-// TEST(GradientDescentTest, LinearRegression) {
-//   auto model = layer::TensorInput<float, 1> | layer::Linear<2> | layer::Relu
-//   |
-//                layer::Linear<1>;
-
-//   GradientDescent gd(model, loss::SquaredLoss<float>, 0.01);
-//   gd.SetTrainingData({{MakeTensor<float, 1>({5}), 10},
-//                       {MakeTensor<float, 1>({10}), 20},
-//                       {MakeTensor<float, 1>({15}), 10}});
-//   // for (auto [loss, iteration] : gd.Train(0.0001)) {
-//   //   std::ostringstream ss;
-//   //   ss << "{";
-//   //   bool first = true;
-//   //   for (auto& p : gd.ParameterValues()) {
-//   //     if (!first) {
-//   //       ss << ", ";
-//   //     }
-//   //     ss << p;
-//   //     first = false;
-//   //   }
-//   //   ss << "}";
-//   //   LOG(INFO) << "Iteration " << iteration << ": loss = " << loss
-//   //             << " params = " << ss.str();
-//   //   ASSERT_LT(iteration, 500);
-//   // }
-//   // ASSERT_FALSE(true);
-// }
+TEST(GradientDescentTest, LinearRegression) {
+  auto model = v2::layers::SimpleInput<float, 1> | v2::layers::Linear<2> |
+               v2::layers::Relu | v2::layers::Linear<1>;
+  std::random_device rd;
+  std::default_random_engine re(rd());
+  std::uniform_real_distribution<float> dist(-1, 1);
+  GradientDescent gd(model, loss::SquaredLoss<float>, 0.01);
+  gd.SetTrainingData({{{-20}, {-40}}, {{5}, {10}}, {{10}, {20}}, {{15}, {10}}});
+  gd.SeedParameters([&]() { return dist(re); });
+  for (auto [loss, iteration] : gd.Train(0.0001)) {
+    std::ostringstream ss;
+    ss << "{";
+    bool first = true;
+    for (auto& p : gd.ParameterValues()) {
+      if (!first) {
+        ss << ", ";
+      }
+      ss << p;
+      first = false;
+    }
+    ss << "}";
+    LOG(INFO) << "Iteration " << iteration << ": loss = " << loss
+              << " params = " << ss.str();
+    ASSERT_LT(iteration, 5);
+  }
+  ASSERT_FALSE(true);
+}
 
 TEST(GradientDescentTest, TwoXPlusOne) {
   auto model = v2::layers::SimpleInput<float, 1> | v2::layers::Linear<1>;

@@ -62,18 +62,19 @@ TEST(LinearGradients, InputGradients) {
 }
 
 TEST(Relu, TenElements) {
-  auto result = v2::Relu<float>::Fn({-1, 2, -3, 4, -5, 6, -7, 8, -9, 10}, {});
+  auto result =
+      v2::Relu<float, 10>::Fn({-1, 2, -3, 4, -5, 6, -7, 8, -9, 10}, {});
   EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
               ::testing::ElementsAre(0, 2, 0, 4, 0, 6, 0, 8, 0, 10));
 }
 
 TEST(Relu, BackpropInputs) {
-  auto result = Backprop<v2::Relu<float>>::InputGradients(
+  auto result = Backprop<v2::Relu<float, 10>>::InputGradients(
       {-1, 2, -3, 4, -5, 6, -7, 8, -9, 10}, {},
       {0, 2, 0, 4, 0, 6, 0, 8, 0, 10});
   EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
               ::testing::ElementsAre(0, 2, 0, 4, 0, 6, 0, 8, 0, 10));
-  result = Backprop<v2::Relu<float>>::ParameterGradients({1, 2}, {3, 4});
+  result = Backprop<v2::Relu<float, 10>>::ParameterGradients({1, 2}, {3, 4});
   EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
               ::testing::IsEmpty());
 }

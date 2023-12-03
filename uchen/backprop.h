@@ -52,8 +52,8 @@ struct Backprop<v2::Linear<V, Inputs, Outputs>> {
   }
 };
 
-template <Arithmetic V>
-struct Backprop<v2::Relu<V>> {
+template <Arithmetic V, size_t S>
+struct Backprop<v2::Relu<V, S>> {
   static std::valarray<V> InputGradients(std::valarray<V> inputs,
                                          const std::valarray<V>& parameters,
                                          const std::valarray<V>& gradients) {

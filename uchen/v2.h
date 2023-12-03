@@ -40,6 +40,7 @@ template <Arithmetic V, size_t Is, size_t Outputs>
 struct Linear {
   using input_t = std::valarray<V>;
   using output_t = std::valarray<V>;
+  constexpr static size_t outputs = Outputs;
   constexpr static size_t parameter_count = (Is + 1) * Outputs;
 
   static std::valarray<V> Fn(const std::valarray<V>& inputs,
@@ -62,10 +63,11 @@ struct Linear {
   }
 };
 
-template <Arithmetic V>
+template <Arithmetic V, size_t S>
 struct Relu {
   using input_t = std::valarray<V>;
   using output_t = input_t;
+  constexpr static size_t outputs = S;
   constexpr static size_t parameter_count = 0;
 
   static std::valarray<V> Fn(const std::valarray<V>& inputs,
@@ -98,7 +100,7 @@ struct LinearLayerDesc {
 
 struct ReluLayerDesc {
   template <concepts::InputLayer IL>
-  using stack_t = Relu<typename IL::output_t::value_type>;
+  using stack_t = Relu<typename IL::output_t::value_type, IL::outputs>;
 };
 
 namespace layers {

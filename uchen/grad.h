@@ -40,8 +40,6 @@ class Recorder {
     gradients.second = std::move(loss_gradients);
 
     for (auto it = records_.rbegin(); it != records_.rend(); ++it) {
-      DLOG(INFO) << "Parameter gradient count: " << (*it)->parameter_count()
-                 << " left to discover: " << last;
       std::slice parameter_range(last - (*it)->parameter_count(),
                                  (*it)->parameter_count(), 1);
       gradients =
@@ -50,6 +48,14 @@ class Recorder {
       parameter_gradients[parameter_range] = std::move(gradients.first);
       last -= count;
     }
+    std::string s;
+    for (auto& p : parameter_gradients) {
+      if (!s.empty()) {
+        s += ", ";
+      }
+      s += std::to_string(p);
+    }
+    DLOG(INFO) << "Parameter gradients: " << s;
     return parameter_gradients;
   }
 
@@ -115,9 +121,7 @@ class GradientDescent {
     class Iterator {
      public:
       Iterator(int iteration, float target_loss, GradientDescent* gd)
-          : iteration_(iteration), target_loss_(target_loss), gd_(gd) {
-        loss_ = gd_->Step();
-      }
+          : iteration_(iteration), target_loss_(target_loss), gd_(gd) {}
 
       bool operator==(const Iterator& rhs) const {
         if (rhs.iteration_ == -1) {
@@ -129,16 +133,21 @@ class GradientDescent {
       bool operator!=(const Iterator& rhs) const { return !(*this == rhs); }
 
       Iterator& operator++() {
-        loss_ = gd_->Step();
+        needs_step_ = true;
         ++iteration_;
         return *this;
       }
 
-      std::pair<float, size_t> operator*() const {
+      std::pair<float, size_t> operator*() {
+        if (needs_step_) {
+          loss_ = gd_->Step();
+          needs_step_ = false;
+        }
         return std::make_pair(loss_, iteration_);
       }
 
      private:
+      bool needs_step_ = true;
       int iteration_;
       float target_loss_;
       float loss_ = std::numeric_limits<float>::max();
@@ -165,8 +174,15 @@ class GradientDescent {
   void SetTrainingData(
       std::vector<std::pair<typename Model::input_layer_t::input_t,
                             typename Model::output_t>>
-          batch) {
-    batch_ = std::move(batch);
+          data_set) {
+    data_set_ = std::move(data_set);
+  }
+
+  void SeedParameters(float value) { parameters_ = value; }
+  void SeedParameters(const std::function<float()>& seed) {
+    for (size_t i = 0; i < parameters_.size(); ++i) {
+      parameters_[i] = seed();
+    }
   }
 
   std::valarray<float> ParameterValues() const { return parameters_; }
@@ -177,13 +193,13 @@ class GradientDescent {
 
  private:
   float Step() {
-    std::valarray<float> losses(batch_.size());
+    std::valarray<float> losses(data_set_.size());
     size_t i = 0;
 
     std::vector<int> a;
     std::begin(a);
 
-    for (const auto& [input, target] : batch_) {
+    for (const auto& [input, target] : data_set_) {
       internal::Recorder<Model> recorder;
       auto output = model_.infer(&recorder, input, parameters_);
       losses[i++] = loss_fn_(output, target);
@@ -192,13 +208,13 @@ class GradientDescent {
           recorder.ComputeParameterGradients(model_, parameters_, gradient);
       parameters_ += parameter_gradients * learning_rate_;
     }
-    return (losses * losses).sum() / batch_.size();
+    return (losses * losses).sum() / data_set_.size();
   }
 
   Model model_;
   std::vector<std::pair<typename Model::input_layer_t::input_t,
                         typename Model::output_t>>
-      batch_;
+      data_set_;
   std::valarray<float> parameters_;
   LossFn loss_fn_;
   float learning_rate_;
