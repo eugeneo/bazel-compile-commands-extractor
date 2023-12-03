@@ -52,15 +52,12 @@ namespace {
 
 TEST(GradientDescentTest, TwoXPlusOne) {
   auto model = v2::layers::SimpleInput<float, 1> | v2::layers::Linear<1>;
-
   GradientDescent gd(model, loss::SquaredLoss<float>, 0.01);
   gd.SetTrainingData({{{2}, {5}}, {{10}, {21}}});
-
   for (auto [loss, iteration] : gd.Train(0.0001)) {
     LOG(INFO) << "Iteration " << iteration << ": loss = " << loss;
     ASSERT_LT(iteration, 500);
   }
-
   auto parameters = gd.ParameterValues();
   EXPECT_NEAR(parameters[0], 2, 0.05);
   EXPECT_NEAR(parameters[1], 1, 0.15);
@@ -68,25 +65,24 @@ TEST(GradientDescentTest, TwoXPlusOne) {
   EXPECT_NEAR(r[0], 15, 0.07);
 }
 
-// TEST(GradientDescentTest, TwentyMinus5x) {
-//   constexpr auto model = layer::TensorInput<float, 1> | layer::Linear<1>;
+TEST(GradientDescentTest, TwentyMinus5x) {
+  constexpr auto model =
+      v2::layers::SimpleInput<float, 1> | v2::layers::Linear<1>;
 
-//   GradientDescent gd(model, loss::SquaredLoss<float>, 0.1);
+  GradientDescent gd(model, loss::SquaredLoss<float>, 0.1);
 
-//   gd.SetTrainingData({{MakeTensor<float, 1>({2}), 10},
-//                       {MakeTensor<float, 1>({1}), 15},
-//                       {MakeTensor<float, 1>({4}), 0}});
+  gd.SetTrainingData({{{2}, {10}}, {{1}, {15}}, {{4}, {0}}});
 
-//   for (auto [loss, iteration] : gd.Train(0.0001)) {
-//     ASSERT_LT(iteration, 500);
-//   }
+  for (auto [loss, iteration] : gd.Train(0.00001)) {
+    ASSERT_LT(iteration, 500);
+  }
 
-//   auto parameters = gd.ParameterValues();
-//   EXPECT_NEAR(parameters[0], 20, 0.15);
-//   EXPECT_NEAR(parameters[1], -5, 0.05);
-//   float r = model(MakeTensor<float, 1>({7}), &parameters);
-//   EXPECT_NEAR(r, -15, 0.05);
-// }
+  auto parameters = gd.ParameterValues();
+  EXPECT_NEAR(parameters[0], -5, 0.05);
+  EXPECT_NEAR(parameters[1], 20, 0.15);
+  auto r = model({7}, parameters);
+  EXPECT_NEAR(r[0], -15, 0.1);
+}
 
 }  // namespace
 }  // namespace uchen::testing

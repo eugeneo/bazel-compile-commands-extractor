@@ -94,7 +94,7 @@ class Model {
   }
 
   template <typename... Ls2>
-  auto operator|(Layer<Ls2...> model) const {
+  constexpr auto operator|(Layer<Ls2...> model) const {
     return Model<L, Ls..., Ls2...>();
   }
 

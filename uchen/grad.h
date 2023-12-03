@@ -20,21 +20,6 @@ namespace uchen {
 
 namespace internal {
 
-void LogArray(const std::valarray<float>& a) {
-  std::ostringstream ss;
-  ss << "{";
-  bool first = true;
-  for (auto& p : a) {
-    if (!first) {
-      ss << ", ";
-    }
-    ss << p;
-    first = false;
-  }
-  ss << "}";
-  LOG(INFO) << ss.str();
-}
-
 template <typename Model>
 class Recorder {
  public:
@@ -206,7 +191,6 @@ class GradientDescent {
       std::valarray<float> parameter_gradients =
           recorder.ComputeParameterGradients(model_, parameters_, gradient);
       parameters_ += parameter_gradients * learning_rate_;
-      internal::LogArray(parameters_);
     }
     return (losses * losses).sum() / batch_.size();
   }
