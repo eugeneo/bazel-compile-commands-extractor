@@ -2,19 +2,21 @@
 #define UCHEN_LOSS_H
 
 #include <concepts>
+#include <valarray>
 
-#include "uchen/model.h"
+#include "uchen/static_utils.h"
 
 namespace uchen {
 
 template <Arithmetic T>
 struct SquaredLoss {
-  static T apply(T y, T y_hat) {
-    return (y - y_hat) * (y - y_hat);
+  static T apply(const std::valarray<T>& y, const std::valarray<T>& y_hat) {
+    return pow(y - y_hat, 2).sum() / y.size();
   }
 
-  static auto gradient(T y, T y_hat) {
-    return y_hat - y;
+  static auto gradient(const std::valarray<T>& y,
+                       const std::valarray<T>& y_hat) {
+    return (y_hat - y) * 2 / y.size();
   }
 };
 

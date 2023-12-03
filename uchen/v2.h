@@ -11,9 +11,6 @@
 
 namespace uchen::v2 {
 
-template <typename V>
-concept Arithmetic = std::is_arithmetic_v<V>;
-
 template <size_t Inputs, size_t Outputs>
   requires(Inputs > 0 && Outputs > 0)
 class LinearParameters {

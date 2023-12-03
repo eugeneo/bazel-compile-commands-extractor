@@ -2,130 +2,107 @@
 #define UCHEN_GRAD_H
 
 #include <algorithm>
+#include <cstddef>
 #include <limits>
+#include <memory>
+#include <type_traits>
 #include <utility>
 #include <valarray>
+#include <vector>
 
-#include "uchen/layer.h"
-#include "uchen/linear.h"
+#include "absl/log/log.h"
+
+#include "uchen/backprop.h"
 #include "uchen/loss.h"
-#include "uchen/model.h"
-#include "uchen/nonlinear.h"
+#include "uchen/static_utils.h"
 
 namespace uchen {
 
 namespace internal {
 
-template <Model M>
-struct Backprop {
-  void operator()(auto gradient, std::span<float> gradients, size_t index) {
-    M::backprop(gradient, gradients, index);
-  }
-};
-
-template <typename T, size_t S>
-struct Backprop<InputLayer<T, S>> {
-  void operator()(auto gradient, std::span<float> gradients, size_t index) {}
-};
-
-template <typename T>
-struct Backprop<Linear<T, 1>> {
-  void operator()(auto gradient, std::span<float> gradients) {
-    using L = Linear<T, 1>;
-    using Prev = typename L::Previous;
-    gradients[Prev::ParameterCount] *= gradient;
-    for (size_t i = 0; i < Prev::Output::Dimensions[0]; ++i) {
-      gradients[Prev::ParameterCount + i + 1] *= gradient;
-      Backprop<Prev>().operator()(gradient, gradients, i);
+void LogArray(const std::valarray<float>& a) {
+  std::ostringstream ss;
+  ss << "{";
+  bool first = true;
+  for (auto& p : a) {
+    if (!first) {
+      ss << ", ";
     }
+    ss << p;
+    first = false;
   }
-};
+  ss << "}";
+  LOG(INFO) << ss.str();
+}
 
-template <Arithmetic V>
-class ParameterStore {
+template <typename Model>
+class Recorder {
  public:
-  explicit ParameterStore(size_t len) : values_(len), gradients_(len){};
-
-  void ResetGradients() {
-    std::for_each(gradients_.begin(), gradients_.end(),
-                  [](float& g) { g = 0; });
+  void operator()(const auto& model, const std::valarray<float>& input,
+                  const std::valarray<float>& output) {
+    records_.emplace_back(
+        std::make_unique<ModelRecord<
+            typename std::remove_reference_t<decltype(model)>::input_layer_t>>(
+            input));
   }
 
-  template <size_t Len>
-  V VectorMul(size_t start_index, const Tensor<V, Len>& value) {
-    gradients_[start_index] += 1;
-    for (size_t i = 0; i < Len; ++i) {
-      gradients_[start_index + i + 1] += value[i];
+  std::valarray<float> ComputeParameterGradients(
+      const Model& model, const std::valarray<float>& parameters,
+      const std::valarray<float>& loss_gradients) {
+    std::valarray<float> parameter_gradients(model.all_parameters_count());
+    size_t last = parameter_gradients.size();
+    std::pair<std::valarray<float>, std::valarray<float>> gradients;
+    gradients.second = std::move(loss_gradients);
+
+    for (auto it = records_.rbegin(); it != records_.rend(); ++it) {
+      DLOG(INFO) << "Parameter gradient count: " << (*it)->parameter_count()
+                 << " left to discover: " << last;
+      std::slice parameter_range(last - (*it)->parameter_count(),
+                                 (*it)->parameter_count(), 1);
+      gradients =
+          (*it)->BackProp(parameters[parameter_range], gradients.second);
+      size_t count = gradients.first.size();
+      parameter_gradients[parameter_range] = std::move(gradients.first);
+      last -= count;
     }
-    V result = values_[start_index];
-    for (size_t i = 0; i < Len; ++i) {
-      result += values_[start_index + i + 1] * value[i];
-    }
-    return result;
+    return parameter_gradients;
   }
-
-  void SetValues(std::span<const V> values) {
-    DCHECK_EQ(values.size(), values_.size());
-    std::copy(values.begin(), values.end(), std::begin(values_));
-  }
-
-  void Update(float learning_rate) {
-    for (size_t i = 0; i < values_.size(); ++i) {
-      values_[i] += learning_rate * gradients_[i];
-    }
-  }
-
-  V value(size_t i) const { return values_[i]; }
-
-  std::span<float> gradients() { return gradients_; }
-  std::span<const float> gradients() const { return gradients_; }
 
  private:
-  std::valarray<V> values_;
-  std::vector<float> gradients_;
-};
+  class BackpropRecord {
+   public:
+    virtual ~BackpropRecord() = default;
 
-template <typename M, bool Input = false>
-void BackpropLayer(layer::Layer<M> model, auto gradient,
-                   std::span<float> gradients) {
-  ::uchen::internal::Backprop<M>().operator()(gradient, gradients);
-}
+    virtual std::pair<std::valarray<float>, std::valarray<float>> BackProp(
+        const std::valarray<float>& parameters,
+        const std::valarray<float>& gradients) const = 0;
 
-template <typename M, size_t Dim>
-auto LayerBackpropagation(layer::Layer<Linear<M, Dim>> /* layer */,
-                          auto gradient, std::span<float> parameter_gradients) {
-  if constexpr (Dim == 1) {
-    parameter_gradients[M::ParameterCount] *= gradient;
-    for (size_t i = 0; i < M::Output::Dimensions[0]; ++i) {
-      parameter_gradients[M::ParameterCount + i + 1] *= gradient;
-#error Completely broken. Need to think!
+    virtual size_t parameter_count() const = 0;
+  };
+
+  template <v2::concepts::InputLayer L>
+  class ModelRecord : public BackpropRecord {
+   public:
+    ModelRecord(const typename L::input_t& input) : input_(input) {}
+
+    std::pair<std::valarray<float>, std::valarray<float>> BackProp(
+        const std::valarray<float>& parameters,
+        const std::valarray<float>& gradients) const {
+      return {Backprop<L>::ParameterGradients(input_, gradients),
+              Backprop<L>::InputGradients(input_, parameters, gradients)};
     }
-    return 0.f;
-  }
-  // using L = Linear<M, Dim>;
-  // using Prev = typename L::Previous;
-  // auto prev_gradient = gradient * parameter_gradients[Prev::ParameterCount];
-  // parameter_gradients[Prev::ParameterCount] *=
-  //     LayerBackpropagation(layer::Layer<Prev>(), gradient,
-  //                          parameter_gradients).value(0);
-  // return prev_gradient;
-}
 
-template <typename M>
-auto DoBackpropagation(layer::Layer<M> model, auto gradients,
-                       std::span<float> parameter_gradients) {
-  auto backpropagate =
-      LayerBackpropagation(model, gradients, parameter_gradients);
-  if constexpr (!layer::internal::IsInput<M>::value) {
-    return DoBackpropagation(layer::Layer<typename M::Previous>(),
-                             backpropagate, parameter_gradients);
-  }
-}
+    size_t parameter_count() const { return L::parameter_count; }
 
+   private:
+    typename L::input_t input_;
+  };
+
+  std::vector<std::unique_ptr<BackpropRecord>> records_;
+};
 }  // namespace internal
 
 namespace loss {
-
 template <typename Fn>
 class LossFn {
  public:
@@ -140,11 +117,14 @@ class LossFn {
 
 template <typename V>
 constexpr LossFn<::uchen::SquaredLoss<V>> SquaredLoss;
+
 }  // namespace loss
 
-template <typename Model, typename LossFn>
+template <typename LossFn, typename... Layers>
 class GradientDescent {
  public:
+  using Model = v2::Model<Layers...>;
+
   class TrainingTracker {
    public:
     class Iterator {
@@ -193,24 +173,18 @@ class GradientDescent {
 
   GradientDescent(Model m, LossFn loss_fn, float learning_rate)
       : model_(m),
-        parameters_(Model::M::ParameterCount),
+        parameters_(m.all_parameters_count()),
         loss_fn_(loss_fn),
         learning_rate_(learning_rate) {}
 
   void SetTrainingData(
-      std::vector<
-          std::pair<typename Model::M::ModelInput, typename Model::M::Output>>
+      std::vector<std::pair<typename Model::input_layer_t::input_t,
+                            typename Model::output_t>>
           batch) {
     batch_ = std::move(batch);
   }
 
-  std::valarray<float> ParameterValues() const {
-    std::valarray<float> result(Model::M::ParameterCount);
-    for (size_t i = 0; i < Model::M::ParameterCount; ++i) {
-      result[i] = parameters_.value(i);
-    }
-    return result;
-  }
+  std::valarray<float> ParameterValues() const { return parameters_; }
 
   TrainingTracker Train(float target_loss) {
     return TrainingTracker(target_loss, this);
@@ -225,25 +199,27 @@ class GradientDescent {
     std::begin(a);
 
     for (const auto& [input, target] : batch_) {
-      parameters_.ResetGradients();
-      auto output = model_(input, &parameters_);
+      internal::Recorder<Model> recorder;
+      auto output = model_.infer(&recorder, input, parameters_);
       losses[i++] = loss_fn_(output, target);
       auto gradient = loss_fn_.gradient(output, target);
-      // internal::BackpropLayer(model_, gradient, parameters_.gradients());
-      internal::DoBackpropagation(model_, gradient, parameters_.gradients());
-      parameters_.Update(learning_rate_);
+      std::valarray<float> parameter_gradients =
+          recorder.ComputeParameterGradients(model_, parameters_, gradient);
+      parameters_ += parameter_gradients * learning_rate_;
+      internal::LogArray(parameters_);
     }
     return (losses * losses).sum() / batch_.size();
   }
 
   Model model_;
-  std::vector<
-      std::pair<typename Model::M::ModelInput, typename Model::M::Output>>
+  std::vector<std::pair<typename Model::input_layer_t::input_t,
+                        typename Model::output_t>>
       batch_;
-  internal::ParameterStore<float> parameters_;
+  std::valarray<float> parameters_;
   LossFn loss_fn_;
   float learning_rate_;
 };
+
 }  // namespace uchen
 
 #endif  // UCHEN_GRAD_H

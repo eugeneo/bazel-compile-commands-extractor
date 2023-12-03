@@ -3,13 +3,14 @@
 
 #include <valarray>
 
+#include "uchen/static_utils.h"
 #include "uchen/v2.h"
 
 namespace uchen {
 template <typename L>
 struct Backprop {};
 
-template <v2::Arithmetic V, size_t Inputs, size_t Outputs>
+template <Arithmetic V, size_t Inputs, size_t Outputs>
 struct Backprop<v2::Linear<V, Inputs, Outputs>> {
   static std::valarray<float> ParameterGradients(
       const std::valarray<V>& inputs, const std::valarray<float>& gradients) {
@@ -33,7 +34,7 @@ struct Backprop<v2::Linear<V, Inputs, Outputs>> {
   }
 
   static std::valarray<V> InputGradients(
-      const std::valarray<float>& params,
+      const std::valarray<V>& /* inputs */, const std::valarray<float>& params,
       const std::valarray<V>& output_gradients) {
     v2::LinearParameters<Inputs, Outputs> parameters(&params);
     DCHECK_GT(output_gradients.size(), 0);
@@ -51,12 +52,28 @@ struct Backprop<v2::Linear<V, Inputs, Outputs>> {
   }
 };
 
-template <v2::Arithmetic V>
+template <Arithmetic V>
 struct Backprop<v2::Relu<V>> {
   static std::valarray<V> InputGradients(std::valarray<V> inputs,
+                                         const std::valarray<V>& parameters,
                                          const std::valarray<V>& gradients) {
     return inputs.apply([](const V& input) { return input > 0 ? 1.f : 0; }) *
            gradients;
+  }
+
+  static std::valarray<V> ParameterGradients(
+      const std::valarray<V>& /* inputs */,
+      const std::valarray<V>& /* gradients */) {
+    return {};
+  }
+};
+
+template <Arithmetic V, size_t Count>
+struct Backprop<v2::InputLayer<V, Count>> {
+  static std::valarray<V> InputGradients(
+      std::valarray<V> inputs, const std::valarray<V>& /* parameters */,
+      std::valarray<V> /* gradients */) {
+    return inputs.apply([](const V& input) { return V(1); });
   }
 
   static std::valarray<V> ParameterGradients(

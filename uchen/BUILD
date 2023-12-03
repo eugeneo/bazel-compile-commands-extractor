@@ -18,7 +18,6 @@ cc_library(
 cc_library(
     name = "uchen",
     hdrs = [
-        "grad.h",
         "layer.h",
         "linear.h",
         "loss.h",
@@ -47,6 +46,8 @@ cc_library(
     name = "backprop",
     hdrs = [
         "backprop.h",
+        "grad.h",
+        "loss.h",
     ],
     visibility = ["//visibility:public"],
     deps = [

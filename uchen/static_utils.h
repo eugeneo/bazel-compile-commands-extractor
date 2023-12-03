@@ -11,6 +11,10 @@
 #include "absl/log/check.h"
 
 namespace uchen {
+
+template <typename V>
+concept Arithmetic = std::is_arithmetic_v<V>;
+
 namespace utils {
 
 template <size_t Ind, typename L, typename... Ls>
@@ -57,25 +61,36 @@ class Layer {
   }
 };
 
+template <concepts::InputLayer L0, typename... Ls>
+struct LastLayer {};
+
+template <concepts::InputLayer L0, typename L1, typename... Ls>
+struct LastLayer<L0, L1, Ls...> {
+  using type =
+      typename LastLayer<typename L1::template stack_t<L0>, Ls...>::type;
+};
+
+template <concepts::InputLayer L0, typename L1>
+struct LastLayer<L0, L1> {
+  using type = typename L1::template stack_t<L0>;
+};
+
+template <concepts::InputLayer L>
+struct LastLayer<L> {
+  using type = L;
+};
+
 template <concepts::InputLayer L, typename... Ls>
 class Model {
  public:
   using input_layer_t = L;
   constexpr static size_t kLayers = 1 + sizeof...(Ls);
+  using output_t = typename LastLayer<L, Ls...>::type::output_t;
 
-  auto operator()(typename L::input_t&& input,
+  auto operator()(const typename L::input_t& input,
                   const Parameters& parameters) const {
-    DCHECK_EQ(parameters.size(), all_parameters_count());
-    auto result = L::Fn(std::forward<typename L::input_t>(input),
-                        parameters[std::slice(0, L::parameter_count, 1)]);
-    if constexpr (sizeof...(Ls) > 0) {
-      return get<1>(*this)(
-          std::move(result),
-          parameters[std::slice(L::parameter_count,
-                                all_parameters_count() - L::parameter_count,
-                                1)]);
-    }
-    return result;
+    NoopInterceptor interceptor;
+    return infer(&interceptor, input, parameters);
   }
 
   template <typename... Ls2>
@@ -90,6 +105,30 @@ class Model {
       return L::parameter_count + get<1>(*this).all_parameters_count();
     }
   }
+
+  template <typename Interceptor>
+  auto infer(Interceptor* interceptor, const typename L::input_t& input,
+             const Parameters& parameters) const {
+    DCHECK_EQ(parameters.size(), all_parameters_count());
+    auto result =
+        L::Fn(input, parameters[std::slice(0, L::parameter_count, 1)]);
+    (*interceptor)(*this, input, result);
+    if constexpr (sizeof...(Ls) > 0) {
+      return get<1>(*this).infer(
+          interceptor, std::move(result),
+          parameters[std::slice(L::parameter_count,
+                                all_parameters_count() - L::parameter_count,
+                                1)]);
+    }
+    return result;
+  }
+
+ private:
+  struct NoopInterceptor {
+    template <typename M, typename I, typename O>
+    void operator()(const M& /* model */, I& /* input */,
+                    O& /* output */) const {}
+  };
 };
 
 template <size_t Ind, concepts::InputLayer L0, typename L1, typename... Ls>
