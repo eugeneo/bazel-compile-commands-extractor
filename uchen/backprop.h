@@ -3,14 +3,15 @@
 
 #include <valarray>
 
-#include "uchen/static_utils.h"
+#include "uchen/model.h"
 #include "uchen/v2.h"
 
 namespace uchen {
+
 template <typename L>
 struct Backprop {};
 
-template <Arithmetic V, size_t Inputs, size_t Outputs>
+template <concepts::Arithmetic V, size_t Inputs, size_t Outputs>
 struct Backprop<v2::Linear<V, Inputs, Outputs>> {
   static std::valarray<float> ParameterGradients(
       const std::valarray<V>& inputs, const std::valarray<float>& gradients) {
@@ -52,7 +53,7 @@ struct Backprop<v2::Linear<V, Inputs, Outputs>> {
   }
 };
 
-template <Arithmetic V, size_t S>
+template <concepts::Arithmetic V, size_t S>
 struct Backprop<v2::Relu<V, S>> {
   static std::valarray<V> InputGradients(std::valarray<V> inputs,
                                          const std::valarray<V>& parameters,
@@ -68,8 +69,8 @@ struct Backprop<v2::Relu<V, S>> {
   }
 };
 
-template <Arithmetic V, size_t Count>
-struct Backprop<v2::InputLayer<V, Count>> {
+template <concepts::Arithmetic V, size_t Count>
+struct Backprop<InputLayer<V, Count>> {
   static std::valarray<V> InputGradients(
       std::valarray<V> inputs, const std::valarray<V>& /* parameters */,
       std::valarray<V> /* gradients */) {

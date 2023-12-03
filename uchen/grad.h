@@ -14,7 +14,7 @@
 
 #include "uchen/backprop.h"
 #include "uchen/loss.h"
-#include "uchen/static_utils.h"
+#include "uchen/model.h"
 
 namespace uchen {
 
@@ -71,7 +71,7 @@ class Recorder {
     virtual size_t parameter_count() const = 0;
   };
 
-  template <v2::concepts::InputLayer L>
+  template <concepts::InputLayer L>
   class ModelRecord : public BackpropRecord {
    public:
     ModelRecord(const typename L::input_t& input) : input_(input) {}
@@ -114,7 +114,7 @@ constexpr LossFn<::uchen::SquaredLoss<V>> SquaredLoss;
 template <typename LossFn, typename... Layers>
 class GradientDescent {
  public:
-  using Model = v2::Model<Layers...>;
+  using Model = Model<Layers...>;
 
   class TrainingTracker {
    public:

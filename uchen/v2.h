@@ -7,7 +7,7 @@
 
 #include "absl/log/check.h"
 
-#include "uchen/static_utils.h"
+#include "uchen/model.h"
 
 namespace uchen::v2 {
 
@@ -35,7 +35,7 @@ class LinearParameters {
   const std::valarray<float>* parameters_;
 };
 
-template <Arithmetic V, size_t Is, size_t Outputs>
+template <concepts::Arithmetic V, size_t Is, size_t Outputs>
   requires(Is > 0 && Outputs > 0)
 struct Linear {
   using input_t = std::valarray<V>;
@@ -63,7 +63,7 @@ struct Linear {
   }
 };
 
-template <Arithmetic V, size_t S>
+template <concepts::Arithmetic V, size_t S>
 struct Relu {
   using input_t = std::valarray<V>;
   using output_t = input_t;
@@ -73,21 +73,6 @@ struct Relu {
   static std::valarray<V> Fn(const std::valarray<V>& inputs,
                              const std::valarray<float>& /* parameters */) {
     return inputs.apply([](V x) { return x > 0 ? x : 0; });
-  }
-};
-
-template <Arithmetic V, size_t Elements>
-struct InputLayer {
-  using input_t = std::valarray<V>;
-  using output_t = input_t;
-  constexpr static size_t parameter_count = 0;
-  constexpr static size_t outputs = Elements;
-
-  static output_t Fn(const input_t& inputs,
-                     const std::valarray<float>& /* parameters */) {
-    DCHECK_GT(inputs.size(), 0);
-    DCHECK_EQ(inputs.size() % Elements, 0);
-    return inputs;
   }
 };
 
@@ -104,8 +89,6 @@ struct ReluLayerDesc {
 };
 
 namespace layers {
-template <Arithmetic V, size_t Elements>
-constexpr Model<InputLayer<V, Elements>> SimpleInput;
 
 template <size_t Outputs>
 constexpr Layer<LinearLayerDesc<Outputs>> Linear;

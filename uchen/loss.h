@@ -4,11 +4,11 @@
 #include <concepts>
 #include <valarray>
 
-#include "uchen/static_utils.h"
+#include "uchen/model.h"
 
 namespace uchen {
 
-template <Arithmetic T>
+template <concepts::Arithmetic T>
 struct SquaredLoss {
   static T apply(const std::valarray<T>& y, const std::valarray<T>& y_hat) {
     return pow(y - y_hat, 2).sum() / y.size();

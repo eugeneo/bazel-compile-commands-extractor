@@ -1,39 +1,7 @@
 cc_library(
-    name = "tensor",
+    name = "runtime",
     hdrs = [
-        "index.h",
-        "iterator.h",
-        "multiplication.h",
-        "operations.h",
-        "tensor.h",
-    ],
-    visibility = ["//visibility:public"],
-    deps = [
-        "@com_google_absl//absl/log",
-        "@com_google_absl//absl/log:check",
-        "@com_google_absl//absl/strings",
-    ],
-)
-
-cc_library(
-    name = "uchen",
-    hdrs = [
-        "layer.h",
-        "linear.h",
-        "loss.h",
         "model.h",
-        "nonlinear.h",
-    ],
-    visibility = ["//visibility:public"],
-    deps = [
-        ":tensor",
-    ],
-)
-
-cc_library(
-    name = "v2",
-    hdrs = [
-        "static_utils.h",
         "v2.h",
     ],
     visibility = ["//visibility:public"],
@@ -43,7 +11,7 @@ cc_library(
 )
 
 cc_library(
-    name = "backprop",
+    name = "learning",
     hdrs = [
         "backprop.h",
         "grad.h",
@@ -51,18 +19,6 @@ cc_library(
     ],
     visibility = ["//visibility:public"],
     deps = [
-        ":v2",
-    ],
-)
-
-cc_library(
-    name = "extras",
-    hdrs = [
-        "extras.h",
-    ],
-    visibility = ["//visibility:public"],
-    deps = [
-        ":tensor",
-        "@com_google_absl//absl/functional:any_invocable",
+        ":runtime",
     ],
 )

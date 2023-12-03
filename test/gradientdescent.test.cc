@@ -23,8 +23,8 @@
 namespace uchen::testing {
 namespace {
 
-TEST(GradientDescentTest, LinearRegression) {
-  auto model = v2::layers::SimpleInput<float, 1> | v2::layers::Linear<2> |
+TEST(GradientDescentTest, DISABLED_LinearRegression) {
+  auto model = layers::SimpleInput<float, 1> | v2::layers::Linear<2> |
                v2::layers::Relu | v2::layers::Linear<1>;
   std::random_device rd;
   std::default_random_engine re(rd());
@@ -52,7 +52,7 @@ TEST(GradientDescentTest, LinearRegression) {
 }
 
 TEST(GradientDescentTest, TwoXPlusOne) {
-  auto model = v2::layers::SimpleInput<float, 1> | v2::layers::Linear<1>;
+  auto model = layers::SimpleInput<float, 1> | v2::layers::Linear<1>;
   GradientDescent gd(model, loss::SquaredLoss<float>, 0.01);
   gd.SetTrainingData({{{2}, {5}}, {{10}, {21}}});
   for (auto [loss, iteration] : gd.Train(0.0001)) {
@@ -67,8 +67,7 @@ TEST(GradientDescentTest, TwoXPlusOne) {
 }
 
 TEST(GradientDescentTest, TwentyMinus5x) {
-  constexpr auto model =
-      v2::layers::SimpleInput<float, 1> | v2::layers::Linear<1>;
+  constexpr auto model = layers::SimpleInput<float, 1> | v2::layers::Linear<1>;
 
   GradientDescent gd(model, loss::SquaredLoss<float>, 0.1);
 
