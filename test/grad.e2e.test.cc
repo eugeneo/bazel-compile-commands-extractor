@@ -1,3 +1,5 @@
+#include "uchen/grad.h"
+
 #include <coroutine>
 #include <cstddef>
 #include <limits>
@@ -16,7 +18,6 @@
 #include "absl/log/log.h"
 
 #include "gmock/gmock.h"
-#include "uchen/grad.h"
 #include "uchen/linear.h"
 #include "uchen/loss.h"
 

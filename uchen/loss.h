@@ -14,8 +14,8 @@ struct SquaredLoss {
     return pow(y - y_hat, 2).sum() / y.size();
   }
 
-  static auto gradient(const std::valarray<T>& y,
-                       const std::valarray<T>& y_hat) {
+  static std::valarray<T> gradient(const std::valarray<T>& y,
+                                   const std::valarray<T>& y_hat) {
     return (y_hat - y) * 2 / y.size();
   }
 };
