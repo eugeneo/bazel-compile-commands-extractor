@@ -17,15 +17,15 @@
 
 #include "gmock/gmock.h"
 #include "uchen/grad.h"
+#include "uchen/linear.h"
 #include "uchen/loss.h"
-#include "uchen/v2.h"
 
 namespace uchen::testing {
 namespace {
 
 TEST(GradientDescentTest, DISABLED_LinearRegression) {
-  auto model = layers::SimpleInput<float, 1> | v2::layers::Linear<2> |
-               v2::layers::Relu | v2::layers::Linear<1>;
+  auto model = layers::SimpleInput<float, 1> | layers::Linear<2> |
+               layers::Relu | layers::Linear<1>;
   std::random_device rd;
   std::default_random_engine re(rd());
   std::uniform_real_distribution<float> dist(-1, 1);
@@ -52,7 +52,7 @@ TEST(GradientDescentTest, DISABLED_LinearRegression) {
 }
 
 TEST(GradientDescentTest, TwoXPlusOne) {
-  auto model = layers::SimpleInput<float, 1> | v2::layers::Linear<1>;
+  auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;
   GradientDescent gd(model, loss::SquaredLoss<float>, 0.01);
   gd.SetTrainingData({{{2}, {5}}, {{10}, {21}}});
   for (auto [loss, iteration] : gd.Train(0.0001)) {
@@ -67,7 +67,7 @@ TEST(GradientDescentTest, TwoXPlusOne) {
 }
 
 TEST(GradientDescentTest, TwentyMinus5x) {
-  constexpr auto model = layers::SimpleInput<float, 1> | v2::layers::Linear<1>;
+  constexpr auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;
 
   GradientDescent gd(model, loss::SquaredLoss<float>, 0.1);
 

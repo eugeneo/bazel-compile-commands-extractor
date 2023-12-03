@@ -2,7 +2,7 @@ cc_library(
     name = "runtime",
     hdrs = [
         "model.h",
-        "v2.h",
+        "linear.h",
     ],
     visibility = ["//visibility:public"],
     deps = [

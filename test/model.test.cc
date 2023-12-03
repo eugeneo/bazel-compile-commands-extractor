@@ -15,7 +15,7 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "uchen/v2.h"
+#include "uchen/linear.h"
 
 namespace uchen {
 namespace {
@@ -100,12 +100,12 @@ TEST(ModelTest, Linear) {
   std::valarray<float> r = layers::SimpleInput<float, 2>({1, 2}, {});
   EXPECT_THAT(std::vector(std::begin(r), std::end(r)),
               testing::ElementsAre(1, 2));
-  r = (layers::SimpleInput<float, 2> |
-       v2::layers::Linear<2>)({1, 2}, {1, 2, 3, 4, 5, 6});
+  r = (layers::SimpleInput<float, 2> | layers::Linear<2>)({1, 2},
+                                                          {1, 2, 3, 4, 5, 6});
   EXPECT_THAT(std::vector(std::begin(r), std::end(r)),
               testing::ElementsAre(8, 20));
-  r = (layers::SimpleInput<float, 2> | v2::layers::Linear<2> |
-       v2::layers::Relu)({1, 2}, {-1, -2, -3, 4, 5, 6});
+  r = (layers::SimpleInput<float, 2> | layers::Linear<2> | layers::Relu)(
+      {1, 2}, {-1, -2, -3, 4, 5, 6});
   EXPECT_THAT(std::vector(std::begin(r), std::end(r)),
               testing::ElementsAre(0, 20));
 }

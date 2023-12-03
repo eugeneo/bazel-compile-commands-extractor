@@ -9,7 +9,7 @@
 
 #include "uchen/model.h"
 
-namespace uchen::v2 {
+namespace uchen {
 
 template <size_t Inputs, size_t Outputs>
   requires(Inputs > 0 && Outputs > 0)
@@ -97,6 +97,6 @@ constexpr Layer<ReluLayerDesc> Relu;
 
 }  // namespace layers
 
-}  // namespace uchen::v2
+}  // namespace uchen
 
 #endif  // UCHEN_V2_H_
