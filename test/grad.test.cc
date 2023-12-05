@@ -38,7 +38,6 @@ class TestModel {
 class TestLoss {
  public:
   float operator()(int prediction, int expected) {
-    LOG(INFO) << prediction << " " << expected;
     return prediction - expected;
   }
 
@@ -51,7 +50,7 @@ TEST(GradTest, Grad) {
   GradientDescent gd(Model<TestModel>(), TestLoss(), 0.1);
   gd.SeedParameters(1);
   gd.SetTrainingData({{2, 10}});
-  auto it = gd.Train(0.2).begin();
+  auto it = gd.Train(0.2, 1).begin();
   EXPECT_EQ(*it, std::make_pair(-8.f, static_cast<size_t>(0)));
   EXPECT_THAT(gd.ParameterValues(),
               testing::EqValarray(std::valarray<float>({2.6})));
@@ -59,6 +58,18 @@ TEST(GradTest, Grad) {
     it++;
   }
   EXPECT_EQ(*it, std::make_pair(-1.f, static_cast<size_t>(5)));
+  EXPECT_FLOAT_EQ(gd.ParameterValues()[0], 5.f);
+}
+
+TEST(GradTest, DISABLED_GradBatchOfThree) {
+  GradientDescent gd(Model<TestModel>(), TestLoss(), 0.1);
+  gd.SeedParameters(1);
+  gd.SetTrainingData({{2, 10}, {-2, 10}, {100, 500}});
+  for (auto [loss, iteration] : gd.Train(0.2, 3)) {
+    if (iteration == 10) {
+      EXPECT_EQ(loss, 5.f);
+    }
+  }
   EXPECT_FLOAT_EQ(gd.ParameterValues()[0], 5.f);
 }
 

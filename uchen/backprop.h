@@ -21,13 +21,15 @@ struct Backprop<Linear<V, Inputs, Outputs>> {
     std::valarray<float> parameter_gradients((Inputs + 1) * Outputs);
     parameter_gradients[std::slice(Inputs, Outputs, Inputs + 1)] = gradients;
     for (size_t output = 0; output < Outputs; ++output) {
+      // Biases
       parameter_gradients[output * (Inputs + 1) + Inputs] =
           gradients[std::slice(output, gradients.size() / Outputs, Outputs)]
               .sum();
       for (size_t input = 0; input < Inputs; ++input) {
         parameter_gradients[input + output * (Inputs + 1)] =
-            (inputs[std::slice(input, inputs.size() / Inputs, Inputs)] *
-             gradients[std::slice(output, gradients.size() / Outputs, Outputs)])
+            (gradients[std::slice(output, gradients.size() / Outputs,
+                                  Outputs)] *
+             inputs[std::slice(input, inputs.size() / Inputs, Inputs)])
                 .sum();
       }
     }

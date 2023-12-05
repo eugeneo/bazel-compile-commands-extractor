@@ -1,8 +1,8 @@
 cc_library(
     name = "runtime",
     hdrs = [
-        "model.h",
         "linear.h",
+        "model.h",
     ],
     visibility = ["//visibility:public"],
     deps = [
@@ -20,5 +20,12 @@ cc_library(
     visibility = ["//visibility:public"],
     deps = [
         ":runtime",
+        ":utils",
     ],
+)
+
+cc_library(
+    name = "utils",
+    hdrs = ["utils.h"],
+    visibility = ["//visibility:public"],
 )

@@ -15,6 +15,7 @@
 #include "uchen/backprop.h"
 #include "uchen/loss.h"
 #include "uchen/model.h"
+#include "uchen/utils.h"
 
 namespace uchen {
 
@@ -56,7 +57,6 @@ class Recorder {
       }
       s += std::to_string(p);
     }
-    DLOG(INFO) << "Parameter gradients: " << s;
     return parameter_gradients;
   }
 
@@ -111,8 +111,12 @@ class GradientDescent {
    public:
     class Iterator {
      public:
-      Iterator(int iteration, float target_loss, GradientDescent* gd)
-          : iteration_(iteration), target_loss_(target_loss), gd_(gd) {}
+      Iterator(int iteration, float target_loss, GradientDescent* gd,
+               size_t batch_size)
+          : iteration_(iteration),
+            target_loss_(target_loss),
+            gd_(gd),
+            batch_size_(batch_size) {}
 
       bool operator==(const Iterator& rhs) const {
         if (rhs.iteration_ == -1) {
@@ -139,7 +143,7 @@ class GradientDescent {
 
       std::pair<float, size_t> operator*() {
         if (needs_step_) {
-          loss_ = gd_->Step();
+          loss_ = gd_->Step(batch_size_);
           needs_step_ = false;
         }
         return std::make_pair(loss_, iteration_);
@@ -151,17 +155,23 @@ class GradientDescent {
       float target_loss_;
       float loss_ = std::numeric_limits<float>::max();
       GradientDescent* gd_;
+      size_t batch_size_ = 1;
     };
 
-    TrainingTracker(float target_loss, GradientDescent* gd)
-        : target_loss_(target_loss), gd_(gd) {}
+    TrainingTracker(float target_loss, GradientDescent* gd, size_t batch_size)
+        : target_loss_(target_loss), gd_(gd), batch_size_(batch_size) {}
 
-    Iterator begin() const { return Iterator(0, target_loss_, gd_); }
-    Iterator end() const { return Iterator(-1, target_loss_, gd_); }
+    Iterator begin() const {
+      return Iterator(0, target_loss_, gd_, batch_size_);
+    }
+    Iterator end() const {
+      return Iterator(-1, target_loss_, gd_, batch_size_);
+    }
 
    private:
     float target_loss_;
     GradientDescent* gd_;
+    size_t batch_size_ = 1;
   };
 
   GradientDescent(Model m, LossFn loss_fn, float learning_rate)
@@ -173,13 +183,9 @@ class GradientDescent {
   void SetTrainingData(
       std::vector<std::pair<typename Model::input_layer_t::input_t,
                             typename Model::output_t>>
-          data_set,
-      size_t batch_size = 1) {
+          data_set) {
     DCHECK_EQ(data_set.empty(), false);
-    DCHECK_EQ(data_set.size() % batch_size, 0);
-    DCHECK_GT(batch_size, 0);
     data_set_ = std::move(data_set);
-    batch_size_ = batch_size;
   }
 
   void SeedParameters(float value) { parameters_ = value; }
@@ -191,40 +197,56 @@ class GradientDescent {
 
   std::valarray<float> ParameterValues() const { return parameters_; }
 
-  TrainingTracker Train(float target_loss) {
-    return TrainingTracker(target_loss, this);
+  TrainingTracker Train(float target_loss, size_t batch_size) {
+    return TrainingTracker(target_loss, this, batch_size);
   }
 
  private:
-  float Step() {
+  float Step(size_t batch_size) {
     DCHECK_EQ(data_set_.empty(), false);
-    std::valarray<float> losses(data_set_.size() / batch_size_);
-    size_t i = 0;
-
-    std::vector<int> a;
-    std::begin(a);
-
-    for (const auto& [input, target] : data_set_) {
+    std::valarray<float> parameter_gradients(0.f,
+                                             model_.all_parameters_count());
+    size_t batch = 0;
+    float loss = 0;
+    float last_loss = 0;
+    std::vector<int> sample(data_set_.size());
+    for (size_t i = 0; i < sample.size(); ++i) {
+      sample[i] = i;
+    }
+    std::random_shuffle(sample.begin(), sample.end());
+    for (int ind : sample) {
+      const auto& [input, target] = data_set_[ind];
       internal::Recorder<Model> recorder;
       auto output = model_.infer(&recorder, input, parameters_);
-      losses[i++] = loss_fn_(output, target);
+      loss += loss_fn_(output, target);
       auto gradient = loss_fn_.gradient(output, target);
-      std::valarray<float> parameter_gradients =
+      auto temp =
           recorder.ComputeParameterGradients(model_, parameters_, gradient);
-      parameters_ += parameter_gradients * learning_rate_;
-      LOG(INFO) << losses[i - 1];
+      parameter_gradients += temp;
+      ++batch;
+      if (batch_size > 0 && batch == batch_size) {
+        parameters_ += (parameter_gradients / batch) * learning_rate_;
+        parameter_gradients = 0;
+        batch = 0;
+        last_loss = loss / batch_size;
+        loss = 0;
+      }
     }
-    return losses.sum() / data_set_.size();
+    if (batch != 0) {
+      std::valarray r = parameter_gradients / batch;
+      parameters_ += (parameter_gradients / batch) * learning_rate_;
+      return loss / batch;
+    }
+    return last_loss;
   }
 
   Model model_;
-  std::vector<std::pair<typename Model::input_layer_t::input_t,
-                        typename Model::output_t>>
-      data_set_;
   std::valarray<float> parameters_;
   LossFn loss_fn_;
   float learning_rate_;
-  size_t batch_size_ = 1;
+  std::vector<std::pair<typename Model::input_layer_t::input_t,
+                        typename Model::output_t>>
+      data_set_;
 };
 
 }  // namespace uchen

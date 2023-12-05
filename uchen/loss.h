@@ -4,9 +4,22 @@
 #include <concepts>
 #include <valarray>
 
+#include "absl/log/log.h"
+
 #include "uchen/model.h"
 
 namespace uchen {
+
+// std::string ToString(const std::valarray<float>& v) {
+//   std::string s;
+//   for (auto& p : v) {
+//     if (!s.empty()) {
+//       s += ", ";
+//     }
+//     s += std::to_string(p);
+//   }
+//   return s;
+// }
 
 template <concepts::Arithmetic T>
 struct SquaredLoss {
@@ -16,7 +29,7 @@ struct SquaredLoss {
 
   std::valarray<T> gradient(const std::valarray<T>& y,
                             const std::valarray<T>& y_hat) {
-    return (y_hat - y) * 2 / y.size();
+    return (y_hat - y) * 2.f / y.size();
   }
 };
 

@@ -53,6 +53,19 @@ TEST(LinearGradients, ParameterGradients) {
                                      1.80000007, -0.3));
 }
 
+TEST(LinearGradients, ParameterGradientsOneToOne) {
+  auto result = Backprop<Linear<float, 1, 1>>::ParameterGradients({5}, {5});
+  EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
+              ::testing::ElementsAre(1, 5));
+}
+
+TEST(LinearGradients, InputGradientsOneToOne) {
+  auto result =
+      Backprop<Linear<float, 1, 1>>::InputGradients({3}, {5, 100}, {5});
+  EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
+              ::testing::ElementsAre(1));
+}
+
 TEST(LinearGradients, InputGradients) {
   auto result = Backprop<Linear<float, 2, 3>>::InputGradients(
       {}, {-1, 2, -3, -4, 5, -6, 7, -8, 9}, {0.1, -0.2, 0.3, -0.4, 0.5, -0.6});
