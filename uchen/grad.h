@@ -189,6 +189,10 @@ class GradientDescent {
   }
 
   void SeedParameters(float value) { parameters_ = value; }
+  void SeedParameters(const std::valarray<float>& seed) {
+    DCHECK_EQ(seed.size(), parameters_.size());
+    parameters_ = seed;
+  }
   void SeedParameters(const std::function<float()>& seed) {
     for (size_t i = 0; i < parameters_.size(); ++i) {
       parameters_[i] = seed();

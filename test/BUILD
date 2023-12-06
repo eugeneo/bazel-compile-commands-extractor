@@ -4,6 +4,7 @@ cc_test(
     deps = [
         "//uchen:learning",
         "//uchen:runtime",
+        "//uchen:utils",
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/log:initialize",
         "@com_google_googletest//:gtest_main",
