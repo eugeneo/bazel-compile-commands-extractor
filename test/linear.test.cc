@@ -56,14 +56,14 @@ TEST(LinearGradients, ParameterGradients) {
 TEST(LinearGradients, ParameterGradientsOneToOne) {
   auto result = Backprop<Linear<float, 1, 1>>::ParameterGradients({5}, {5});
   EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
-              ::testing::ElementsAre(1, 5));
+              ::testing::ElementsAre(25, 5));
 }
 
 TEST(LinearGradients, InputGradientsOneToOne) {
   auto result =
       Backprop<Linear<float, 1, 1>>::InputGradients({3}, {5, 100}, {5});
   EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
-              ::testing::ElementsAre(1));
+              ::testing::ElementsAre(25));
 }
 
 TEST(LinearGradients, InputGradients) {
