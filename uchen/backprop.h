@@ -60,16 +60,16 @@ struct Backprop<Linear<V, Inputs, Outputs>> {
 
 template <concepts::Arithmetic V, size_t S>
 struct Backprop<Relu<V, S>> {
-  static std::valarray<V> InputGradients(std::valarray<V> inputs,
+  static std::valarray<V> InputGradients(const auto& inputs,
                                          const std::valarray<V>& parameters,
                                          const std::valarray<V>& gradients) {
-    return inputs.apply([](const V& input) { return input > 0 ? 1.f : 0; }) *
-           gradients;
+    return (inputs.apply([](const V& input) { return input > 0 ? 1.f : 0; }) *
+            gradients)
+        .array();
   }
 
   static std::valarray<V> ParameterGradients(
-      const std::valarray<V>& /* inputs */,
-      const std::valarray<V>& /* gradients */) {
+      const auto& /* inputs */, const std::valarray<V>& /* gradients */) {
     return {};
   }
 };

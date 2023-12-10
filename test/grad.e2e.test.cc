@@ -59,59 +59,57 @@ TEST(GradientDescentTest, LinearRegression) {
   EXPECT_NEAR(model({20}, gd.ParameterValues())[0], 30, 0.1);
 }
 
-// TEST(GradientDescentTest, TwoXPlusOneStochastic) {
-//   auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;
-//   GradientDescent gd(model, SquaredLoss<float>(), 0.01);
-//   gd.SetTrainingData({{{-2}, {-3}}, {{2}, {5}}});
-//   for (auto [loss, iteration] : gd.Train(0.001, 2)) {
-//     ASSERT_LT(iteration, 500);
-//     ASSERT_FALSE(std::isnan(loss));
-//     ASSERT_FALSE(std::isinf(loss));
-//   }
-//   auto parameters = gd.ParameterValues();
-//   EXPECT_NEAR(parameters[0], 2, 0.05);
-//   EXPECT_NEAR(parameters[1], 1, 0.25);
-//   auto r = model({7}, parameters);
-//   EXPECT_NEAR(r[0], 15, 0.08);
-// }
+TEST(GradientDescentTest, TwoXPlusOneStochastic) {
+  auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;
+  GradientDescent gd(model, SquaredLoss<float>(), 0.01);
+  gd.SetTrainingData({{{-2}, {-3}}, {{2}, {5}}});
+  for (auto [loss, iteration] : gd.Train(0.001, 2)) {
+    ASSERT_LT(iteration, 500);
+    ASSERT_FALSE(std::isnan(loss));
+    ASSERT_FALSE(std::isinf(loss));
+  }
+  auto parameters = gd.ParameterValues();
+  EXPECT_NEAR(parameters[0], 2, 0.05);
+  EXPECT_NEAR(parameters[1], 1, 0.25);
+  auto r = model({7}, parameters);
+  EXPECT_NEAR(r[0], 15, 0.08);
+}
 
-// TEST(GradientDescentTest, TwentyMinus5x) {
-//   constexpr auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;
-//   GradientDescent gd(model, SquaredLoss<float>(), 0.0075);
-//   gd.SetTrainingData(
-//       {{{-20}, {120}}, {{-10}, {70}}, {{2}, {10}}, {{0}, {20}}, {{10},
-//       {-30}}});
-//   for (auto [loss, iteration] : gd.Train(0.001, 0)) {
-//     ASSERT_LT(iteration, 500) << loss;
-//   }
-//   auto parameters = gd.ParameterValues();
-//   EXPECT_NEAR(parameters[0], -5, 0.01);
-//   EXPECT_NEAR(parameters[1], 20, 0.035);
-//   EXPECT_NEAR(model({7}, parameters)[0], -15, 0.04);
-// }
+TEST(GradientDescentTest, TwentyMinus5x) {
+  constexpr auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;
+  GradientDescent gd(model, SquaredLoss<float>(), 0.0075);
+  gd.SetTrainingData(
+      {{{-20}, {120}}, {{-10}, {70}}, {{2}, {10}}, {{0}, {20}}, {{10}, {-30}}});
+  for (auto [loss, iteration] : gd.Train(0.001, 0)) {
+    ASSERT_LT(iteration, 500) << loss;
+  }
+  auto parameters = gd.ParameterValues();
+  EXPECT_NEAR(parameters[0], -5, 0.01);
+  EXPECT_NEAR(parameters[1], 20, 0.035);
+  EXPECT_NEAR(model({7}, parameters)[0], -15, 0.04);
+}
 
-// TEST(GradientDescentTest, BatchesDecreaseIterations) {
-//   constexpr auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;
-//   GradientDescent gd(model, SquaredLoss<float>(), 0.0075);
-//   gd.SeedParameters(1);
-//   gd.SetTrainingData(
-//       {{{-20}, {120}}, {{-10}, {70}}, {{2}, {10}}, {{0}, {20}}, {{10},
-//       {-30}}});
-//   float loss1;
-//   for (auto [loss, iteration] : gd.Train(0.001, 0)) {
-//     if (iteration == 10) {
-//       loss1 = loss;
-//       break;
-//     }
-//   }
-//   gd.SeedParameters(1);
-//   for (auto [loss, iteration] : gd.Train(0.001, 1)) {
-//     if (iteration == 10) {
-//       EXPECT_LT(loss1, loss);
-//       break;
-//     }
-//   }
-// }
+TEST(GradientDescentTest, BatchesDecreaseIterations) {
+  constexpr auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;
+  GradientDescent gd(model, SquaredLoss<float>(), 0.0075);
+  gd.SeedParameters(1);
+  gd.SetTrainingData(
+      {{{-20}, {120}}, {{-10}, {70}}, {{2}, {10}}, {{0}, {20}}, {{10}, {-30}}});
+  float loss1;
+  for (auto [loss, iteration] : gd.Train(0.001, 0)) {
+    if (iteration == 10) {
+      loss1 = loss;
+      break;
+    }
+  }
+  gd.SeedParameters(1);
+  for (auto [loss, iteration] : gd.Train(0.001, 1)) {
+    if (iteration == 10) {
+      EXPECT_LT(loss1, loss);
+      break;
+    }
+  }
+}
 
 }  // namespace
 }  // namespace uchen::testing

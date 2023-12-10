@@ -21,75 +21,75 @@ namespace uchen {
 
 namespace internal {
 
-template <typename Model>
-class Recorder {
+class GradientBuilder {
  public:
-  void operator()(const auto& model, const auto& input, const auto& output) {
-    records_.emplace_back(
-        std::make_unique<ModelRecord<
-            typename std::remove_reference_t<decltype(model)>::input_layer_t>>(
-            input));
+  template <typename M, typename I, typename O>
+  void operator()(const M& model, const I& input, const O& output) {
+    layer_records_.emplace_back(
+        std::make_unique<LayerGradientsImpl<typename M::input_layer_t, I, O>>(
+            input, output));
   }
 
-  std::valarray<float> ComputeParameterGradients(
-      const Model& model, const std::valarray<float>& parameters,
-      const std::valarray<float>& loss_gradients) {
-    std::valarray<float> parameter_gradients(model.all_parameters_count());
-    size_t last = parameter_gradients.size();
-    std::pair<std::valarray<float>, std::valarray<float>> gradients;
-    gradients.second = std::move(loss_gradients);
-
-    for (auto it = records_.rbegin(); it != records_.rend(); ++it) {
-      std::slice parameter_range(last - (*it)->parameter_count(),
-                                 (*it)->parameter_count(), 1);
-      gradients =
-          (*it)->BackProp(parameters[parameter_range], gradients.second);
-      size_t count = gradients.first.size();
-      parameter_gradients[parameter_range] = std::move(gradients.first);
-      last -= count;
+  std::valarray<float> GetParameterGradients(
+      const std::valarray<float>& parameter_values,
+      std::valarray<float> output_gradients) {
+    size_t last_parameter = parameter_values.size();
+    std::valarray<float> result(0.f, parameter_values.size());
+    for (auto it = layer_records_.rbegin(); it != layer_records_.rend(); ++it) {
+      size_t parameter_count = (*it)->parameter_count();
+      std::slice parameter_range(last_parameter - parameter_count,
+                                 parameter_count, 1);
+      auto gradients = (*it)->operator()(parameter_values[parameter_range],
+                                         output_gradients);
+      output_gradients = std::move(gradients.input_gradients);
+      result[parameter_range] = std::move(gradients.parameter_gradients);
+      last_parameter -= parameter_count;
     }
-    std::string s;
-    for (auto& p : parameter_gradients) {
-      if (!s.empty()) {
-        s += ", ";
-      }
-      s += std::to_string(p);
-    }
-    return parameter_gradients;
+    return result;
   }
 
  private:
-  class BackpropRecord {
+  struct Gradients {
+    std::valarray<float> parameter_gradients;
+    std::valarray<float> input_gradients;
+  };
+
+  class LayerGradients {
    public:
-    virtual ~BackpropRecord() = default;
-
-    virtual std::pair<std::valarray<float>, std::valarray<float>> BackProp(
-        const std::valarray<float>& parameters,
-        const std::valarray<float>& gradients) const = 0;
-
+    virtual ~LayerGradients() = default;
+    virtual Gradients operator()(
+        const std::valarray<float>& parameter_values,
+        const std::valarray<float>& output_gradients) = 0;
     virtual size_t parameter_count() const = 0;
   };
 
-  template <concepts::InputLayer L>
-  class ModelRecord : public BackpropRecord {
+  template <typename Layer, typename I, typename O>
+  class LayerGradientsImpl : public LayerGradients {
    public:
-    ModelRecord(const typename L::input_t& input) : input_(input) {}
+    explicit LayerGradientsImpl(const I& input, const O& output)
+        : input_(input), output_(output) {}
 
-    std::pair<std::valarray<float>, std::valarray<float>> BackProp(
-        const std::valarray<float>& parameters,
-        const std::valarray<float>& gradients) const {
-      return {Backprop<L>::ParameterGradients(input_, gradients),
-              Backprop<L>::InputGradients(input_, parameters, gradients)};
+    Gradients operator()(
+        const std::valarray<float>& parameter_values,
+        const std::valarray<float>& output_gradients) override {
+      Gradients gradients;
+      gradients.input_gradients = Backprop<Layer>::InputGradients(
+          input_, parameter_values, output_gradients);
+      gradients.parameter_gradients =
+          Backprop<Layer>::ParameterGradients(input_, output_gradients);
+      return gradients;
     }
 
-    size_t parameter_count() const { return L::parameter_count; }
+    size_t parameter_count() const override { return Layer::parameter_count; }
 
    private:
-    typename L::input_t input_;
+    I input_;
+    O output_;
   };
 
-  std::vector<std::unique_ptr<BackpropRecord>> records_;
+  std::vector<std::unique_ptr<LayerGradients>> layer_records_;
 };
+
 }  // namespace internal
 
 template <typename Model, typename LossFn>
@@ -208,12 +208,11 @@ class GradientDescent {
     std::random_shuffle(sample.begin(), sample.end());
     for (int ind : sample) {
       const auto& [input, target] = data_set_[ind];
-      internal::Recorder<Model> recorder;
+      internal::GradientBuilder recorder;
       auto output = model_.infer(&recorder, input, parameters_);
       loss += loss_fn_(output, target);
       auto gradient = loss_fn_.gradient(output, target);
-      auto temp =
-          recorder.ComputeParameterGradients(model_, parameters_, gradient);
+      auto temp = recorder.GetParameterGradients(parameters_, gradient);
       parameter_gradients += temp;
       ++batch;
       if (batch_size > 0 && batch == batch_size) {

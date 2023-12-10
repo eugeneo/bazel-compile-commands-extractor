@@ -22,7 +22,7 @@ struct SquaredLoss {
   template <concepts::Arithmetic T1, size_t C>
   std::valarray<T1> gradient(const Vector<T1, C>& y,
                              const Vector<T1, C>& y_hat) {
-    return ((y_hat - y) * 2.f / C).array();
+    return (y_hat - y).array() * 2.f / C;
   }
 };
 
