@@ -23,11 +23,11 @@ namespace internal {
 
 class GradientBuilder {
  public:
-  template <typename M, typename I, typename O>
-  void operator()(const M& model, const I& input, const O& output) {
+  template <typename M, typename I>
+  void operator()(const M& model, const I& input) {
     layer_records_.emplace_back(
-        std::make_unique<LayerGradientsImpl<typename M::input_layer_t, I, O>>(
-            input, output));
+        std::make_unique<LayerGradientsImpl<typename M::input_layer_t, I>>(
+            input));
   }
 
   std::valarray<float> GetParameterGradients(
@@ -63,11 +63,10 @@ class GradientBuilder {
     virtual size_t parameter_count() const = 0;
   };
 
-  template <typename Layer, typename I, typename O>
+  template <typename Layer, typename I>
   class LayerGradientsImpl : public LayerGradients {
    public:
-    explicit LayerGradientsImpl(const I& input, const O& output)
-        : input_(input), output_(output) {}
+    explicit LayerGradientsImpl(const I& input) : input_(input) {}
 
     Gradients operator()(
         const std::valarray<float>& parameter_values,
@@ -84,7 +83,6 @@ class GradientBuilder {
 
    private:
     I input_;
-    O output_;
   };
 
   std::vector<std::unique_ptr<LayerGradients>> layer_records_;

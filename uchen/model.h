@@ -99,9 +99,9 @@ class Model {
   output_t infer(Interceptor* interceptor, const typename L::input_t& input,
                  const Parameters& parameters) const {
     DCHECK_EQ(parameters.size(), all_parameters_count());
+    (*interceptor)(*this, input);
     auto result =
         L::Fn(input, parameters[std::slice(0, L::parameter_count, 1)]);
-    (*interceptor)(*this, input, result);
     if constexpr (sizeof...(Ls) > 0) {
       return get<1>(*this).infer(
           interceptor, std::move(result),
@@ -117,9 +117,8 @@ class Model {
 
  private:
   struct NoopInterceptor {
-    template <typename M, typename I, typename O>
-    void operator()(const M& /* model */, I& /* input */,
-                    O& /* output */) const {}
+    template <typename M, typename I>
+    void operator()(const M& /* model */, I& /* input */) const {}
   };
 
   std::tuple<L> layers_;

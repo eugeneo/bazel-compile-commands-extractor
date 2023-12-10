@@ -114,22 +114,20 @@ TEST(ModelTest, Linear) {
 
 class Interceptor {
  public:
+  template <concepts::Arithmetic V>
+  void operator()(const auto& model, const std::valarray<V>& input) {
+    records_.emplace_back(input.size());
+  }
+
   template <concepts::Arithmetic V, size_t C1>
-  void operator()(const auto& model, const std::valarray<V>& input,
-                  const Vector<V, C1>& output) {
-    records_.emplace_back(input.size(), C1);
+  void operator()(const auto& model, const Vector<V, C1>& input) {
+    records_.emplace_back(C1);
   }
 
-  template <concepts::Arithmetic V, size_t C1, size_t C2>
-  void operator()(const auto& model, const Vector<V, C1>& input,
-                  const Vector<V, C2>& result) {
-    records_.emplace_back(C1, C2);
-  }
-
-  std::vector<std::pair<size_t, size_t>> records() const { return records_; }
+  std::vector<size_t> records() const { return records_; }
 
  private:
-  std::vector<std::pair<size_t, size_t>> records_;
+  std::vector<size_t> records_;
 };
 
 TEST(ModelTest, Interceptor) {
@@ -138,10 +136,7 @@ TEST(ModelTest, Interceptor) {
   Interceptor interceptor;
   model.infer(&interceptor, {1, 2},
               std::valarray<float>(2, model.all_parameters_count()));
-  EXPECT_THAT(
-      interceptor.records(),
-      ::testing::ElementsAre(std::make_pair(2, 2), std::make_pair(2, 3),
-                             std::make_pair(3, 4), std::make_pair(4, 1)));
+  EXPECT_THAT(interceptor.records(), ::testing::ElementsAre(2, 2, 3, 4));
 }
 
 }  // namespace
