@@ -29,8 +29,7 @@ cc_binary(
     name = "vectors",
     srcs = ["vectors.cc"],
     deps = [
-        "//uchen:extras",
-        "//uchen:tensor",
+        "//uchen:runtime",
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/log:check",
         "@com_google_absl//absl/log:initialize",

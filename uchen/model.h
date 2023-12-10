@@ -71,6 +71,11 @@ class Model {
   constexpr static size_t kLayers = 1 + sizeof...(Ls);
   using output_t = typename LastLayer<L, Ls...>::type::output_t;
 
+  constexpr explicit Model() = default;
+  constexpr explicit Model(L layer) : layers_(std::move(layer)) {}
+  constexpr explicit Model(const std::tuple<L>& layers)
+      : layers_(std::move(layers)) {}
+
   auto operator()(const typename L::input_t& input,
                   const Parameters& parameters) const {
     NoopInterceptor interceptor;
@@ -79,7 +84,7 @@ class Model {
 
   template <typename... Ls2>
   constexpr auto operator|(Layer<Ls2...> model) const {
-    return Model<L, Ls..., Ls2...>();
+    return Model<L, Ls..., Ls2...>(layers_);
   }
 
   constexpr size_t all_parameters_count() const {
@@ -108,12 +113,16 @@ class Model {
     }
   }
 
+  constexpr const std::tuple<L>& layers() const { return layers_; }
+
  private:
   struct NoopInterceptor {
     template <typename M, typename I, typename O>
     void operator()(const M& /* model */, I& /* input */,
                     O& /* output */) const {}
   };
+
+  std::tuple<L> layers_;
 };
 
 template <size_t Ind, concepts::InputLayer L0, typename L1, typename... Ls>
@@ -140,6 +149,8 @@ struct InputLayer {
   using output_t = Vector<V, Elements>;
   constexpr static size_t parameter_count = 0;
 
+  constexpr InputLayer() {}
+
   static output_t Fn(const input_t& inputs,
                      const std::valarray<float>& /* parameters */) {
     return Vector<V, Elements>(inputs);
@@ -148,7 +159,7 @@ struct InputLayer {
 
 namespace layers {
 template <concepts::Arithmetic V, size_t Elements>
-constexpr Model<InputLayer<V, Elements>> SimpleInput;
+constexpr Model SimpleInput{InputLayer<V, Elements>()};
 }
 
 }  // namespace uchen

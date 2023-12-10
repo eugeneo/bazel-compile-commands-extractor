@@ -26,6 +26,8 @@ class Vector {
 
   constexpr Vector() : values_(V{0}, C) {}
 
+  constexpr Vector(const V& v) : values_(v, C){};
+
   constexpr Vector(std::initializer_list<V> init) : values_(init) {}
 
   constexpr explicit Vector(const std::valarray<V>& values) : values_(values) {}
@@ -48,48 +50,13 @@ class Vector {
     return Vector(values_.apply(std::forward<Fn>(fn)));
   }
 
-  Vector& operator-=(const std::valarray<V>& valarray) {
-    values_ -= valarray;
-    return *this;
-  }
-
-  Vector& operator-=(const Vector& valarray) {
-    values_ -= valarray.values_;
-    return *this;
-  }
-
-  Vector& operator*=(const std::valarray<V>& valarray) {
-    values_ *= valarray;
-    return *this;
-  }
-
   V sum() const { return values_.sum(); }
 
-  std::valarray<V> array() const { return values_; }
+  const std::valarray<V>& array() const { return values_; }
 
  private:
   std::valarray<V> values_;
 };
-
-template <concepts::Arithmetic V, size_t C>
-Vector<V, C> operator-(Vector<V, C> lhs, const std::valarray<V>& rhs) {
-  return Vector<V, C>(lhs) -= rhs;
-}
-
-template <concepts::Arithmetic V, size_t C>
-Vector<V, C> operator-(std::valarray<V> lhs, const Vector<V, C>& rhs) {
-  return Vector<V, C>(lhs) -= rhs;
-}
-
-template <concepts::Arithmetic V, size_t C>
-Vector<V, C> operator-(Vector<V, C> lhs, const Vector<V, C>& rhs) {
-  return Vector<V, C>(lhs) -= rhs;
-}
-
-template <concepts::Arithmetic V, size_t C>
-Vector<V, C> operator*(Vector<V, C> lhs, const std::valarray<V>& rhs) {
-  return Vector<V, C>(lhs) *= rhs;
-}
 
 template <concepts::Arithmetic V, size_t C>
 Vector<V, C> pow(const Vector<V, C>& lhs, int power) {

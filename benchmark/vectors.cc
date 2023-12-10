@@ -16,10 +16,7 @@
 #include "absl/log/initialize.h"
 #include "absl/log/log.h"
 
-#include "uchen/extras.h"
-#include "uchen/index.h"
-#include "uchen/operations.h"
-#include "uchen/tensor.h"
+#include "uchen/core.h"
 
 constexpr size_t kSize = 100000000;
 
@@ -148,15 +145,39 @@ void BM_Relu2(benchmark::State& state) {
   }
 }
 
-// BENCHMARK(BM_ReluForEach<1000, true>);
-// BENCHMARK(BM_ReluForEach<1000, false>);
-// BENCHMARK(BM_ReluForEach<1000000, true>);
-// BENCHMARK(BM_ReluForEach<1000000, false>);
+template <size_t C>
+void BM_VectorSub(benchmark::State& state) {
+  uchen::Vector<float, C> a(42.42f);
+  uchen::Vector<float, C> b(-10.10f);
+  uchen::Vector<float, C> c(4.2f);
+  uchen::Vector<float, C> d(0.f);
+  for (auto _ : state) {
+    float e = (a.array() - b.array() - c.array()).sum();
+    benchmark::DoNotOptimize(e);
+  }
+}
+
+template <size_t C>
+void BM_ValArraySub(benchmark::State& state) {
+  std::valarray<float> a(42.42f, C);
+  std::valarray<float> b(-10.10f, C);
+  std::valarray<float> c(4.2f, C);
+  std::valarray<float> d(0.f, C);
+  for (auto _ : state) {
+    float e = (a - b - c).sum();
+    benchmark::DoNotOptimize(e);
+  }
+}
+
 BENCHMARK(BM_ValArrayMul<100000>);
 BENCHMARK(BM_VectorMul<100000>);
 BENCHMARK(BM_ValArrayMul<10000000>);
 BENCHMARK(BM_VectorMul<10000000>);
 BENCHMARK(BM_Relu1);
 BENCHMARK(BM_Relu2);
+BENCHMARK(BM_VectorSub<100000>);
+BENCHMARK(BM_ValArraySub<100000>);
+BENCHMARK(BM_VectorSub<10000000>);
+BENCHMARK(BM_ValArraySub<10000000>);
 
 BENCHMARK_MAIN();

@@ -15,32 +15,29 @@ struct Backprop {};
 
 template <concepts::Arithmetic V, size_t Inputs, size_t Outputs>
 struct Backprop<Linear<V, Inputs, Outputs>> {
-  template <size_t Inputs2>
   static std::valarray<float> ParameterGradients(
-      const Vector<V, Inputs2>& inputs, const std::valarray<float>& gradients) {
-    DCHECK_EQ(gradients.size(), Outputs * inputs.size() / Inputs);
+      const Vector<V, Inputs>& inputs, const std::valarray<float>& gradients) {
+    DCHECK_EQ(gradients.size(), Outputs);
     std::valarray<float> parameter_gradients((Inputs + 1) * Outputs);
     parameter_gradients[std::slice(Inputs, Outputs, Inputs + 1)] = gradients;
     for (size_t output = 0; output < Outputs; ++output) {
       // Biases
-      parameter_gradients[output * (Inputs2 + 1) + Inputs] =
+      parameter_gradients[output * (Inputs + 1) + Inputs] =
           gradients[std::slice(output, gradients.size() / Outputs, Outputs)]
               .sum();
-      for (size_t input = 0; input < Inputs2; ++input) {
+      for (size_t input = 0; input < Inputs; ++input) {
         std::valarray<float> g =
             gradients[std::slice(output, gradients.size() / Outputs, Outputs)];
         std::valarray<float> is =
             inputs[std::slice(input, inputs.size() / Inputs, Inputs)];
-        parameter_gradients[input + output * (Inputs2 + 1)] = (g * is).sum();
+        parameter_gradients[input + output * (Inputs + 1)] = (g * is).sum();
       }
     }
     return parameter_gradients;
   }
 
-  template <size_t Inputs2>
   static std::valarray<V> InputGradients(
-      const Vector<V, Inputs2>& /* inputs */,
-      const std::valarray<float>& params,
+      const Vector<V, Inputs>& /* inputs */, const std::valarray<float>& params,
       const std::valarray<V>& output_gradients) {
     LinearParameters<Inputs, Outputs> parameters(&params);
     DCHECK_GT(output_gradients.size(), 0);
@@ -60,16 +57,17 @@ struct Backprop<Linear<V, Inputs, Outputs>> {
 
 template <concepts::Arithmetic V, size_t S>
 struct Backprop<Relu<V, S>> {
-  static std::valarray<V> InputGradients(const auto& inputs,
+  static std::valarray<V> InputGradients(const Vector<V, S>& inputs,
                                          const std::valarray<V>& parameters,
                                          const std::valarray<V>& gradients) {
-    return (inputs.apply([](const V& input) { return input > 0 ? 1.f : 0; }) *
-            gradients)
-        .array();
+    return (inputs.array().apply([](const V& input) {
+      return input > 0 ? 1.f : 0;
+    }) * gradients);
   }
 
   static std::valarray<V> ParameterGradients(
-      const auto& /* inputs */, const std::valarray<V>& /* gradients */) {
+      const Vector<V, S>& /* inputs */,
+      const std::valarray<V>& /* gradients */) {
     return {};
   }
 };
