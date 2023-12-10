@@ -43,12 +43,10 @@ template <concepts::Arithmetic V, size_t Is, size_t Outputs>
 struct Linear {
   using input_t = Vector<V, Is>;
   using output_t = Vector<V, Outputs>;
-  constexpr static size_t outputs = Outputs;
   constexpr static size_t parameter_count = (Is + 1) * Outputs;
 
-  template <concepts::Arithmetic V1, size_t S1>
-  static Vector<V1, Outputs> Fn(const Vector<V1, S1>& inputs,
-                                const std::valarray<float>& params) {
+  static Vector<V, Outputs> Fn(const input_t& inputs,
+                               const std::valarray<float>& params) {
     LinearParameters<Is, Outputs> parameters(&params);
     Vector<V, Outputs> outputs;
     for (size_t output = 0; output < Outputs; ++output) {
@@ -68,26 +66,25 @@ template <concepts::Arithmetic V, size_t S>
 struct Relu {
   using input_t = Vector<V, S>;
   using output_t = input_t;
-  constexpr static size_t outputs = S;
   constexpr static size_t parameter_count = 0;
 
-  template <concepts::Arithmetic V1, size_t C1>
-  static Vector<V1, C1> Fn(const Vector<V1, C1>& inputs,
-                           const std::valarray<float>& /* parameters */) {
-    return inputs.apply([](V1 x) { return x > 0 ? x : 0; });
+  static output_t Fn(const input_t& inputs,
+                     const std::valarray<float>& /* parameters */) {
+    return inputs.apply([](V x) { return x > 0 ? x : 0; });
   }
 };
 
 template <size_t Outputs>
 struct LinearLayerDesc {
   template <concepts::InputLayer IL>
-  using stack_t =
-      Linear<typename IL::output_t::value_type, IL::outputs, Outputs>;
+  using stack_t = Linear<typename IL::output_t::value_type,
+                         LayerTraits<IL>::outputs, Outputs>;
 };
 
 struct ReluLayerDesc {
   template <concepts::InputLayer IL>
-  using stack_t = Relu<typename IL::output_t::value_type, IL::outputs>;
+  using stack_t =
+      Relu<typename IL::output_t::value_type, LayerTraits<IL>::outputs>;
 };
 
 namespace layers {

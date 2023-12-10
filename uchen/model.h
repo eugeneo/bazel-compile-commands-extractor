@@ -25,12 +25,16 @@ concept InputLayer =
       typename M::input_t;
       typename M::output_t;
       { M::parameter_count } -> std::convertible_to<size_t>;
-      // {
-      //   M::Fn(std::declval<typename M::input_t>(),
-      //   std::declval<Parameters>()) } -> std::convertible_to<typename
-      //   M::output_t>;
+      {
+        M::Fn(std::declval<typename M::input_t>(), std::declval<Parameters>())
+        } -> std::convertible_to<typename M::output_t>;
     };
 }  // namespace concepts
+
+template <typename Layer>
+struct LayerTraits {
+  static constexpr size_t outputs = Layer::output_t::elements;
+};
 
 template <typename L, typename... Ls>
 class Layer {
@@ -135,7 +139,6 @@ struct InputLayer {
   using input_t = std::valarray<V>;
   using output_t = Vector<V, Elements>;
   constexpr static size_t parameter_count = 0;
-  constexpr static size_t outputs = Elements;
 
   static output_t Fn(const input_t& inputs,
                      const std::valarray<float>& /* parameters */) {

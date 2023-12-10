@@ -22,6 +22,7 @@ template <concepts::Arithmetic V, size_t C>
 class Vector {
  public:
   using value_type = V;
+  constexpr static size_t elements = C;
 
   constexpr Vector() : values_(V{0}, C) {}
 
