@@ -2,34 +2,27 @@
 #define UCHEN_LOSS_H
 
 #include <concepts>
+#include <cstddef>
 #include <valarray>
 
 #include "absl/log/log.h"
 
+#include "uchen/core.h"
 #include "uchen/model.h"
 
 namespace uchen {
 
-// std::string ToString(const std::valarray<float>& v) {
-//   std::string s;
-//   for (auto& p : v) {
-//     if (!s.empty()) {
-//       s += ", ";
-//     }
-//     s += std::to_string(p);
-//   }
-//   return s;
-// }
-
 template <concepts::Arithmetic T>
 struct SquaredLoss {
-  float operator()(const std::valarray<T>& y, const std::valarray<T>& y_hat) {
+  template <concepts::Arithmetic T1, size_t C>
+  float operator()(const Vector<T1, C>& y, const Vector<T1, C>& y_hat) {
     return pow(y - y_hat, 2).sum() / y.size();
   }
 
-  std::valarray<T> gradient(const std::valarray<T>& y,
-                            const std::valarray<T>& y_hat) {
-    return (y_hat - y) * 2.f / y.size();
+  template <concepts::Arithmetic T1, size_t C>
+  std::valarray<T1> gradient(const Vector<T1, C>& y,
+                             const Vector<T1, C>& y_hat) {
+    return ((y_hat - y) * 2.f / C).array();
   }
 };
 

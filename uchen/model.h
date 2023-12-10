@@ -9,6 +9,9 @@
 #include <valarray>
 
 #include "absl/log/check.h"
+#include "absl/strings/str_format.h"
+
+#include "uchen/core.h"
 
 namespace uchen {
 
@@ -16,18 +19,16 @@ using Parameters = std::valarray<float>;
 
 namespace concepts {
 
-template <typename V>
-concept Arithmetic = std::is_arithmetic_v<V>;
-
 template <typename M>
 concept InputLayer =
     requires(M /* m */) {
       typename M::input_t;
       typename M::output_t;
       { M::parameter_count } -> std::convertible_to<size_t>;
-      {
-        M::Fn(std::declval<typename M::input_t>(), std::declval<Parameters>())
-        } -> std::convertible_to<typename M::output_t>;
+      // {
+      //   M::Fn(std::declval<typename M::input_t>(),
+      //   std::declval<Parameters>()) } -> std::convertible_to<typename
+      //   M::output_t>;
     };
 }  // namespace concepts
 
@@ -86,8 +87,8 @@ class Model {
   }
 
   template <typename Interceptor>
-  auto infer(Interceptor* interceptor, const typename L::input_t& input,
-             const Parameters& parameters) const {
+  output_t infer(Interceptor* interceptor, const typename L::input_t& input,
+                 const Parameters& parameters) const {
     DCHECK_EQ(parameters.size(), all_parameters_count());
     auto result =
         L::Fn(input, parameters[std::slice(0, L::parameter_count, 1)]);
@@ -98,8 +99,9 @@ class Model {
           parameters[std::slice(L::parameter_count,
                                 all_parameters_count() - L::parameter_count,
                                 1)]);
+    } else {
+      return result;
     }
-    return result;
   }
 
  private:
@@ -131,15 +133,13 @@ auto get(Model<L0> model) {
 template <concepts::Arithmetic V, size_t Elements>
 struct InputLayer {
   using input_t = std::valarray<V>;
-  using output_t = input_t;
+  using output_t = Vector<V, Elements>;
   constexpr static size_t parameter_count = 0;
   constexpr static size_t outputs = Elements;
 
   static output_t Fn(const input_t& inputs,
                      const std::valarray<float>& /* parameters */) {
-    DCHECK_GT(inputs.size(), 0);
-    DCHECK_EQ(inputs.size() % Elements, 0);
-    return inputs;
+    return Vector<V, Elements>(inputs);
   }
 };
 

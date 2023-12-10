@@ -1,6 +1,7 @@
 cc_library(
     name = "runtime",
     hdrs = [
+        "core.h",
         "linear.h",
         "model.h",
     ],

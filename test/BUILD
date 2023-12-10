@@ -25,6 +25,19 @@ cc_test(
 )
 
 cc_test(
+    name = "gradient_builder_test",
+    srcs = ["gradient_builder.test.cc"],
+    deps = [
+        ":test_lib",
+        "//uchen:learning",
+        "//uchen:runtime",
+        "@com_google_absl//absl/log",
+        "@com_google_absl//absl/log:initialize",
+        "@com_google_googletest//:gtest_main",
+    ],
+)
+
+cc_test(
     name = "linear_test",
     srcs = ["linear.test.cc"],
     deps = [

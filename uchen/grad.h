@@ -24,9 +24,7 @@ namespace internal {
 template <typename Model>
 class Recorder {
  public:
-  void operator()(const auto& model,
-                  const typename Model::input_layer_t::input_t& input,
-                  const typename Model::input_layer_t::output_t& output) {
+  void operator()(const auto& model, const auto& input, const auto& output) {
     records_.emplace_back(
         std::make_unique<ModelRecord<
             typename std::remove_reference_t<decltype(model)>::input_layer_t>>(
@@ -94,17 +92,7 @@ class Recorder {
 };
 }  // namespace internal
 
-template <typename LF, typename Model>
-concept LossFunction =
-    requires(LF loss_fn, Model model, typename Model::output_t output,
-             typename Model::output_t target) {
-      { loss_fn(output, target) } -> std::convertible_to<float>;
-      {
-        loss_fn.gradient(output, target)
-        } -> std::convertible_to<std::valarray<float>>;
-    };
-
-template <typename Model, LossFunction<Model> LossFn>
+template <typename Model, typename LossFn>
 class GradientDescent {
  public:
   class TrainingTracker {

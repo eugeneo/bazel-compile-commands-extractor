@@ -3,10 +3,13 @@
 
 #include <stddef.h>
 
+#include <initializer_list>
+#include <ostream>
 #include <valarray>
 
 #include "absl/log/check.h"
 
+#include "uchen/core.h"
 #include "uchen/model.h"
 
 namespace uchen {
@@ -38,23 +41,21 @@ class LinearParameters {
 template <concepts::Arithmetic V, size_t Is, size_t Outputs>
   requires(Is > 0 && Outputs > 0)
 struct Linear {
-  using input_t = std::valarray<V>;
-  using output_t = std::valarray<V>;
+  using input_t = Vector<V, Is>;
+  using output_t = Vector<V, Outputs>;
   constexpr static size_t outputs = Outputs;
   constexpr static size_t parameter_count = (Is + 1) * Outputs;
 
-  static std::valarray<V> Fn(const std::valarray<V>& inputs,
-                             const std::valarray<float>& params) {
+  template <concepts::Arithmetic V1, size_t S1>
+  static Vector<V1, Outputs> Fn(const Vector<V1, S1>& inputs,
+                                const std::valarray<float>& params) {
     LinearParameters<Is, Outputs> parameters(&params);
-    DCHECK_EQ(inputs.size() % Is, 0);
-    size_t num_batches = inputs.size() / Is;
-    DCHECK_GT(num_batches, 0);
-    std::valarray<V> outputs(V{}, num_batches * Outputs);
+    Vector<V, Outputs> outputs;
     for (size_t output = 0; output < Outputs; ++output) {
-      std::slice output_ind(output, num_batches, Outputs);
+      std::slice output_ind(output, 1, Outputs);
       outputs[output_ind] = parameters.bias(output);
       for (size_t input = 0; input < Is; ++input) {
-        std::slice input_ind(input, num_batches, Is);
+        std::slice input_ind(input, 1, Is);
         outputs[output_ind] +=
             inputs[input_ind] * parameters.weight(output, input);
       }
@@ -65,14 +66,15 @@ struct Linear {
 
 template <concepts::Arithmetic V, size_t S>
 struct Relu {
-  using input_t = std::valarray<V>;
+  using input_t = Vector<V, S>;
   using output_t = input_t;
   constexpr static size_t outputs = S;
   constexpr static size_t parameter_count = 0;
 
-  static std::valarray<V> Fn(const std::valarray<V>& inputs,
-                             const std::valarray<float>& /* parameters */) {
-    return inputs.apply([](V x) { return x > 0 ? x : 0; });
+  template <concepts::Arithmetic V1, size_t C1>
+  static Vector<V1, C1> Fn(const Vector<V1, C1>& inputs,
+                           const std::valarray<float>& /* parameters */) {
+    return inputs.apply([](V1 x) { return x > 0 ? x : 0; });
   }
 };
 
