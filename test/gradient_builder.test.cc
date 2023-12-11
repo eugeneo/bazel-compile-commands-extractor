@@ -23,7 +23,8 @@ namespace uchen {
 namespace {
 
 TEST(GradientBuilderTest, SingleLayer) {
-  auto model = layers::SimpleInput<float, 3> | layers::Linear<1>;
+  Model<InputLayer<float, 3>, Linear<float, 3, 1>> model =
+      layers::SimpleInput<float, 3> | layers::Linear<1>;
   internal::GradientBuilder builder;
   std::valarray<float> parameters = {5, 6, 7, 8};
   auto result = model.infer(&builder, {2, 3, 4}, parameters);

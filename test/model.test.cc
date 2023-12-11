@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <iterator>
 #include <span>
+#include <tuple>
 #include <type_traits>
 #include <utility>
 #include <valarray>
@@ -50,6 +51,11 @@ class TestLayerDesc {
  public:
   template <concepts::InputLayer IL>
   using stack_t = TestLayer<IL::parameter_count + ParCount>;
+
+  template <concepts::InputLayer IL>
+  constexpr auto stack(const IL& /* il */) const {
+    return TestLayer<IL::parameter_count + ParCount>();
+  }
 };
 
 constexpr Model<TestInputLayer> kTestModel;
@@ -59,26 +65,24 @@ constexpr Layer<TestLayerDesc<ParCount>> kTestLayer;
 TEST(ModelTest, SingleLayer) {
   Model<TestInputLayer> model;
   static_assert(model.kLayers == 1);
-  auto m2 = get<0>(model);
-  static_assert(std::is_same_v<decltype(model), decltype(m2)>);
   EXPECT_EQ(model(5, {}), 10.f);
 }
 
 TEST(ModelTest, TwoLayers) {
-  Model<TestInputLayer, TestLayerDesc<3>> model;
+  Model<TestInputLayer, TestLayer<3>> model(
+      std::make_tuple(TestInputLayer(), TestLayer<3>()));
   static_assert(model.kLayers == 2);
-  auto m2 = get<1>(model);
-  EXPECT_EQ(decltype(m2)::input_layer_t::parameter_count, 3);
+  EXPECT_EQ(decltype(model)::L<1>::parameter_count, 3);
 }
 
 TEST(ModelTest, FourLayers) {
-  Model<TestInputLayer, TestLayerDesc<3>, TestLayerDesc<2>, TestLayerDesc<4>>
-      model;
+  Model<TestInputLayer, TestLayer<3>, TestLayer<2>, TestLayer<4>> model =
+      Model(std::make_tuple(TestInputLayer(), TestLayer<3>(), TestLayer<2>(),
+                            TestLayer<4>()));
   static_assert(model.kLayers == 4);
-  auto m2 = get<1>(model);
-  EXPECT_EQ(decltype(m2)::input_layer_t::parameter_count, 3);
-  auto m3 = get<3>(model);
-  EXPECT_EQ(decltype(m3)::input_layer_t::parameter_count, 9);
+  EXPECT_EQ(model.all_parameters_count(), 9);
+  EXPECT_EQ(decltype(model)::L<1>::parameter_count, 3);
+  EXPECT_EQ(decltype(model)::L<3>::parameter_count, 4);
 }
 
 TEST(ModelTest, Piping) {

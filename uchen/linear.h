@@ -79,12 +79,23 @@ struct LinearLayerDesc {
   template <concepts::InputLayer IL>
   using stack_t = Linear<typename IL::output_t::value_type,
                          LayerTraits<IL>::outputs, Outputs>;
+
+  template <concepts::InputLayer IL>
+  constexpr auto stack(const IL& /* il */) const {
+    return Linear<typename IL::output_t::value_type, LayerTraits<IL>::outputs,
+                  Outputs>();
+  }
 };
 
 struct ReluLayerDesc {
   template <concepts::InputLayer IL>
   using stack_t =
       Relu<typename IL::output_t::value_type, LayerTraits<IL>::outputs>;
+
+  template <concepts::InputLayer IL>
+  constexpr auto stack(const IL& /* il */) const {
+    return Relu<typename IL::output_t::value_type, LayerTraits<IL>::outputs>();
+  }
 };
 
 namespace layers {

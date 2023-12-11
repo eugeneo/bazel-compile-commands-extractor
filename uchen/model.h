@@ -9,6 +9,7 @@
 #include <valarray>
 
 #include "absl/log/check.h"
+#include "absl/log/log.h"
 #include "absl/strings/str_format.h"
 
 #include "uchen/core.h"
@@ -36,13 +37,24 @@ struct LayerTraits {
   static constexpr size_t outputs = Layer::output_t::elements;
 };
 
-template <typename L, typename... Ls>
+template <typename... Ls>
 class Layer {
  public:
+ public:
+  constexpr explicit Layer() : descriptors_(Ls()...) {}
+
+  constexpr explicit Layer(const std::tuple<Ls...>& layers)
+      : descriptors_(layers) {}
+
   template <typename... Ls2>
-  auto operator|(Layer<Ls2...> model) const {
-    return Layer<L, Ls..., Ls2...>();
+  auto operator|(Layer<Ls2...> layers) const {
+    return Layer<Ls..., Ls2...>(std::tuple_cat(descriptors_, layers.layers()));
   }
+
+  constexpr auto layers() const { return descriptors_; }
+
+ private:
+  std::tuple<Ls...> descriptors_;
 };
 
 template <concepts::InputLayer L0, typename... Ls>
@@ -64,56 +76,64 @@ struct LastLayer<L> {
   using type = L;
 };
 
-template <concepts::InputLayer L, typename... Ls>
+template <size_t Ind, typename... Ls>
+constexpr auto StackLayer(const concepts::InputLayer auto& l0,
+                          const std::tuple<Ls...>& ls) {
+  auto layer = std::get<Ind>(ls).stack(l0);
+  if constexpr (Ind == std::tuple_size_v<std::tuple<Ls...>> - 1) {
+    return std::make_tuple(layer);
+  } else {
+    return std::tuple_cat(std::make_tuple(layer),
+                          StackLayer<Ind + 1>(layer, ls));
+  }
+}
+
+template <concepts::InputLayer... Ls>
+class Model;
+
+template <concepts::InputLayer... Ls>
+constexpr Model<Ls...> MakeModel(const std::tuple<Ls...>& layers) {
+  return Model<Ls...>(layers);
+}
+
+template <concepts::InputLayer... Ls>
 class Model {
  public:
-  using input_layer_t = L;
-  constexpr static size_t kLayers = 1 + sizeof...(Ls);
-  using output_t = typename LastLayer<L, Ls...>::type::output_t;
+  template <size_t I>
+  using L = std::tuple_element_t<I, std::tuple<Ls...>>;
+  using input_layer_t = L<0>;
+  constexpr static size_t kLayers = sizeof...(Ls);
+  using output_t = typename L<sizeof...(Ls) - 1>::output_t;
 
   constexpr explicit Model() = default;
-  constexpr explicit Model(L layer) : layers_(std::move(layer)) {}
-  constexpr explicit Model(const std::tuple<L>& layers)
+
+  constexpr explicit Model(const std::tuple<Ls...>& layers)
       : layers_(std::move(layers)) {}
 
-  auto operator()(const typename L::input_t& input,
+  auto operator()(const typename L<0>::input_t& input,
                   const Parameters& parameters) const {
     NoopInterceptor interceptor;
     return infer(&interceptor, input, parameters);
   }
 
   template <typename... Ls2>
-  constexpr auto operator|(Layer<Ls2...> model) const {
-    return Model<L, Ls..., Ls2...>(layers_);
+  constexpr auto operator|(Layer<Ls2...> layers) const {
+    auto new_layers = StackLayer<0>(
+        std::get<std::tuple_size_v<decltype(layers_)> - 1>(layers_),
+        layers.layers());
+    return MakeModel(std::tuple_cat(layers_, new_layers));
   }
 
-  constexpr size_t all_parameters_count() const {
-    if constexpr (sizeof...(Ls) == 0) {
-      return L::parameter_count;
-    } else {
-      return L::parameter_count + get<1>(*this).all_parameters_count();
-    }
-  }
+  constexpr size_t all_parameters_count() const { return ParameterCount<0>(); }
 
   template <typename Interceptor>
-  output_t infer(Interceptor* interceptor, const typename L::input_t& input,
+  output_t infer(Interceptor* interceptor, const typename L<0>::input_t& input,
                  const Parameters& parameters) const {
     DCHECK_EQ(parameters.size(), all_parameters_count());
-    (*interceptor)(*this, input);
-    auto result =
-        L::Fn(input, parameters[std::slice(0, L::parameter_count, 1)]);
-    if constexpr (sizeof...(Ls) > 0) {
-      return get<1>(*this).infer(
-          interceptor, std::move(result),
-          parameters[std::slice(L::parameter_count,
-                                all_parameters_count() - L::parameter_count,
-                                1)]);
-    } else {
-      return result;
-    }
+    return infer_layer<0>(interceptor, input, parameters);
   }
 
-  constexpr const std::tuple<L>& layers() const { return layers_; }
+  constexpr const std::tuple<Ls...>& layers() const { return layers_; }
 
  private:
   struct NoopInterceptor {
@@ -121,25 +141,31 @@ class Model {
     void operator()(const M& /* model */, I& /* input */) const {}
   };
 
-  std::tuple<L> layers_;
-};
-
-template <size_t Ind, concepts::InputLayer L0, typename L1, typename... Ls>
-  requires(Ind <= (sizeof...(Ls) + 1) && Ind >= 0)
-auto get(Model<L0, L1, Ls...> model) {
-  if constexpr (Ind == 0) {
-    return model;
-  } else if constexpr (sizeof...(Ls) == 0) {
-    return get<Ind - 1>(Model<typename L1::template stack_t<L0>>());
-  } else {
-    return get<Ind - 1>(Model<typename L1::template stack_t<L0>, Ls...>());
+  template <size_t Ind>
+  auto infer_layer(auto* interceptor, const typename L<Ind>::input_t& input,
+                   const Parameters& parameters) const {
+    (*interceptor)(std::get<Ind>(layers_), input);
+    size_t pars = L<Ind>::parameter_count;
+    auto result = L<Ind>::Fn(input, parameters[std::slice(0, pars, 1)]);
+    if constexpr (Ind < std::tuple_size_v<decltype(layers_)> - 1) {
+      return infer_layer<Ind + 1>(
+          interceptor, std::move(result),
+          parameters[std::slice(pars, parameters.size() - pars, 1)]);
+    } else {
+      return result;
+    }
   }
-}
 
-template <size_t Ind, concepts::InputLayer L0>
-  requires(Ind == 0)
-auto get(Model<L0> model) {
-  return model;
+  template <size_t Ind>
+  constexpr size_t ParameterCount() const {
+    if constexpr (Ind == std::tuple_size_v<decltype(layers_)> - 1) {
+      return L<Ind>::parameter_count;
+    } else {
+      return L<Ind>::parameter_count + ParameterCount<Ind + 1>();
+    }
+  }
+
+  std::tuple<Ls...> layers_;
 };
 
 template <concepts::Arithmetic V, size_t Elements>
@@ -158,7 +184,7 @@ struct InputLayer {
 
 namespace layers {
 template <concepts::Arithmetic V, size_t Elements>
-constexpr Model SimpleInput{InputLayer<V, Elements>()};
+constexpr Model SimpleInput{std::make_tuple(InputLayer<V, Elements>())};
 }
 
 }  // namespace uchen
