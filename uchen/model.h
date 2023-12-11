@@ -22,12 +22,13 @@ namespace concepts {
 
 template <typename M>
 concept InputLayer =
-    requires(M /* m */) {
+    requires(M m) {
       typename M::input_t;
       typename M::output_t;
       { M::parameter_count } -> std::convertible_to<size_t>;
       {
-        M::Fn(std::declval<typename M::input_t>(), std::declval<Parameters>())
+        static_cast<const M>(m)(std::declval<typename M::input_t>(),
+                                std::declval<Parameters>())
         } -> std::convertible_to<typename M::output_t>;
     };
 }  // namespace concepts
@@ -57,25 +58,6 @@ class Layer {
   std::tuple<Ls...> descriptors_;
 };
 
-template <concepts::InputLayer L0, typename... Ls>
-struct LastLayer {};
-
-template <concepts::InputLayer L0, typename L1, typename... Ls>
-struct LastLayer<L0, L1, Ls...> {
-  using type =
-      typename LastLayer<typename L1::template stack_t<L0>, Ls...>::type;
-};
-
-template <concepts::InputLayer L0, typename L1>
-struct LastLayer<L0, L1> {
-  using type = typename L1::template stack_t<L0>;
-};
-
-template <concepts::InputLayer L>
-struct LastLayer<L> {
-  using type = L;
-};
-
 template <size_t Ind, typename... Ls>
 constexpr auto StackLayer(const concepts::InputLayer auto& l0,
                           const std::tuple<Ls...>& ls) {
@@ -101,7 +83,6 @@ class Model {
  public:
   template <size_t I>
   using L = std::tuple_element_t<I, std::tuple<Ls...>>;
-  using input_layer_t = L<0>;
   constexpr static size_t kLayers = sizeof...(Ls);
   using output_t = typename L<sizeof...(Ls) - 1>::output_t;
 
@@ -124,7 +105,7 @@ class Model {
     return MakeModel(std::tuple_cat(layers_, new_layers));
   }
 
-  constexpr size_t all_parameters_count() const { return ParameterCount<0>(); }
+  constexpr size_t all_parameters_count() const { return parameter_count<0>(); }
 
   template <typename Interceptor>
   output_t infer(Interceptor* interceptor, const typename L<0>::input_t& input,
@@ -144,10 +125,11 @@ class Model {
   template <size_t Ind>
   auto infer_layer(auto* interceptor, const typename L<Ind>::input_t& input,
                    const Parameters& parameters) const {
-    (*interceptor)(std::get<Ind>(layers_), input);
+    const auto& layer = std::get<Ind>(layers_);
+    (*interceptor)(layer, input);
     size_t pars = L<Ind>::parameter_count;
-    auto result = L<Ind>::Fn(input, parameters[std::slice(0, pars, 1)]);
-    if constexpr (Ind < std::tuple_size_v<decltype(layers_)> - 1) {
+    auto result = layer(input, parameters[std::slice(0, pars, 1)]);
+    if constexpr (Ind < sizeof...(Ls) - 1) {
       return infer_layer<Ind + 1>(
           interceptor, std::move(result),
           parameters[std::slice(pars, parameters.size() - pars, 1)]);
@@ -157,11 +139,11 @@ class Model {
   }
 
   template <size_t Ind>
-  constexpr size_t ParameterCount() const {
-    if constexpr (Ind == std::tuple_size_v<decltype(layers_)> - 1) {
+  constexpr size_t parameter_count() const {
+    if constexpr (Ind == sizeof...(Ls) - 1) {
       return L<Ind>::parameter_count;
     } else {
-      return L<Ind>::parameter_count + ParameterCount<Ind + 1>();
+      return L<Ind>::parameter_count + parameter_count<Ind + 1>();
     }
   }
 
@@ -176,8 +158,8 @@ struct InputLayer {
 
   constexpr InputLayer() {}
 
-  static output_t Fn(const input_t& inputs,
-                     const std::valarray<float>& /* parameters */) {
+  output_t operator()(const input_t& inputs,
+                      const std::valarray<float>& /* parameters */) const {
     return Vector<V, Elements>(inputs);
   }
 };

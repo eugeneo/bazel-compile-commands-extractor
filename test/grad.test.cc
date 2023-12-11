@@ -29,7 +29,7 @@ class TestModel {
   using output_t = int;
   constexpr static size_t parameter_count = 1;
 
-  static int Fn(int input, const std::valarray<float>& parameters) {
+  int operator()(int input, const std::valarray<float>& parameters) const {
     EXPECT_EQ(parameters.size(), parameter_count);
     return input * parameters[0];
   }

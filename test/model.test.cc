@@ -29,7 +29,7 @@ class TestInputLayer {
   using output_t = float;
   constexpr static size_t parameter_count = 0;
 
-  static float Fn(int input, const Parameters& parameters) {
+  float operator()(int input, const Parameters& parameters) const {
     return input * 2.0f;
   }
 };
@@ -41,7 +41,7 @@ class TestLayer {
   using input_t = float;
   using output_t = float;
 
-  static float Fn(float input, const Parameters& parameters) {
+  float operator()(float input, const Parameters& parameters) const {
     return input + parameters.sum();
   }
 };

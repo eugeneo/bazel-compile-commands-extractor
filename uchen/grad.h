@@ -166,7 +166,7 @@ class GradientDescent {
         learning_rate_(learning_rate) {}
 
   void SetTrainingData(
-      std::vector<std::pair<typename Model::input_layer_t::input_t,
+      std::vector<std::pair<typename Model::template L<0>::input_t,
                             typename Model::output_t>>
           data_set) {
     DCHECK_EQ(data_set.empty(), false);
@@ -232,7 +232,7 @@ class GradientDescent {
   std::valarray<float> parameters_;
   LossFn loss_fn_;
   float learning_rate_;
-  std::vector<std::pair<typename Model::input_layer_t::input_t,
+  std::vector<std::pair<typename Model::template L<0>::input_t,
                         typename Model::output_t>>
       data_set_;
 };

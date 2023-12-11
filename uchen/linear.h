@@ -45,8 +45,8 @@ struct Linear {
   using output_t = Vector<V, Outputs>;
   constexpr static size_t parameter_count = (Is + 1) * Outputs;
 
-  static Vector<V, Outputs> Fn(const input_t& inputs,
-                               const std::valarray<float>& params) {
+  Vector<V, Outputs> operator()(const Vector<V, Is>& inputs,
+                                const std::valarray<float>& params) const {
     LinearParameters<Is, Outputs> parameters(&params);
     Vector<V, Outputs> outputs;
     for (size_t output = 0; output < Outputs; ++output) {
@@ -68,8 +68,8 @@ struct Relu {
   using output_t = input_t;
   constexpr static size_t parameter_count = 0;
 
-  static output_t Fn(const input_t& inputs,
-                     const std::valarray<float>& /* parameters */) {
+  output_t operator()(const input_t& inputs,
+                      const std::valarray<float>& /* parameters */) const {
     return inputs.apply([](V x) { return x > 0 ? x : 0; });
   }
 };

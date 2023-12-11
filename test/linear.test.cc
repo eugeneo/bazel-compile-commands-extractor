@@ -21,13 +21,13 @@ namespace {
 
 TEST(Linear, ThreeInputsOneOutputOneBatch) {
   auto result =
-      Linear<float, 3, 1>::Fn(Vector<float, 3>({1, -2, 3}), {-1, 2, -3, 4});
+      Linear<float, 3, 1>()(Vector<float, 3>({1, -2, 3}), {-1, 2, -3, 4});
   EXPECT_THAT(result, ::testing::ElementsAre(-1 - 4 - 9 + 4));
 }
 
 TEST(Linear, TwoInputsThreeOutputsOneBatch) {
-  auto result = Linear<float, 2, 3>::Fn(Vector<float, 2>({1, -2}),
-                                        {-1, 2, -3, -4, 5, -6, 7, -8, 9});
+  auto result = Linear<float, 2, 3>()(Vector<float, 2>({1, -2}),
+                                      {-1, 2, -3, -4, 5, -6, 7, -8, 9});
   EXPECT_THAT(result,
               ::testing::ElementsAre(-1 - 4 - 3, -4 - 10 - 6, 7 + 16 + 9));
 }
@@ -62,7 +62,7 @@ TEST(LinearGradients, InputGradients) {
 }
 
 TEST(Relu, TenElements) {
-  auto result = Relu<float, 10>::Fn(
+  auto result = Relu<float, 10>()(
       Vector<float, 10>{-1, 2, -3, 4, -5, 6, -7, 8, -9, 10}, {});
   EXPECT_THAT(result, ::testing::ElementsAre(0, 2, 0, 4, 0, 6, 0, 8, 0, 10));
 }
