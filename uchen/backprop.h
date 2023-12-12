@@ -2,6 +2,7 @@
 #define UCHEN_BACKPROP_H_
 
 #include <cstddef>
+#include <ostream>
 #include <valarray>
 
 #include "uchen/core.h"
@@ -10,83 +11,98 @@
 
 namespace uchen {
 
-template <typename L>
-struct Backprop {};
+class Gradients {
+ public:
+  Gradients(const std::valarray<float>& parameter_gradients,
+            const std::valarray<float>& input_gradients)
+      : parameter_gradients_(parameter_gradients),
+        input_gradients_(input_gradients) {}
+
+  const std::valarray<float>& parameter_gradients() const {
+    return parameter_gradients_;
+  }
+
+  const std::valarray<float>& input_gradients() const {
+    return input_gradients_;
+  }
+
+ private:
+  std::valarray<float> parameter_gradients_;
+  std::valarray<float> input_gradients_;
+};
 
 template <concepts::Arithmetic V, size_t Inputs, size_t Outputs>
-struct Backprop<Linear<V, Inputs, Outputs>> {
-  static std::valarray<float> ParameterGradients(
-      const Vector<V, Inputs>& inputs, const std::valarray<float>& gradients) {
-    DCHECK_EQ(gradients.size(), Outputs);
-    std::valarray<float> parameter_gradients((Inputs + 1) * Outputs);
-    parameter_gradients[std::slice(Inputs, Outputs, Inputs + 1)] = gradients;
-    for (size_t output = 0; output < Outputs; ++output) {
-      // Biases
-      parameter_gradients[output * (Inputs + 1) + Inputs] =
-          gradients[std::slice(output, gradients.size() / Outputs, Outputs)]
-              .sum();
-      for (size_t input = 0; input < Inputs; ++input) {
-        std::valarray<float> g =
-            gradients[std::slice(output, gradients.size() / Outputs, Outputs)];
-        std::valarray<float> is =
-            inputs[std::slice(input, inputs.size() / Inputs, Inputs)];
-        parameter_gradients[input + output * (Inputs + 1)] = (g * is).sum();
-      }
-    }
-    return parameter_gradients;
-  }
-
-  static std::valarray<V> InputGradients(
-      const Vector<V, Inputs>& /* inputs */, const std::valarray<float>& params,
-      const std::valarray<V>& output_gradients) {
-    LinearParameters<Inputs, Outputs> parameters(&params);
-    DCHECK_GT(output_gradients.size(), 0);
-    DCHECK_EQ(output_gradients.size() % Outputs, 0);
-    size_t batches = output_gradients.size() / Outputs;
-    std::valarray<V> input_gradients(batches * Inputs);
+std::valarray<float> LinearParameterGradients(
+    const Vector<V, Inputs>& inputs, const std::valarray<float>& gradients) {
+  DCHECK_EQ(gradients.size(), Outputs);
+  std::valarray<float> parameter_gradients((Inputs + 1) * Outputs);
+  parameter_gradients[std::slice(Inputs, Outputs, Inputs + 1)] = gradients;
+  for (size_t output = 0; output < Outputs; ++output) {
+    // Biases
+    parameter_gradients[output * (Inputs + 1) + Inputs] =
+        gradients[std::slice(output, gradients.size() / Outputs, Outputs)]
+            .sum();
     for (size_t input = 0; input < Inputs; ++input) {
-      for (size_t output = 0; output < Outputs; ++output) {
-        input_gradients[std::slice(input, batches, Inputs)] +=
-            output_gradients[std::slice(output, batches, Outputs)] *
-            parameters.weight(output, input);
-      }
+      std::valarray<float> g =
+          gradients[std::slice(output, gradients.size() / Outputs, Outputs)];
+      std::valarray<float> is =
+          inputs[std::slice(input, inputs.size() / Inputs, Inputs)];
+      parameter_gradients[input + output * (Inputs + 1)] = (g * is).sum();
     }
-    return input_gradients;
   }
-};
+  return parameter_gradients;
+}
+
+template <concepts::Arithmetic V, size_t Inputs, size_t Outputs>
+static std::valarray<V> LinearInputGradients(
+    const std::valarray<float>& params,
+    const std::valarray<V>& output_gradients) {
+  LinearParameters<Inputs, Outputs> parameters(&params);
+  DCHECK_GT(output_gradients.size(), 0);
+  DCHECK_EQ(output_gradients.size() % Outputs, 0);
+  size_t batches = output_gradients.size() / Outputs;
+  std::valarray<V> input_gradients(batches * Inputs);
+  for (size_t input = 0; input < Inputs; ++input) {
+    for (size_t output = 0; output < Outputs; ++output) {
+      input_gradients[std::slice(input, batches, Inputs)] +=
+          output_gradients[std::slice(output, batches, Outputs)] *
+          parameters.weight(output, input);
+    }
+  }
+  return input_gradients;
+}
+
+  template <concepts::Arithmetic V, size_t Inputs, size_t Outputs>
+  Gradients ComputeGradients(const Linear<V, Inputs, Outputs>& layer,
+                             const Vector<V, Inputs>& inputs,
+                             const std::valarray<float>& parameters,
+                             const std::valarray<float>& output_gradients) {
+    return {
+        LinearParameterGradients<V, Inputs, Outputs>(inputs, output_gradients),
+        LinearInputGradients<V, Inputs, Outputs>(parameters, output_gradients)};
+  }
 
 template <concepts::Arithmetic V, size_t S>
-struct Backprop<Relu<V, S>> {
-  static std::valarray<V> InputGradients(const Vector<V, S>& inputs,
-                                         const std::valarray<V>& parameters,
-                                         const std::valarray<V>& gradients) {
-    return (inputs.array().apply([](const V& input) {
-      return input > 0 ? 1.f : 0;
-    }) * gradients);
-  }
-
-  static std::valarray<V> ParameterGradients(
-      const Vector<V, S>& /* inputs */,
-      const std::valarray<V>& /* gradients */) {
-    return {};
-  }
-};
+Gradients ComputeGradients(const Relu<V, S>& layer, const Vector<V, S>& inputs,
+                           const std::valarray<float>& parameters,
+                           const std::valarray<float>& output_gradients) {
+  return {{}, inputs.array().apply([](const V& input) {
+            return input > 0 ? 1.f : 0;
+          }) * output_gradients};
+}
 
 template <concepts::Arithmetic V, size_t Count>
-struct Backprop<InputLayer<V, Count>> {
-  static std::valarray<V> InputGradients(
-      std::valarray<V> inputs, const std::valarray<V>& /* parameters */,
-      std::valarray<V> /* gradients */) {
-    return inputs.apply([](const V& input) { return V(1); });
-  }
-
-  static std::valarray<V> ParameterGradients(
-      const std::valarray<V>& /* inputs */,
-      const std::valarray<V>& /* gradients */) {
-    return {};
-  }
-};
+Gradients ComputeGradients(const InputLayer<V, Count>& layer,
+                           const std::valarray<V>& inputs,
+                           const std::valarray<float>& parameters,
+                           const std::valarray<float>& output_gradients) {
+  return {{}, inputs.apply([](const V& input) { return V(1); })};
+}
 
 }  // namespace uchen
+
+namespace std {
+std::ostream& operator<<(std::ostream& os, const uchen::Gradients& gradients);
+}
 
 #endif  // UCHEN_BACKPROP_H_

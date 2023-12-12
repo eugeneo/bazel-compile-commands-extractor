@@ -25,7 +25,8 @@ class GradientBuilder {
  public:
   template <typename L>
   void operator()(const L& layer, const typename L::input_t& input) {
-    layer_records_.emplace_back(std::make_unique<LayerGradientsImpl<L>>(input));
+    layer_records_.emplace_back(
+        std::make_unique<LayerGradientsImpl<L>>(layer, input));
   }
 
   std::valarray<float> GetParameterGradients(
@@ -39,19 +40,14 @@ class GradientBuilder {
                                  parameter_count, 1);
       auto gradients = (*it)->operator()(parameter_values[parameter_range],
                                          output_gradients);
-      output_gradients = std::move(gradients.input_gradients);
-      result[parameter_range] = std::move(gradients.parameter_gradients);
+      output_gradients = gradients.input_gradients();
+      result[parameter_range] = std::move(gradients.parameter_gradients());
       last_parameter -= parameter_count;
     }
     return result;
   }
 
  private:
-  struct Gradients {
-    std::valarray<float> parameter_gradients;
-    std::valarray<float> input_gradients;
-  };
-
   class LayerGradients {
    public:
     virtual ~LayerGradients() = default;
@@ -64,23 +60,26 @@ class GradientBuilder {
   template <typename Layer>
   class LayerGradientsImpl : public LayerGradients {
    public:
-    explicit LayerGradientsImpl(const typename Layer::input_t& input)
+    explicit LayerGradientsImpl(const Layer& layer,
+                                const typename Layer::input_t& input)
         : input_(input) {}
 
     Gradients operator()(
         const std::valarray<float>& parameter_values,
         const std::valarray<float>& output_gradients) override {
-      Gradients gradients;
-      gradients.input_gradients = Backprop<Layer>::InputGradients(
-          input_, parameter_values, output_gradients);
-      gradients.parameter_gradients =
-          Backprop<Layer>::ParameterGradients(input_, output_gradients);
-      return gradients;
+      // Gradients gradients;
+      // gradients.input_gradients = Backprop<Layer>::InputGradients(
+      //     input_, parameter_values, output_gradients);
+      // gradients.parameter_gradients =
+      //     Backprop<Layer>::ParameterGradients(input_, output_gradients);
+      return ComputeGradients(layer_, input_, parameter_values,
+                              output_gradients);
     }
 
     size_t parameter_count() const override { return Layer::parameter_count; }
 
    private:
+    Layer layer_;
     typename Layer::input_t input_;
   };
 

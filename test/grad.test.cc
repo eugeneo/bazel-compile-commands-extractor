@@ -46,6 +46,12 @@ class TestLoss {
   }
 };
 
+Gradients ComputeGradients(const TestModel& model, int input,
+                           const std::valarray<float>& parameters,
+                           const std::valarray<float>& gradients) {
+  return Gradients({input * gradients[0]}, {});
+}
+
 TEST(GradTest, Grad) {
   GradientDescent gd(Model<TestModel>(), TestLoss(), 0.1);
   gd.SeedParameters(1);
@@ -74,21 +80,6 @@ TEST(GradTest, DISABLED_GradBatchOfThree) {
 }
 
 }  // namespace
-
-template <>
-struct Backprop<TestModel> {
-  static std::valarray<float> ParameterGradients(
-      int input, const std::valarray<float>& loss_gradients) {
-    EXPECT_EQ(loss_gradients.size(), 1);
-    return {input * loss_gradients[0]};
-  }
-
-  static std::valarray<float> InputGradients(
-      int input, const std::valarray<float>& parameters,
-      const std::valarray<float>& loss_gradients) {
-    return {};
-  }
-};
 
 }  // namespace uchen
 

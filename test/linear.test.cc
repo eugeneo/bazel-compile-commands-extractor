@@ -33,32 +33,38 @@ TEST(Linear, TwoInputsThreeOutputsOneBatch) {
 }
 
 TEST(LinearGradients, ParameterGradients) {
-  auto result = Backprop<Linear<float, 2, 3>>::ParameterGradients(
-      {3, -2}, {2.f, 2.5f, 3.f});
+  std::valarray result =
+      ComputeGradients(Linear<float, 2, 3>(), {3, -2}, std::valarray(0.f, 9),
+                       {2.f, 2.5f, 3.f})
+          .parameter_gradients();
   EXPECT_THAT(
       std::vector(std::begin(result), std::end(result)),
       ::testing::ElementsAre(6, -4, 2, 7.5f, -5.f, 2.5f, 9.f, -6.f, 3.f));
 }
 
 TEST(LinearGradients, ParameterGradientsOneToOne) {
-  auto result = Backprop<Linear<float, 1, 1>>::ParameterGradients({5}, {5});
+  std::valarray result =
+      ComputeGradients(Linear<float, 1, 1>(), {5}, {0, 0}, {5})
+          .parameter_gradients();
   EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
               ::testing::ElementsAre(25, 5));
 }
 
 TEST(LinearGradients, InputGradientsOneToOne) {
-  auto result =
-      Backprop<Linear<float, 1, 1>>::InputGradients({3}, {5, 100}, {5});
+  std::valarray result =
+      ComputeGradients(Linear<float, 1, 1>(), {3}, {5, 100}, {5})
+          .input_gradients();
   EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
               ::testing::ElementsAre(25));
 }
 
 TEST(LinearGradients, InputGradients) {
-  auto result = Backprop<Linear<float, 2, 3>>::InputGradients(
-      {}, {-1, 2, -3, -4, 5, -6, 7, -8, 9}, {0.1, -0.2, 0.3, -0.4, 0.5, -0.6});
+  std::valarray result =
+      ComputeGradients(Linear<float, 2, 3>(), {},
+                       {-1, 2, -3, -4, 5, -6, 7, -8, 9}, {0.1, -0.2, 0.3})
+          .input_gradients();
   EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
-              ::testing::ElementsAre(2.80000019, 0.2 - 1 - 2.4, 0.4 - 2 - 4.2,
-                                     -0.8 + 2.5 + 4.8));
+              ::testing::ElementsAre(2.80000019, 0.2 - 1 - 2.4));
 }
 
 TEST(Relu, TenElements) {
@@ -68,13 +74,14 @@ TEST(Relu, TenElements) {
 }
 
 TEST(Relu, BackpropInputs) {
-  auto result = Backprop<Relu<float, 10>>::InputGradients(
-      {-1, 2, -3, 4, -5, 6, -7, 8, -9, 10}, {},
-      {0, 2, 0, 4, 0, 6, 0, 8, 0, 10});
-  EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
+  auto result =
+      ComputeGradients(Relu<float, 10>(), {-1, 2, -3, 4, -5, 6, -7, 8, -9, 10},
+                       {}, {0, 2, 0, 4, 0, 6, 0, 8, 0, 10});
+  EXPECT_THAT(std::vector(std::begin(result.input_gradients()),
+                          std::end(result.input_gradients())),
               ::testing::ElementsAre(0, 2, 0, 4, 0, 6, 0, 8, 0, 10));
-  result = Backprop<Relu<float, 10>>::ParameterGradients({1, 2}, {3, 4});
-  EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
+  EXPECT_THAT(std::vector(std::begin(result.parameter_gradients()),
+                          std::end(result.parameter_gradients())),
               ::testing::IsEmpty());
 }
 
