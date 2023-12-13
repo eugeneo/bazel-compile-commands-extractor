@@ -27,10 +27,10 @@ TEST(GradientBuilderTest, SingleLayer) {
       layers::SimpleInput<float, 3> | layers::Linear<1>;
   internal::GradientBuilder builder;
   std::valarray<float> parameters = {5, 6, 7, 8};
-  auto result = model.infer(&builder, {2, 3, 4}, parameters);
+  model.SetParameters(parameters);
+  auto result = model.infer(&builder, {2, 3, 4});
   EXPECT_THAT(result, testing::ElementsAre(64));
-  std::valarray<float> gradients =
-      builder.GetParameterGradients(parameters, {10});
+  std::valarray<float> gradients = builder.GetParameterGradients(&model, {10});
   EXPECT_THAT(std::vector(std::begin(gradients), std::end(gradients)),
               testing::ElementsAre(20, 30, 40, 10));
 }
@@ -40,10 +40,10 @@ TEST(GradientBuilderTest, ThreeLayers) {
       layers::SimpleInput<float, 1> | layers::Linear<2> | layers::Linear<1>;
   internal::GradientBuilder builder;
   std::valarray<float> parameters = {1, 2, 3, 4, 5, 6, 7};
-  auto result = model.infer(&builder, {2}, parameters);
+  model.SetParameters(parameters);
+  auto result = model.infer(&builder, {2});
   EXPECT_THAT(result, testing::ElementsAre(87));
-  std::valarray<float> gradients =
-      builder.GetParameterGradients(parameters, {10});
+  std::valarray<float> gradients = builder.GetParameterGradients(&model, {10});
   EXPECT_THAT(std::vector(std::begin(gradients), std::end(gradients)),
               testing::ElementsAre(100, 50, 120, 60, 40, 100, 10));
 }

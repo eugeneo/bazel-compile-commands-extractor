@@ -55,9 +55,8 @@ std::valarray<float> LinearParameterGradients(
 
 template <concepts::Arithmetic V, size_t Inputs, size_t Outputs>
 static std::valarray<V> LinearInputGradients(
-    const std::valarray<float>& params,
+    const std::valarray<float>& parameters,
     const std::valarray<V>& output_gradients) {
-  LinearParameters<Inputs, Outputs> parameters(&params);
   DCHECK_GT(output_gradients.size(), 0);
   DCHECK_EQ(output_gradients.size() % Outputs, 0);
   size_t batches = output_gradients.size() / Outputs;
@@ -66,7 +65,7 @@ static std::valarray<V> LinearInputGradients(
     for (size_t output = 0; output < Outputs; ++output) {
       input_gradients[std::slice(input, batches, Inputs)] +=
           output_gradients[std::slice(output, batches, Outputs)] *
-          parameters.weight(output, input);
+          parameters[output * (Inputs + 1) + input];
     }
   }
   return input_gradients;

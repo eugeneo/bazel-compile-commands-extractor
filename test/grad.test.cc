@@ -29,10 +29,16 @@ class TestModel {
   using output_t = int;
   constexpr static size_t parameter_count = 1;
 
-  int operator()(int input, const std::valarray<float>& parameters) const {
-    EXPECT_EQ(parameters.size(), parameter_count);
-    return input * parameters[0];
+  int operator()(int input) const { return input * parameters_[0]; }
+
+  void SetParameters(const std::valarray<float>& parameters) {
+    parameters_ = parameters[std::slice(0, 1, 1)];
   }
+
+  std::valarray<float> GetParameters() const { return parameters_; }
+
+ private:
+  std::valarray<float> parameters_ = {0};
 };
 
 class TestLoss {
@@ -53,7 +59,8 @@ Gradients ComputeGradients(const TestModel& model, int input,
 }
 
 TEST(GradTest, Grad) {
-  GradientDescent gd(Model<TestModel>(), TestLoss(), 0.1);
+  Model<TestModel> model;
+  GradientDescent gd(&model, TestLoss(), 0.1);
   gd.SeedParameters(1);
   gd.SetTrainingData({{2, 10}});
   auto it = gd.Train(0.2, 1).begin();
@@ -64,18 +71,6 @@ TEST(GradTest, Grad) {
     it++;
   }
   EXPECT_EQ(*it, std::make_pair(-1.f, static_cast<size_t>(5)));
-  EXPECT_FLOAT_EQ(gd.ParameterValues()[0], 5.f);
-}
-
-TEST(GradTest, DISABLED_GradBatchOfThree) {
-  GradientDescent gd(Model<TestModel>(), TestLoss(), 0.1);
-  gd.SeedParameters(1);
-  gd.SetTrainingData({{2, 10}, {-2, 10}, {100, 500}});
-  for (auto [loss, iteration] : gd.Train(0.2, 3)) {
-    if (iteration == 10) {
-      EXPECT_EQ(loss, 5.f);
-    }
-  }
   EXPECT_FLOAT_EQ(gd.ParameterValues()[0], 5.f);
 }
 

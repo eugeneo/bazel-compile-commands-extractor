@@ -13,6 +13,7 @@
 #include "absl/log/log.h"
 
 #include "uchen/backprop.h"
+#include "uchen/core.h"
 #include "uchen/loss.h"
 #include "uchen/model.h"
 #include "uchen/utils.h"
@@ -26,64 +27,41 @@ class GradientBuilder {
   template <typename L>
   void operator()(const L& layer, const typename L::input_t& input) {
     layer_records_.emplace_back(
-        std::make_unique<LayerGradientsImpl<L>>(layer, input));
+        [=](const std::valarray<float>& parameter_values, size_t last_parameter,
+            const std::valarray<float>& output_gradients) {
+          size_t parameter_count =
+              std::remove_reference_t<decltype(layer)>::parameter_count;
+          std::slice parameter_range(last_parameter - parameter_count,
+                                     parameter_count, 1);
+          return std::make_pair(
+              ComputeGradients(layer, input, parameter_values[parameter_range],
+                               output_gradients),
+              parameter_count);
+        });
   }
 
+  template <typename Model>
   std::valarray<float> GetParameterGradients(
-      const std::valarray<float>& parameter_values,
-      std::valarray<float> output_gradients) {
-    size_t last_parameter = parameter_values.size();
-    std::valarray<float> result(0.f, parameter_values.size());
+      Model* model, std::valarray<float> output_gradients) {
+    std::valarray<float> result(0.f, model->all_parameters_count());
+    size_t last_parameter = result.size();
+    std::valarray<float> parameters = model->GetParameters();
     for (auto it = layer_records_.rbegin(); it != layer_records_.rend(); ++it) {
-      size_t parameter_count = (*it)->parameter_count();
-      std::slice parameter_range(last_parameter - parameter_count,
-                                 parameter_count, 1);
-      auto gradients = (*it)->operator()(parameter_values[parameter_range],
-                                         output_gradients);
+      auto [gradients, parameter_count] =
+          (*it)(parameters, last_parameter, output_gradients);
       output_gradients = gradients.input_gradients();
-      result[parameter_range] = std::move(gradients.parameter_gradients());
+      result[std::slice(last_parameter - parameter_count, parameter_count, 1)] =
+          std::move(gradients.parameter_gradients());
       last_parameter -= parameter_count;
     }
     return result;
   }
 
  private:
-  class LayerGradients {
-   public:
-    virtual ~LayerGradients() = default;
-    virtual Gradients operator()(
-        const std::valarray<float>& parameter_values,
-        const std::valarray<float>& output_gradients) = 0;
-    virtual size_t parameter_count() const = 0;
-  };
-
-  template <typename Layer>
-  class LayerGradientsImpl : public LayerGradients {
-   public:
-    explicit LayerGradientsImpl(const Layer& layer,
-                                const typename Layer::input_t& input)
-        : input_(input) {}
-
-    Gradients operator()(
-        const std::valarray<float>& parameter_values,
-        const std::valarray<float>& output_gradients) override {
-      // Gradients gradients;
-      // gradients.input_gradients = Backprop<Layer>::InputGradients(
-      //     input_, parameter_values, output_gradients);
-      // gradients.parameter_gradients =
-      //     Backprop<Layer>::ParameterGradients(input_, output_gradients);
-      return ComputeGradients(layer_, input_, parameter_values,
-                              output_gradients);
-    }
-
-    size_t parameter_count() const override { return Layer::parameter_count; }
-
-   private:
-    Layer layer_;
-    typename Layer::input_t input_;
-  };
-
-  std::vector<std::unique_ptr<LayerGradients>> layer_records_;
+  std::vector<std::function<std::pair<Gradients, size_t>(
+      const std::valarray<float>& parameter_values, size_t last_parameter,
+      const std::valarray<float>& output_gradients)>>
+      layer_records_;
 };
 
 }  // namespace internal
@@ -158,11 +136,8 @@ class GradientDescent {
     size_t batch_size_ = 1;
   };
 
-  GradientDescent(Model m, LossFn loss_fn, float learning_rate)
-      : model_(m),
-        parameters_(m.all_parameters_count()),
-        loss_fn_(loss_fn),
-        learning_rate_(learning_rate) {}
+  GradientDescent(Model* m, LossFn loss_fn, float learning_rate)
+      : model_(m), loss_fn_(loss_fn), learning_rate_(learning_rate) {}
 
   void SetTrainingData(
       std::vector<std::pair<typename Model::template L<0>::input_t,
@@ -172,18 +147,23 @@ class GradientDescent {
     data_set_ = std::move(data_set);
   }
 
-  void SeedParameters(float value) { parameters_ = value; }
+  void SeedParameters(float value) {
+    model_->SetParameters(std::valarray(value, model_->all_parameters_count()));
+  }
   void SeedParameters(const std::valarray<float>& seed) {
-    DCHECK_EQ(seed.size(), parameters_.size());
-    parameters_ = seed;
+    model_->SetParameters(seed);
   }
   void SeedParameters(const std::function<float()>& seed) {
-    for (size_t i = 0; i < parameters_.size(); ++i) {
-      parameters_[i] = seed();
+    std::valarray<float> parameters(0.f, model_->all_parameters_count());
+    for (size_t i = 0; i < parameters.size(); ++i) {
+      parameters[i] = seed();
     }
+    model_->SetParameters(parameters);
   }
 
-  std::valarray<float> ParameterValues() const { return parameters_; }
+  std::valarray<float> ParameterValues() const {
+    return model_->GetParameters();
+  }
 
   TrainingTracker Train(float target_loss, size_t batch_size) {
     return TrainingTracker(target_loss, this, batch_size);
@@ -193,7 +173,7 @@ class GradientDescent {
   float Step(size_t batch_size) {
     DCHECK_EQ(data_set_.empty(), false);
     std::valarray<float> parameter_gradients(0.f,
-                                             model_.all_parameters_count());
+                                             model_->all_parameters_count());
     size_t batch = 0;
     float loss = 0;
     float last_loss = 0;
@@ -205,14 +185,15 @@ class GradientDescent {
     for (int ind : sample) {
       const auto& [input, target] = data_set_[ind];
       internal::GradientBuilder recorder;
-      auto output = model_.infer(&recorder, input, parameters_);
+      auto output = model_->infer(&recorder, input);
       loss += loss_fn_(output, target);
       auto gradient = loss_fn_.gradient(output, target);
-      auto temp = recorder.GetParameterGradients(parameters_, gradient);
+      auto temp = recorder.GetParameterGradients(model_, gradient);
       parameter_gradients += temp;
       ++batch;
       if (batch_size > 0 && batch == batch_size) {
-        parameters_ += (parameter_gradients / batch) * learning_rate_;
+        model_->SetParameters(model_->GetParameters() +
+                              (parameter_gradients / batch) * learning_rate_);
         parameter_gradients = 0;
         batch = 0;
         last_loss = loss / batch_size;
@@ -221,14 +202,14 @@ class GradientDescent {
     }
     if (batch != 0) {
       std::valarray r = parameter_gradients / batch;
-      parameters_ += (parameter_gradients / batch) * learning_rate_;
+      model_->SetParameters(model_->GetParameters() +
+                            (parameter_gradients / batch) * learning_rate_);
       return loss / batch;
     }
     return last_loss;
   }
 
-  Model model_;
-  std::valarray<float> parameters_;
+  Model* model_;
   LossFn loss_fn_;
   float learning_rate_;
   std::vector<std::pair<typename Model::template L<0>::input_t,
