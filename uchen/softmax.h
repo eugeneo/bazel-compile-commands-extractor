@@ -13,19 +13,6 @@
 
 namespace uchen {
 
-template <concepts::Arithmetic V, size_t S>
-struct Sigmoid {
-  using input_t = V;
-  using output_t = V;
-  constexpr static size_t outputs = S;
-  constexpr static size_t parameter_count = 0;
-
-  static std::valarray<V> Fn(const std::valarray<V>& input,
-                             const std::valarray<float>& /* parameters */) {
-    return 1 / (1 + std::exp(-input));
-  }
-};
-
 template <concepts::Arithmetic V, typename Category, size_t S>
   requires(S > 0)
 class SoftmaxResult {
@@ -68,34 +55,23 @@ std::ostream& operator<<(std::ostream& ostream,
   return ostream;
 }
 
-template <concepts::Arithmetic V, size_t Inputs, size_t S, typename Category>
-  requires(Inputs > 0 && S > 0)
+template <concepts::Arithmetic V, size_t S, typename Category>
+  requires(S > 0)
 class Softmax {
  public:
-  using Linear = Linear<V, Inputs, S>;
-  using input_t = typename Linear::input_t;
+  using input_t = Vector<V, S>;
   using output_t = SoftmaxResult<V, Category, S>;
-  constexpr static size_t parameter_count = Linear::parameter_count;
+  constexpr static size_t parameter_count = 0;
 
   explicit Softmax(const std::array<Category, S>& categories)
       : categories_(categories) {}
 
-  SoftmaxResult<V, Category, S> operator()(input_t&& inputs) const {
-    std::valarray exps =
-        std::exp(linear_layer_(std::forward<input_t>(inputs)).array());
+  SoftmaxResult<V, Category, S> operator()(const input_t& inputs) const {
+    std::valarray exps = std::exp(inputs.array());
     return {Vector<V, S>(exps / exps.sum()), categories_};
   }
 
-  void SetParameters(const std::valarray<float>& parameters) {
-    linear_layer_.SetParameters(parameters);
-  }
-
-  std::valarray<float> GetParameters() const {
-    return linear_layer_.GetParameters();
-  }
-
  private:
-  Linear linear_layer_;
   std::array<Category, S> categories_;
 };
 
@@ -107,11 +83,10 @@ class SoftmaxLayerDesc {
       : categories_(categories) {}
 
   template <typename Layer>
-  constexpr Softmax<typename Layer::output_t::value_type,
-                    Layer::output_t::elements, S, Category>
-  stack(const Layer& /* layer */) const {
-    return Softmax<typename Layer::output_t::value_type,
-                   Layer::output_t::elements, S, Category>(categories_);
+  constexpr Softmax<typename Layer::output_t::value_type, S, Category> stack(
+      const Layer& /* layer */) const {
+    return Softmax<typename Layer::output_t::value_type, S, Category>(
+        categories_);
   }
 
  private:
@@ -119,9 +94,9 @@ class SoftmaxLayerDesc {
 };
 
 template <typename Category, size_t S>
-constexpr Layer<SoftmaxLayerDesc<Category, S>> Softmax(
-    const std::array<Category, S>& categories) {
-  return Layer<SoftmaxLayerDesc<Category, S>>(SoftmaxLayerDesc(categories));
+constexpr auto Softmax(const std::array<Category, S>& categories) {
+  return layers::Linear<S> |
+         Layer<SoftmaxLayerDesc<Category, S>>(SoftmaxLayerDesc(categories));
 }
 }  // namespace layers
 

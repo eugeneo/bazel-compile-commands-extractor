@@ -4,7 +4,7 @@ cc_library(
         "core.h",
         "linear.h",
         "model.h",
-        "sigmoidsoftmax.h",
+        "softmax.h",
     ],
     visibility = ["//visibility:public"],
     deps = [

@@ -74,8 +74,8 @@ cc_test(
 )
 
 cc_test(
-    name = "sigmoidsoftmax_test",
-    srcs = ["sigmoidsoftmax.test.cc"],
+    name = "softmax_test",
+    srcs = ["softmax.test.cc"],
     deps = [
         "//uchen:runtime",
         "@com_google_absl//absl/log",
