@@ -1,7 +1,8 @@
 cc_test(
-    name = "grad_e2e_test",
-    srcs = ["grad.e2e.test.cc"],
+    name = "backprop_test",
+    srcs = ["backprop.test.cc"],
     deps = [
+        "//uchen:runtime",
         "//uchen/training",
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/log:initialize",
@@ -22,8 +23,8 @@ cc_test(
 )
 
 cc_test(
-    name = "gradient_builder_test",
-    srcs = ["gradient_builder.test.cc"],
+    name = "grad_e2e_test",
+    srcs = ["grad.e2e.test.cc"],
     deps = [
         "//uchen/training",
         "@com_google_absl//absl/log",
@@ -33,10 +34,9 @@ cc_test(
 )
 
 cc_test(
-    name = "layers_test",
-    srcs = ["layers.test.cc"],
+    name = "gradient_builder_test",
+    srcs = ["gradient_builder.test.cc"],
     deps = [
-        "//uchen:runtime",
         "//uchen/training",
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/log:initialize",

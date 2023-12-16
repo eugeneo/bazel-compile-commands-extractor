@@ -19,7 +19,7 @@ namespace uchen::training::testing {
 
 namespace {
 
-TEST(LinearGradients, ParameterGradients) {
+TEST(Backprop, LinearParameter) {
   std::valarray result =
       ComputeGradients(Linear<float, 2, 3>(), {3, -2}, std::valarray(0.f, 9),
                        {2.f, 2.5f, 3.f})
@@ -29,7 +29,7 @@ TEST(LinearGradients, ParameterGradients) {
       ::testing::ElementsAre(6, -4, 2, 7.5f, -5.f, 2.5f, 9.f, -6.f, 3.f));
 }
 
-TEST(LinearGradients, ParameterGradientsOneToOne) {
+TEST(Backprop, LinearSimpleParameters) {
   std::valarray result =
       ComputeGradients(Linear<float, 1, 1>(), {5}, {0, 0}, {5})
           .parameter_gradients();
@@ -37,7 +37,7 @@ TEST(LinearGradients, ParameterGradientsOneToOne) {
               ::testing::ElementsAre(25, 5));
 }
 
-TEST(LinearGradients, InputGradientsOneToOne) {
+TEST(Backprop, LinearSimpleInputs) {
   std::valarray result =
       ComputeGradients(Linear<float, 1, 1>(), {3}, {5, 100}, {5})
           .input_gradients();
@@ -45,7 +45,7 @@ TEST(LinearGradients, InputGradientsOneToOne) {
               ::testing::ElementsAre(25));
 }
 
-TEST(LinearGradients, InputGradients) {
+TEST(Backprop, LinearInputs) {
   std::valarray result =
       ComputeGradients(Linear<float, 2, 3>(), {},
                        {-1, 2, -3, -4, 5, -6, 7, -8, 9}, {0.1, -0.2, 0.3})
@@ -54,7 +54,7 @@ TEST(LinearGradients, InputGradients) {
               ::testing::ElementsAre(2.80000019, 0.2 - 1 - 2.4));
 }
 
-TEST(Relu, BackpropInputs) {
+TEST(Backprop, Relu) {
   auto result =
       ComputeGradients(Relu<float, 10>(), {-1, 2, -3, 4, -5, 6, -7, 8, -9, 10},
                        {}, {0, 2, 0, 4, 0, 6, 0, 8, 0, 10});

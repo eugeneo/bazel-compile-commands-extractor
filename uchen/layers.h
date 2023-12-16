@@ -147,6 +147,19 @@ class Softmax {
   std::array<Category, S> categories_;
 };
 
+template <concepts::Arithmetic V, size_t Elements>
+struct InputLayer {
+  using input_t = std::valarray<V>;
+  using output_t = Vector<V, Elements>;
+  constexpr static size_t parameter_count = 0;
+
+  constexpr InputLayer() {}
+
+  output_t operator()(const input_t& inputs) const {
+    return Vector<V, Elements>(inputs);
+  }
+};
+
 namespace layers {
 
 namespace descriptors {
@@ -185,6 +198,9 @@ class SoftmaxLayerDesc {
 };
 
 }  // namespace descriptors
+
+template <concepts::Arithmetic V, size_t Elements>
+constexpr Model SimpleInput{std::make_tuple(InputLayer<V, Elements>())};
 
 template <size_t Outputs>
 constexpr Layer<descriptors::LinearLayerDesc<Outputs>> Linear;

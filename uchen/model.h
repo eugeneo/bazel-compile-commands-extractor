@@ -186,24 +186,6 @@ class Model {
   std::tuple<Ls...> layers_;
 };
 
-template <concepts::Arithmetic V, size_t Elements>
-struct InputLayer {
-  using input_t = std::valarray<V>;
-  using output_t = Vector<V, Elements>;
-  constexpr static size_t parameter_count = 0;
-
-  constexpr InputLayer() {}
-
-  output_t operator()(const input_t& inputs) const {
-    return Vector<V, Elements>(inputs);
-  }
-};
-
-namespace layers {
-template <concepts::Arithmetic V, size_t Elements>
-constexpr Model SimpleInput{std::make_tuple(InputLayer<V, Elements>())};
-}
-
 }  // namespace uchen
 
 #endif  // UCHEN_STATIC_UTILS_H_
