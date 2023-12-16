@@ -1,13 +1,10 @@
-#include "uchen/softmax.h"
+#include "uchen/layers.h"
 
 #include <array>
 #include <cstddef>
-#include <iterator>
 #include <numeric>
 #include <span>
-#include <string>
 #include <type_traits>
-#include <utility>
 #include <valarray>
 #include <vector>
 
@@ -18,13 +15,30 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "uchen/linear.h"
-#include "uchen/model.h"
 
 namespace uchen {
 namespace {
 
-TEST(SoftmaxTest, ForwardPass) {
+TEST(LayersTest, LinearThreeInputsOneOutput) {
+  Linear<float, 3, 1> model;
+  model.SetParameters({-1, 2, -3, 4});
+  EXPECT_THAT(model({1, -2, 3}), ::testing::ElementsAre(-1 - 4 - 9 + 4));
+}
+
+TEST(LayersTest, LinearTwoInputsThreeOutputs) {
+  Linear<float, 2, 3> model;
+  model.SetParameters({-1, 2, -3, -4, 5, -6, 7, -8, 9});
+  EXPECT_THAT(model({1, -2}),
+              ::testing::ElementsAre(-1 - 4 - 3, -4 - 10 - 6, 7 + 16 + 9));
+}
+
+TEST(LayersTest, ReluTenElements) {
+  auto result =
+      Relu<float, 10>()(Vector<float, 10>{-1, 2, -3, 4, -5, 6, -7, 8, -9, 10});
+  EXPECT_THAT(result, ::testing::ElementsAre(0, 2, 0, 4, 0, 6, 0, 8, 0, 10));
+}
+
+TEST(LayersTest, Softmax) {
   Model<InputLayer<float, 2>, Linear<float, 2, 3>,
         Softmax<float, 3, std::string>>
       model = layers::SimpleInput<float, 2> |

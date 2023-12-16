@@ -33,8 +33,8 @@ cc_test(
 )
 
 cc_test(
-    name = "linear_test",
-    srcs = ["linear.test.cc"],
+    name = "layers_test",
+    srcs = ["layers.test.cc"],
     deps = [
         "//uchen:runtime",
         "//uchen/training",

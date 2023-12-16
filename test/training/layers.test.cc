@@ -1,5 +1,3 @@
-#include "uchen/linear.h"
-
 #include <array>
 #include <cstddef>
 #include <span>
@@ -14,6 +12,7 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "uchen/layers.h"
 #include "uchen/training/backprop.h"
 
 namespace uchen::training::testing {

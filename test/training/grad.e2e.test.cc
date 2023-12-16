@@ -19,7 +19,7 @@
 #include "absl/log/log.h"
 
 #include "gmock/gmock.h"
-#include "uchen/linear.h"
+#include "uchen/layers.h"
 #include "uchen/training/loss.h"
 #include "uchen/utils.h"
 

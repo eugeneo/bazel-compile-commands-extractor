@@ -15,7 +15,7 @@
 #include "absl/log/initialize.h"
 #include "absl/strings/str_format.h"
 
-#include "uchen/linear.h"
+#include "uchen/layers.h"
 #include "uchen/model.h"
 #include "uchen/training/grad.h"
 

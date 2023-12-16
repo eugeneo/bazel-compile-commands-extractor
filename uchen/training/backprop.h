@@ -6,7 +6,7 @@
 #include <valarray>
 
 #include "uchen/core.h"
-#include "uchen/linear.h"
+#include "uchen/layers.h"
 #include "uchen/model.h"
 
 namespace uchen::training {
