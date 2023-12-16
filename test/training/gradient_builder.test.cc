@@ -15,11 +15,12 @@
 #include "absl/log/initialize.h"
 #include "absl/strings/str_format.h"
 
-#include "uchen/grad.h"
 #include "uchen/linear.h"
 #include "uchen/model.h"
+#include "uchen/training/grad.h"
 
-namespace uchen {
+namespace uchen::training::testing {
+
 namespace {
 
 TEST(GradientBuilderTest, SingleLayer) {
@@ -29,10 +30,10 @@ TEST(GradientBuilderTest, SingleLayer) {
   std::valarray<float> parameters = {5, 6, 7, 8};
   model.SetParameters(parameters);
   auto result = model.infer(&builder, {2, 3, 4});
-  EXPECT_THAT(result, testing::ElementsAre(64));
+  EXPECT_THAT(result, ::testing::ElementsAre(64));
   std::valarray<float> gradients = builder.GetParameterGradients(&model, {10});
   EXPECT_THAT(std::vector(std::begin(gradients), std::end(gradients)),
-              testing::ElementsAre(20, 30, 40, 10));
+              ::testing::ElementsAre(20, 30, 40, 10));
 }
 
 TEST(GradientBuilderTest, ThreeLayers) {
@@ -42,14 +43,15 @@ TEST(GradientBuilderTest, ThreeLayers) {
   std::valarray<float> parameters = {1, 2, 3, 4, 5, 6, 7};
   model.SetParameters(parameters);
   auto result = model.infer(&builder, {2});
-  EXPECT_THAT(result, testing::ElementsAre(87));
+  EXPECT_THAT(result, ::testing::ElementsAre(87));
   std::valarray<float> gradients = builder.GetParameterGradients(&model, {10});
   EXPECT_THAT(std::vector(std::begin(gradients), std::end(gradients)),
-              testing::ElementsAre(100, 50, 120, 60, 40, 100, 10));
+              ::testing::ElementsAre(100, 50, 120, 60, 40, 100, 10));
 }
 
 }  // namespace
-}  // namespace uchen
+
+}  // namespace uchen::training::testing
 
 int main() {
   absl::InitializeLog();

@@ -12,13 +12,13 @@
 
 #include "absl/log/log.h"
 
-#include "uchen/backprop.h"
 #include "uchen/core.h"
-#include "uchen/loss.h"
 #include "uchen/model.h"
+#include "uchen/training/backprop.h"
+#include "uchen/training/loss.h"
 #include "uchen/utils.h"
 
-namespace uchen {
+namespace uchen::training {
 
 namespace internal {
 
@@ -217,6 +217,6 @@ class GradientDescent {
       data_set_;
 };
 
-}  // namespace uchen
+}  // namespace uchen::training
 
 #endif  // UCHEN_GRAD_H

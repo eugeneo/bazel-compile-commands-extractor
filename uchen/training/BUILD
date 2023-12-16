@@ -7,7 +7,7 @@ cc_library(
     ],
     visibility = ["//visibility:public"],
     deps = [
-        ":runtime",
-        ":utils",
+        "//uchen:runtime",
+        "//uchen:utils",
     ],
 )

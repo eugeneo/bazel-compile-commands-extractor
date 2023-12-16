@@ -1,4 +1,4 @@
-#include "uchen/grad.h"
+#include "uchen/training/grad.h"
 
 #include <cmath>
 #include <coroutine>
@@ -20,10 +20,11 @@
 
 #include "gmock/gmock.h"
 #include "uchen/linear.h"
-#include "uchen/loss.h"
+#include "uchen/training/loss.h"
 #include "uchen/utils.h"
 
-namespace uchen::testing {
+namespace uchen::training::testing {
+
 namespace {
 
 template <typename T>
@@ -112,7 +113,7 @@ TEST(GradientDescentTest, BatchesDecreaseIterations) {
 }
 
 }  // namespace
-}  // namespace uchen::testing
+}  // namespace uchen::training::testing
 
 int main() {
   absl::InitializeLog();

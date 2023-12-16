@@ -1,4 +1,4 @@
-#include "uchen/loss.h"
+#include "uchen/training/loss.h"
 
 #include <array>
 #include <cstddef>
@@ -16,7 +16,7 @@
 #include "gtest/gtest.h"
 #include "test/test_lib.h"
 
-namespace uchen {
+namespace uchen::training::testing {
 
 namespace {
 
@@ -29,12 +29,12 @@ TEST(SquaredLoss, Forward) {
 TEST(SquaredLoss, Backward) {
   auto result = SquaredLoss<float>().gradient<float, 4>({-1.5, 0, 2.5, 0},
                                                         {0.5, 1, 2, 0});
-  EXPECT_THAT(result,
-              testing::EqValarray(std::valarray<float>{1, 0.5, -0.25, 0}));
+  EXPECT_THAT(result, ::uchen::testing::EqValarray(
+                          std::valarray<float>{1, 0.5, -0.25, 0}));
 }
 
 }  // namespace
-}  // namespace uchen
+}  // namespace uchen::training::testing
 
 int main() {
   absl::InitializeLog();

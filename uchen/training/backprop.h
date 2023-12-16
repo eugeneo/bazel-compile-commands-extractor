@@ -9,7 +9,7 @@
 #include "uchen/linear.h"
 #include "uchen/model.h"
 
-namespace uchen {
+namespace uchen::training {
 
 class Gradients {
  public:
@@ -71,15 +71,15 @@ static std::valarray<V> LinearInputGradients(
   return input_gradients;
 }
 
-  template <concepts::Arithmetic V, size_t Inputs, size_t Outputs>
-  Gradients ComputeGradients(const Linear<V, Inputs, Outputs>& layer,
-                             const Vector<V, Inputs>& inputs,
-                             const std::valarray<float>& parameters,
-                             const std::valarray<float>& output_gradients) {
-    return {
-        LinearParameterGradients<V, Inputs, Outputs>(inputs, output_gradients),
-        LinearInputGradients<V, Inputs, Outputs>(parameters, output_gradients)};
-  }
+template <concepts::Arithmetic V, size_t Inputs, size_t Outputs>
+Gradients ComputeGradients(const Linear<V, Inputs, Outputs>& layer,
+                           const Vector<V, Inputs>& inputs,
+                           const std::valarray<float>& parameters,
+                           const std::valarray<float>& output_gradients) {
+  return {
+      LinearParameterGradients<V, Inputs, Outputs>(inputs, output_gradients),
+      LinearInputGradients<V, Inputs, Outputs>(parameters, output_gradients)};
+}
 
 template <concepts::Arithmetic V, size_t S>
 Gradients ComputeGradients(const Relu<V, S>& layer, const Vector<V, S>& inputs,
@@ -98,10 +98,11 @@ Gradients ComputeGradients(const InputLayer<V, Count>& layer,
   return {{}, inputs.apply([](const V& input) { return V(1); })};
 }
 
-}  // namespace uchen
+}  // namespace uchen::training
 
 namespace std {
-std::ostream& operator<<(std::ostream& os, const uchen::Gradients& gradients);
+std::ostream& operator<<(std::ostream& os,
+                         const uchen::training::Gradients& gradients);
 }
 
 #endif  // UCHEN_BACKPROP_H_

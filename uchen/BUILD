@@ -13,20 +13,6 @@ cc_library(
 )
 
 cc_library(
-    name = "learning",
-    hdrs = [
-        "backprop.h",
-        "grad.h",
-        "loss.h",
-    ],
-    visibility = ["//visibility:public"],
-    deps = [
-        ":runtime",
-        ":utils",
-    ],
-)
-
-cc_library(
     name = "utils",
     hdrs = ["utils.h"],
     visibility = ["//visibility:public"],

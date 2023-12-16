@@ -1,4 +1,4 @@
-#include "uchen/grad.h"
+#include "uchen/training/grad.h"
 
 #include <array>
 #include <cstddef>
@@ -16,10 +16,9 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "test/test_lib.h"
-#include "uchen/backprop.h"
-#include "uchen/model.h"
+#include "uchen/training/backprop.h"
 
-namespace uchen {
+namespace uchen::training::testing {
 
 namespace {
 
@@ -66,7 +65,7 @@ TEST(GradTest, Grad) {
   auto it = gd.Train(0.2, 1).begin();
   EXPECT_EQ(*it, std::make_pair(-8.f, static_cast<size_t>(0)));
   EXPECT_THAT(gd.ParameterValues(),
-              testing::EqValarray(std::valarray<float>({2.6})));
+              ::uchen::testing::EqValarray(std::valarray<float>({2.6})));
   for (size_t i = 0; i < 5; ++i) {
     it++;
   }
@@ -76,7 +75,7 @@ TEST(GradTest, Grad) {
 
 }  // namespace
 
-}  // namespace uchen
+}  // namespace uchen::training::testing
 
 int main() {
   absl::InitializeLog();
