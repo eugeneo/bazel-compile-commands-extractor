@@ -147,12 +147,12 @@ class Softmax {
   std::array<Category, S> categories_;
 };
 
+namespace layers {
+
+namespace descriptors {
+
 template <size_t Outputs>
 struct LinearLayerDesc {
-  template <concepts::InputLayer IL>
-  using stack_t = Linear<typename IL::output_t::value_type,
-                         LayerTraits<IL>::outputs, Outputs>;
-
   template <concepts::InputLayer IL>
   constexpr auto stack(const IL& /* il */) const {
     return Linear<typename IL::output_t::value_type, LayerTraits<IL>::outputs,
@@ -161,10 +161,6 @@ struct LinearLayerDesc {
 };
 
 struct ReluLayerDesc {
-  template <concepts::InputLayer IL>
-  using stack_t =
-      Relu<typename IL::output_t::value_type, LayerTraits<IL>::outputs>;
-
   template <concepts::InputLayer IL>
   constexpr auto stack(const IL& /* il */) const {
     return Relu<typename IL::output_t::value_type, LayerTraits<IL>::outputs>();
@@ -188,17 +184,17 @@ class SoftmaxLayerDesc {
   std::array<Category, S> categories_;
 };
 
-namespace layers {
+}  // namespace descriptors
 
 template <size_t Outputs>
-constexpr Layer<LinearLayerDesc<Outputs>> Linear;
+constexpr Layer<descriptors::LinearLayerDesc<Outputs>> Linear;
 
-constexpr Layer<ReluLayerDesc> Relu;
+constexpr Layer<descriptors::ReluLayerDesc> Relu;
 
 template <typename Category, size_t S>
 constexpr auto Softmax(const std::array<Category, S>& categories) {
-  return layers::Linear<S> |
-         Layer<SoftmaxLayerDesc<Category, S>>(SoftmaxLayerDesc(categories));
+  return layers::Linear<S> | Layer<descriptors::SoftmaxLayerDesc<Category, S>>(
+                                 descriptors::SoftmaxLayerDesc(categories));
 }
 
 }  // namespace layers
