@@ -73,6 +73,17 @@ cc_test(
     ],
 )
 
+cc_test(
+    name = "sigmoidsoftmax_test",
+    srcs = ["sigmoidsoftmax.test.cc"],
+    deps = [
+        "//uchen:runtime",
+        "@com_google_absl//absl/log",
+        "@com_google_absl//absl/log:initialize",
+        "@com_google_googletest//:gtest_main",
+    ],
+)
+
 cc_library(
     name = "test_lib",
     srcs = [],

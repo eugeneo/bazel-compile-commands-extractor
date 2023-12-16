@@ -50,7 +50,7 @@ class Linear {
   using output_t = Vector<V, Outputs>;
   constexpr static size_t parameter_count = (Is + 1) * Outputs;
 
-  Vector<V, Outputs> operator()(const Vector<V, Is>& inputs) const {
+  Vector<V, Outputs> operator()(const Vector<V, Is>&& inputs) const {
     Vector<V, Outputs> outputs;
     for (size_t output = 0; output < Outputs; ++output) {
       std::slice output_ind(output, 1, Outputs);

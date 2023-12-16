@@ -41,6 +41,10 @@ class Layer {
  public:
   constexpr explicit Layer() : descriptors_(Ls()...) {}
 
+  constexpr explicit Layer(
+      const typename std::tuple_element_t<0, std::tuple<Ls...>>& layer)
+      : descriptors_({layer}) {}
+
   constexpr explicit Layer(const std::tuple<Ls...>& layers)
       : descriptors_(layers) {}
 
@@ -88,9 +92,9 @@ class Model {
   constexpr explicit Model(const std::tuple<Ls...>& layers)
       : layers_(std::move(layers)) {}
 
-  auto operator()(const typename L<0>::input_t& input) const {
+  auto operator()(typename L<0>::input_t&& input) const {
     NoopInterceptor interceptor;
-    return infer(&interceptor, input);
+    return infer(&interceptor, std::forward<typename L<0>::input_t>(input));
   }
 
   template <typename... Ls2>
@@ -105,8 +109,9 @@ class Model {
 
   template <typename Interceptor>
   output_t infer(Interceptor* interceptor,
-                 const typename L<0>::input_t& input) const {
-    return infer_layer<0>(interceptor, input);
+                 typename L<0>::input_t&& input) const {
+    return infer_layer<0>(interceptor,
+                          std::forward<typename L<0>::input_t>(input));
   }
 
   constexpr const std::tuple<Ls...>& layers() const { return layers_; }
@@ -128,11 +133,10 @@ class Model {
   };
 
   template <size_t Ind>
-  auto infer_layer(auto* interceptor,
-                   const typename L<Ind>::input_t& input) const {
+  auto infer_layer(auto* interceptor, typename L<Ind>::input_t&& input) const {
     const auto& layer = std::get<Ind>(layers_);
     (*interceptor)(layer, input);
-    auto result = layer(input);
+    auto result = layer(std::forward<typename L<Ind>::input_t>(input));
     if constexpr (Ind < sizeof...(Ls) - 1) {
       return infer_layer<Ind + 1>(interceptor, std::move(result));
     } else {
