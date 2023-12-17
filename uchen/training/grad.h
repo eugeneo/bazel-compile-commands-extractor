@@ -38,9 +38,8 @@ class GradientBuilder {
     std::valarray<float> result(0.f, model->all_parameters_count());
     size_t last_parameter = result.size();
     for (auto it = layer_records_.rbegin(); it != layer_records_.rend(); ++it) {
-      auto gradients = (*it)(output_gradients);
-      output_gradients = gradients.input_gradients();
-      auto parameter_gradients = gradients.parameter_gradients();
+      auto [input_gradients, parameter_gradients] = (*it)(output_gradients);
+      output_gradients = std::move(input_gradients);
       size_t parameter_count = parameter_gradients.size();
       result[std::slice(last_parameter - parameter_count, parameter_count, 1)] =
           std::move(parameter_gradients);

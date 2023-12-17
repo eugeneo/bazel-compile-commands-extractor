@@ -60,25 +60,25 @@ TEST(Backprop, LinearInputs) {
 }
 
 TEST(Backprop, Relu) {
-  auto result =
+  auto [input_gradients, parameter_gradients] =
       ComputeGradients(Relu<float, 10>(), {-1, 2, -3, 4, -5, 6, -7, 8, -9, 10},
                        {0, 2, 0, 4, 0, 6, 0, 8, 0, 10});
-  EXPECT_THAT(std::vector(std::begin(result.input_gradients()),
-                          std::end(result.input_gradients())),
-              ::testing::ElementsAre(0, 2, 0, 4, 0, 6, 0, 8, 0, 10));
-  EXPECT_THAT(std::vector(std::begin(result.parameter_gradients()),
-                          std::end(result.parameter_gradients())),
+  EXPECT_THAT(
+      std::vector(std::begin(input_gradients), std::end(input_gradients)),
+      ::testing::ElementsAre(0, 2, 0, 4, 0, 6, 0, 8, 0, 10));
+  EXPECT_THAT(std::vector(std::begin(parameter_gradients),
+                          std::end(parameter_gradients)),
               ::testing::IsEmpty());
 }
 
 TEST(Backprop, Softmax1Cat) {
-  auto result =
+  auto [input_gradients, parameter_gradients] =
       ComputeGradients(Softmax<float, 1, std::string>({"a"}), {1}, {1});
-  EXPECT_THAT(std::vector(std::begin(result.input_gradients()),
-                          std::end(result.input_gradients())),
-              ::testing::ElementsAre(0));
-  EXPECT_THAT(std::vector(std::begin(result.parameter_gradients()),
-                          std::end(result.parameter_gradients())),
+  EXPECT_THAT(
+      std::vector(std::begin(input_gradients), std::end(input_gradients)),
+      ::testing::ElementsAre(0));
+  EXPECT_THAT(std::vector(std::begin(parameter_gradients),
+                          std::end(parameter_gradients)),
               ::testing::IsEmpty());
 }
 
