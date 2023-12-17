@@ -52,7 +52,6 @@ class TestLoss {
 };
 
 Gradients ComputeGradients(const TestModel& model, int input,
-                           const std::valarray<float>& parameters,
                            const std::valarray<float>& gradients) {
   return Gradients({input * gradients[0]}, {});
 }

@@ -3,9 +3,13 @@
 
 #include <stddef.h>
 
+#include <array>
 #include <initializer_list>
+#include <limits>
 #include <ostream>
+#include <utility>
 #include <valarray>
+#include <vector>
 
 #include "absl/log/check.h"
 
@@ -90,25 +94,43 @@ template <concepts::Arithmetic V, typename Category, size_t S>
 class SoftmaxResult {
  public:
   SoftmaxResult(const Vector<V, S>& results,
-                const std::array<Category, S>& categories) {
-    for (size_t i = 0; i < S; i++) {
-      result_.emplace_back(categories[i], results[i]);
-    }
-    std::sort(
-        result_.begin(), result_.end(),
-        [](const std::pair<Category, V>& a, const std::pair<Category, V>& b) {
-          return std::less()(b.second, a.second);
-        });
-  }
+                const std::array<Category, S>& categories)
+      : categories_(categories), weights_(results) {}
 
   bool operator==(const Category& c) const { return best_match() == c; }
 
-  std::vector<std::pair<Category, V>> details() const { return result_; }
+  std::vector<std::pair<Category, V>> MatchDetails() const {
+    std::vector<std::pair<Category, V>> result;
+    for (size_t i = 0; i < S; i++) {
+      result.emplace_back(categories_[i], weights_[i]);
+    }
+    std::sort(
+        result.begin(), result.end(),
+        [](const std::pair<Category, V>& a, const std::pair<Category, V>& b) {
+          return std::less()(b.second, a.second);
+        });
 
-  Category best_match() const { return result_.front().first; }
+    return result;
+  }
+
+  Category best_match() const {
+    size_t max_ind = -1;
+    V max = std::numeric_limits<V>::min();
+    // Brute force. How many categories might there be?
+    for (size_t i = 0; i < weights_.size(); i++) {
+      if (weights_[i] > max) {
+        max = weights_[i];
+        max_ind = i;
+      }
+    }
+    return categories_[max_ind];
+  }
+
+  Vector<V, S> raw_weights() const { return weights_; }
 
  private:
-  std::vector<std::pair<Category, V>> result_;
+  std::array<Category, S> categories_;
+  Vector<V, S> weights_;
 };
 
 template <concepts::Arithmetic V, typename Category, size_t S>
@@ -116,7 +138,7 @@ std::ostream& operator<<(std::ostream& ostream,
                          const SoftmaxResult<V, Category, S>& softmax) {
   ostream << "SoftMax{";
   bool first = true;
-  for (const auto& [c, v] : softmax.details()) {
+  for (const auto& [c, v] : softmax.MatchDetails()) {
     if (!first) {
       ostream << ", ";
     }

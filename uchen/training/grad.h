@@ -27,16 +27,8 @@ class GradientBuilder {
   template <typename L>
   void operator()(const L& layer, const typename L::input_t& input) {
     layer_records_.emplace_back(
-        [=](const std::valarray<float>& parameter_values, size_t last_parameter,
-            const std::valarray<float>& output_gradients) {
-          size_t parameter_count =
-              std::remove_reference_t<decltype(layer)>::parameter_count;
-          std::slice parameter_range(last_parameter - parameter_count,
-                                     parameter_count, 1);
-          return std::make_pair(
-              ComputeGradients(layer, input, parameter_values[parameter_range],
-                               output_gradients),
-              parameter_count);
+        [=](const std::valarray<float>& output_gradients) {
+          return ComputeGradients(layer, input, output_gradients);
         });
   }
 
@@ -45,22 +37,21 @@ class GradientBuilder {
       Model* model, std::valarray<float> output_gradients) {
     std::valarray<float> result(0.f, model->all_parameters_count());
     size_t last_parameter = result.size();
-    std::valarray<float> parameters = model->GetParameters();
     for (auto it = layer_records_.rbegin(); it != layer_records_.rend(); ++it) {
-      auto [gradients, parameter_count] =
-          (*it)(parameters, last_parameter, output_gradients);
+      auto gradients = (*it)(output_gradients);
       output_gradients = gradients.input_gradients();
+      auto parameter_gradients = gradients.parameter_gradients();
+      size_t parameter_count = parameter_gradients.size();
       result[std::slice(last_parameter - parameter_count, parameter_count, 1)] =
-          std::move(gradients.parameter_gradients());
+          std::move(parameter_gradients);
       last_parameter -= parameter_count;
     }
     return result;
   }
 
  private:
-  std::vector<std::function<std::pair<Gradients, size_t>(
-      const std::valarray<float>& parameter_values, size_t last_parameter,
-      const std::valarray<float>& output_gradients)>>
+  std::vector<
+      std::function<Gradients(const std::valarray<float>& output_gradients)>>
       layer_records_;
 };
 

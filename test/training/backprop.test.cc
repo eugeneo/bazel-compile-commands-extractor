@@ -1,6 +1,9 @@
+#include "uchen/training/backprop.h"
+
 #include <array>
 #include <cstddef>
 #include <span>
+#include <string>
 #include <type_traits>
 #include <valarray>
 #include <vector>
@@ -13,43 +16,43 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "uchen/layers.h"
-#include "uchen/training/backprop.h"
 
 namespace uchen::training::testing {
 
 namespace {
 
 TEST(Backprop, LinearParameter) {
+  Linear<float, 2, 3> layer;
+  layer.SetParameters(std::valarray(0.f, 9));
   std::valarray result =
-      ComputeGradients(Linear<float, 2, 3>(), {3, -2}, std::valarray(0.f, 9),
-                       {2.f, 2.5f, 3.f})
-          .parameter_gradients();
+      ComputeGradients(layer, {3, -2}, {2.f, 2.5f, 3.f}).parameter_gradients();
   EXPECT_THAT(
       std::vector(std::begin(result), std::end(result)),
       ::testing::ElementsAre(6, -4, 2, 7.5f, -5.f, 2.5f, 9.f, -6.f, 3.f));
 }
 
 TEST(Backprop, LinearSimpleParameters) {
+  Linear<float, 1, 1> layer;
+  layer.SetParameters({0, 0});
   std::valarray result =
-      ComputeGradients(Linear<float, 1, 1>(), {5}, {0, 0}, {5})
-          .parameter_gradients();
+      ComputeGradients(layer, {5}, {5}).parameter_gradients();
   EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
               ::testing::ElementsAre(25, 5));
 }
 
 TEST(Backprop, LinearSimpleInputs) {
-  std::valarray result =
-      ComputeGradients(Linear<float, 1, 1>(), {3}, {5, 100}, {5})
-          .input_gradients();
+  Linear<float, 1, 1> linear;
+  linear.SetParameters({5, 100});
+  std::valarray result = ComputeGradients(linear, {3}, {5}).input_gradients();
   EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
               ::testing::ElementsAre(25));
 }
 
 TEST(Backprop, LinearInputs) {
+  Linear<float, 2, 3> linear;
+  linear.SetParameters({-1, 2, -3, -4, 5, -6, 7, -8, 9});
   std::valarray result =
-      ComputeGradients(Linear<float, 2, 3>(), {},
-                       {-1, 2, -3, -4, 5, -6, 7, -8, 9}, {0.1, -0.2, 0.3})
-          .input_gradients();
+      ComputeGradients(linear, {}, {0.1, -0.2, 0.3}).input_gradients();
   EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
               ::testing::ElementsAre(2.80000019, 0.2 - 1 - 2.4));
 }
@@ -57,10 +60,30 @@ TEST(Backprop, LinearInputs) {
 TEST(Backprop, Relu) {
   auto result =
       ComputeGradients(Relu<float, 10>(), {-1, 2, -3, 4, -5, 6, -7, 8, -9, 10},
-                       {}, {0, 2, 0, 4, 0, 6, 0, 8, 0, 10});
+                       {0, 2, 0, 4, 0, 6, 0, 8, 0, 10});
   EXPECT_THAT(std::vector(std::begin(result.input_gradients()),
                           std::end(result.input_gradients())),
               ::testing::ElementsAre(0, 2, 0, 4, 0, 6, 0, 8, 0, 10));
+  EXPECT_THAT(std::vector(std::begin(result.parameter_gradients()),
+                          std::end(result.parameter_gradients())),
+              ::testing::IsEmpty());
+}
+
+TEST(Backprop, DISABLED_Softmax) {
+  Vector<float, 3> inputs = {1.0, 2.0, 3.0};
+  std::valarray<float> output_gradients = {0.1, -0.2, 0.3};
+
+  auto result =
+      ComputeGradients(Softmax<float, 3, std::string>({"a", "b", "c"}), inputs,
+                       output_gradients);
+
+  // The expected gradients are computed manually for this specific case.
+  std::array expected_gradients = {-0.018f, 0.036f, -0.018f};
+
+  EXPECT_THAT(
+      std::vector(std::begin(result.input_gradients()),
+                  std::end(result.input_gradients())),
+      ::testing::Pointwise(::testing::FloatNear(1e-6), expected_gradients));
   EXPECT_THAT(std::vector(std::begin(result.parameter_gradients()),
                           std::end(result.parameter_gradients())),
               ::testing::IsEmpty());

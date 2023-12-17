@@ -74,16 +74,15 @@ static std::valarray<V> LinearInputGradients(
 template <concepts::Arithmetic V, size_t Inputs, size_t Outputs>
 Gradients ComputeGradients(const Linear<V, Inputs, Outputs>& layer,
                            const Vector<V, Inputs>& inputs,
-                           const std::valarray<float>& parameters,
                            const std::valarray<float>& output_gradients) {
   return {
       LinearParameterGradients<V, Inputs, Outputs>(inputs, output_gradients),
-      LinearInputGradients<V, Inputs, Outputs>(parameters, output_gradients)};
+      LinearInputGradients<V, Inputs, Outputs>(layer.GetParameters(),
+                                               output_gradients)};
 }
 
 template <concepts::Arithmetic V, size_t S>
 Gradients ComputeGradients(const Relu<V, S>& layer, const Vector<V, S>& inputs,
-                           const std::valarray<float>& parameters,
                            const std::valarray<float>& output_gradients) {
   return {{}, inputs.array().apply([](const V& input) {
             return input > 0 ? 1.f : 0;
@@ -93,9 +92,38 @@ Gradients ComputeGradients(const Relu<V, S>& layer, const Vector<V, S>& inputs,
 template <concepts::Arithmetic V, size_t Count>
 Gradients ComputeGradients(const InputLayer<V, Count>& layer,
                            const std::valarray<V>& inputs,
-                           const std::valarray<float>& parameters,
                            const std::valarray<float>& output_gradients) {
   return {{}, inputs.apply([](const V& input) { return V(1); })};
+}
+
+template <concepts::Arithmetic V, size_t S, typename Category>
+Gradients ComputeGradients(const Softmax<V, S, Category>& layer,
+                           const Vector<V, S>& inputs,
+                           const std::valarray<float>& output_gradients) {
+  // Compute softmax outputs
+  Vector<float, S> softmax_outputs = layer(inputs).raw_weights();
+
+  // Compute the Jacobian matrix
+  std::valarray<float> jacobian(S * S);
+  for (size_t i = 0; i < S; ++i) {
+    for (size_t j = 0; j < S; ++j) {
+      if (i == j) {
+        jacobian[i * S + j] = softmax_outputs[i] * (1 - softmax_outputs[j]);
+      } else {
+        jacobian[i * S + j] = -softmax_outputs[i] * softmax_outputs[j];
+      }
+    }
+  }
+
+  // Compute the gradients
+  std::valarray<float> gradients(S);
+  for (size_t i = 0; i < S; ++i) {
+    for (size_t j = 0; j < S; ++j) {
+      gradients[i] += jacobian[i * S + j] * output_gradients[j];
+    }
+  }
+
+  return {{}, gradients};
 }
 
 }  // namespace uchen::training
