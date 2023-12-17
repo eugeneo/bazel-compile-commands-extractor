@@ -15,7 +15,9 @@
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
+#include "uchen/core.h"
 #include "uchen/layers.h"
+#include "uchen/utils.h"
 
 namespace uchen::training::testing {
 
@@ -69,23 +71,27 @@ TEST(Backprop, Relu) {
               ::testing::IsEmpty());
 }
 
-TEST(Backprop, DISABLED_Softmax) {
-  Vector<float, 3> inputs = {1.0, 2.0, 3.0};
-  std::valarray<float> output_gradients = {0.1, -0.2, 0.3};
-
+TEST(Backprop, Softmax1Cat) {
   auto result =
-      ComputeGradients(Softmax<float, 3, std::string>({"a", "b", "c"}), inputs,
-                       output_gradients);
-
-  // The expected gradients are computed manually for this specific case.
-  std::array expected_gradients = {-0.018f, 0.036f, -0.018f};
-
-  EXPECT_THAT(
-      std::vector(std::begin(result.input_gradients()),
-                  std::end(result.input_gradients())),
-      ::testing::Pointwise(::testing::FloatNear(1e-6), expected_gradients));
+      ComputeGradients(Softmax<float, 1, std::string>({"a"}), {1}, {1});
+  EXPECT_THAT(std::vector(std::begin(result.input_gradients()),
+                          std::end(result.input_gradients())),
+              ::testing::ElementsAre(0));
   EXPECT_THAT(std::vector(std::begin(result.parameter_gradients()),
                           std::end(result.parameter_gradients())),
+              ::testing::IsEmpty());
+}
+
+TEST(Backprop, Softmax2Cat) {
+  auto [input_gradients, parameter_gradients] =
+      ComputeGradients(Softmax<float, 3, std::string>({"a", "b", "c"}),
+                       {1, 2, 3}, {.1, .75, -.5});
+  // Used PyTorch to confirm the expected values. Don't question them!
+  EXPECT_THAT(
+      std::vector(std::begin(input_gradients), std::end(input_gradients)),
+      ::testing::ElementsAre(0.0216137357, 0.217825755, -0.239439458));
+  EXPECT_THAT(std::vector(std::begin(parameter_gradients),
+                          std::end(parameter_gradients)),
               ::testing::IsEmpty());
 }
 

@@ -20,8 +20,6 @@
 
 namespace uchen::training::testing {
 
-namespace {
-
 class TestModel {
  public:
   using input_t = int;
@@ -55,6 +53,8 @@ Gradients ComputeGradients(const TestModel& model, int input,
                            const std::valarray<float>& gradients) {
   return Gradients({input * gradients[0]}, {});
 }
+
+namespace {
 
 TEST(GradTest, Grad) {
   Model<TestModel> model;

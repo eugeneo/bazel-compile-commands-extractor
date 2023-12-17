@@ -47,9 +47,9 @@ TEST(LayersTest, Softmax) {
   auto r = model({1.f, 2.f});
   EXPECT_EQ(r, "c");
   auto details = r.MatchDetails();
-  EXPECT_THAT(details, testing::ElementsAre(std::make_pair("c", 0.506480396),
-                                            std::make_pair("a", 0.307195902),
-                                            std::make_pair("b", 0.186323732)));
+  EXPECT_THAT(details, testing::ElementsAre(std::make_pair("a", 0.307195902),
+                                            std::make_pair("b", 0.186323732),
+                                            std::make_pair("c", 0.506480396)));
   EXPECT_EQ(
       std::reduce(details.begin(), details.end(), std::make_pair("a", 0.f),
                   [](const auto& a, const auto& b) {

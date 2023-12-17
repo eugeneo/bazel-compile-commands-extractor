@@ -1,8 +1,10 @@
 #ifndef UCHEN_CORE_H_
 #define UCHEN_CORE_H_
 
+#include <cstddef>
 #include <iostream>
 #include <ostream>
+#include <type_traits>
 #include <utility>
 #include <valarray>
 
@@ -13,12 +15,11 @@ namespace uchen {
 namespace concepts {
 
 template <typename V>
-
 concept Arithmetic = std::is_arithmetic_v<V>;
-
 }
 
 template <concepts::Arithmetic V, size_t C>
+  requires(C > 0)  // Might need to be dropped. I just like this check.
 class Vector {
  public:
   using value_type = V;
@@ -58,6 +59,12 @@ class Vector {
   std::valarray<V> values_;
 };
 
+template <size_t I, uchen::concepts::Arithmetic V, size_t C>
+  requires(I < C)
+constexpr const V get(const uchen::Vector<V, C>& vector) noexcept {
+  return vector[I];
+}
+
 template <concepts::Arithmetic V, size_t C>
 Vector<V, C> pow(const Vector<V, C>& lhs, int power) {
   return Vector<V, C>(pow(lhs.array(), power));
@@ -79,6 +86,16 @@ std::ostream& operator<<(std::ostream& os, const uchen::Vector<T, C>& vector) {
   os << "]";
   return os;
 }
+
+template <::uchen::concepts::Arithmetic V, size_t C>
+struct tuple_size<::uchen::Vector<V, C>>
+    : public std::integral_constant<size_t, C> {};
+
+template <size_t I, uchen::concepts::Arithmetic V, size_t C>
+  requires(I < C)
+struct tuple_element<I, uchen::Vector<V, C>> {
+  using type = V;
+};
 
 }  // namespace std
 

@@ -104,12 +104,6 @@ class SoftmaxResult {
     for (size_t i = 0; i < S; i++) {
       result.emplace_back(categories_[i], weights_[i]);
     }
-    std::sort(
-        result.begin(), result.end(),
-        [](const std::pair<Category, V>& a, const std::pair<Category, V>& b) {
-          return std::less()(b.second, a.second);
-        });
-
     return result;
   }
 
@@ -158,9 +152,12 @@ class Softmax {
   constexpr static size_t parameter_count = 0;
 
   explicit Softmax(const std::array<Category, S>& categories)
-      : categories_(categories) {}
+      : categories_(categories) {
+    DCHECK_EQ(categories_.size(), S);
+  }
 
   SoftmaxResult<V, Category, S> operator()(const input_t& inputs) const {
+    DCHECK_EQ(inputs.size(), S);
     std::valarray exps = std::exp(inputs.array());
     return {Vector<V, S>(exps / exps.sum()), categories_};
   }
