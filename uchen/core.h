@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <iostream>
+#include <limits>
 #include <ostream>
 #include <type_traits>
 #include <utility>
@@ -68,6 +69,23 @@ constexpr const V get(const uchen::Vector<V, C>& vector) noexcept {
 template <concepts::Arithmetic V, size_t C>
 Vector<V, C> pow(const Vector<V, C>& lhs, int power) {
   return Vector<V, C>(pow(lhs.array(), power));
+}
+
+template <concepts::Arithmetic V, size_t C>
+Vector<V, C> log(const Vector<V, C>& lhs) {
+  return Vector<V, C>(log(lhs.array()));
+}
+
+//
+// Data science!!!
+// Returns an array that does not have zeroes. Makes it possible to divide
+// by this value.
+//
+template <typename V>
+auto NonZero(const V& array) {
+  return array.apply([](typename V::value_type v) {
+    return v == 0 ? std::numeric_limits<typename V::value_type>::min() : v;
+  });
 }
 
 }  // namespace uchen

@@ -151,6 +151,10 @@ class Softmax {
   using output_t = SoftmaxResult<V, Category, S>;
   constexpr static size_t parameter_count = 0;
 
+  template <typename... Cs>
+    requires(sizeof...(Cs) == S)
+  Softmax(const Cs&... c) : Softmax(std::array<Category, S>{c...}) {}
+
   explicit Softmax(const std::array<Category, S>& categories)
       : categories_(categories) {
     DCHECK_EQ(categories_.size(), S);
