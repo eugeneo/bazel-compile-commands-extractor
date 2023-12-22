@@ -110,21 +110,11 @@ Gradients ComputeGradients(const InputLayer<V, Count>& layer,
   return {{}, inputs.apply([](const V& input) { return V(1); })};
 }
 
-template <concepts::Arithmetic V, size_t S, typename Category>
-Gradients ComputeGradients(const Softmax<V, S, Category>& layer,
+template <concepts::Arithmetic V, typename Category, size_t S>
+Gradients ComputeGradients(const Categories<V, Category, S>& layer,
                            const Vector<V, S>& inputs,
                            const std::valarray<float>& output_gradients) {
-  std::valarray<V> softmax_outputs = layer(inputs).raw_weights().array();
-
-  std::valarray<float> gradients(0.f, S);
-  for (size_t i = 0; i < S; ++i) {
-    std::valarray<float> deltas(0.f, S);
-    deltas[i] = 1;
-    gradients[i] = softmax_outputs[i] *
-                   (output_gradients * (deltas - softmax_outputs)).sum();
-  }
-
-  return {{}, gradients};
+  return {{}, inputs.array()};
 }
 
 }  // namespace uchen::training

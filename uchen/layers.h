@@ -4,9 +4,11 @@
 #include <stddef.h>
 
 #include <array>
+#include <concepts>
 #include <initializer_list>
 #include <limits>
 #include <ostream>
+#include <span>
 #include <utility>
 #include <valarray>
 #include <vector>
@@ -91,45 +93,82 @@ struct Relu {
 
 template <concepts::Arithmetic V, typename Category, size_t S>
   requires(S > 0)
-class SoftmaxResult {
+class CategoricalResult {
  public:
-  SoftmaxResult(const Vector<V, S>& results,
-                const std::array<Category, S>& categories)
-      : categories_(categories), weights_(results) {}
+  CategoricalResult(std::initializer_list<std::pair<Category, V>> init) {
+    size_t best_index = -1;
+    V best_weight = std::numeric_limits<V>::lowest();
+    size_t i = 0;
+    for (auto pair : init) {
+      Category c = pair.first;
+      V w = pair.second;
+      categories_[i] = c;
+      weights_[i] = w;
+      if (w > best_weight) {
+        best_index = i;
+        best_weight = w;
+      }
+      ++i;
+    }
+    best_ = best_index;
+  }
+
+  CategoricalResult(const std::array<Category, S>& categories,
+                    const Vector<V, S>& weights)
+      : categories_(categories), weights_(weights) {
+    size_t best_index = -1;
+    V best_weight = std::numeric_limits<V>::lowest();
+    for (size_t i = 0; i < S; ++i) {
+      if (best_weight < weights_[i]) {
+        best_weight = weights[i];
+        best_index = i;
+      }
+    }
+    best_ = best_index;
+  }
 
   bool operator==(const Category& c) const { return best_match() == c; }
 
-  std::vector<std::pair<Category, V>> MatchDetails() const {
-    std::vector<std::pair<Category, V>> result;
-    for (size_t i = 0; i < S; i++) {
-      result.emplace_back(categories_[i], weights_[i]);
+  std::array<std::pair<Category, V>, S> MatchDetails() const {
+    std::array<std::pair<Category, V>, S> details;
+    for (size_t i = 0; i < S; ++i) {
+      details[i] = {categories_[i], weights_[i]};
     }
-    return result;
+    return details;
   }
 
   Category best_match() const {
-    size_t max_ind = -1;
-    V max = std::numeric_limits<V>::min();
-    // Brute force. How many categories might there be?
-    for (size_t i = 0; i < weights_.size(); i++) {
-      if (weights_[i] > max) {
-        max = weights_[i];
-        max_ind = i;
-      }
-    }
-    return categories_[max_ind];
+    DCHECK_GE(best_, 0);
+    return categories_[best_];
   }
 
   Vector<V, S> raw_weights() const { return weights_; }
 
+  std::valarray<V> Softmax() const {
+    std::valarray exps = std::exp(weights_.array());
+    return (exps / exps.sum());
+  }
+
+  template <std::equality_comparable_with<Category> C>
+  size_t IndexOf(const C& category) const {
+    for (size_t i = 0; i < categories_.size(); i++) {
+      if (categories_[i] == category) {
+        return i;
+      }
+    }
+    DLOG(FATAL) << "Category " << category << " not found";
+    return -1;
+  }
+
  private:
   std::array<Category, S> categories_;
   Vector<V, S> weights_;
+  size_t best_;
 };
 
 template <concepts::Arithmetic V, typename Category, size_t S>
 std::ostream& operator<<(std::ostream& ostream,
-                         const SoftmaxResult<V, Category, S>& softmax) {
+                         const CategoricalResult<V, Category, S>& softmax) {
   ostream << "SoftMax{";
   bool first = true;
   for (const auto& [c, v] : softmax.MatchDetails()) {
@@ -143,27 +182,22 @@ std::ostream& operator<<(std::ostream& ostream,
   return ostream;
 }
 
-template <concepts::Arithmetic V, size_t S, typename Category>
+template <concepts::Arithmetic V, typename Category, size_t S>
   requires(S > 0)
-class Softmax {
+class Categories {
  public:
   using input_t = Vector<V, S>;
-  using output_t = SoftmaxResult<V, Category, S>;
+  using output_t = CategoricalResult<V, Category, S>;
   constexpr static size_t parameter_count = 0;
 
-  template <typename... Cs>
-    requires(sizeof...(Cs) == S)
-  Softmax(const Cs&... c) : Softmax(std::array<Category, S>{c...}) {}
-
-  explicit Softmax(const std::array<Category, S>& categories)
+  explicit Categories(const std::array<Category, S>& categories)
       : categories_(categories) {
     DCHECK_EQ(categories_.size(), S);
   }
 
-  SoftmaxResult<V, Category, S> operator()(const input_t& inputs) const {
+  CategoricalResult<V, Category, S> operator()(const input_t& inputs) const {
     DCHECK_EQ(inputs.size(), S);
-    std::valarray exps = std::exp(inputs.array());
-    return {Vector<V, S>(exps / exps.sum()), categories_};
+    return CategoricalResult<V, Category, S>({categories_, inputs});
   }
 
  private:
@@ -210,9 +244,9 @@ class SoftmaxLayerDesc {
       : categories_(categories) {}
 
   template <typename Layer>
-  constexpr Softmax<typename Layer::output_t::value_type, S, Category> stack(
+  constexpr Categories<typename Layer::output_t::value_type, Category, S> stack(
       const Layer& /* layer */) const {
-    return Softmax<typename Layer::output_t::value_type, S, Category>(
+    return Categories<typename Layer::output_t::value_type, Category, S>(
         categories_);
   }
 
@@ -231,7 +265,7 @@ constexpr Layer<descriptors::LinearLayerDesc<Outputs>> Linear;
 constexpr Layer<descriptors::ReluLayerDesc> Relu;
 
 template <typename Category, size_t S>
-constexpr auto Softmax(const std::array<Category, S>& categories) {
+constexpr auto Categories(const std::array<Category, S>& categories) {
   return layers::Linear<S> | Layer<descriptors::SoftmaxLayerDesc<Category, S>>(
                                  descriptors::SoftmaxLayerDesc(categories));
 }

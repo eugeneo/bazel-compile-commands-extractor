@@ -4,7 +4,9 @@
 #include <cstddef>
 #include <iterator>
 #include <span>
+#include <string>
 #include <type_traits>
+#include <utility>
 #include <valarray>
 #include <vector>
 
@@ -37,44 +39,26 @@ TEST(SquaredLoss, Backward) {
 }
 
 TEST(CrossEntropy, Case1) {
-  // Vector<float, 2> y = {0.5, 0.5};
-  // Vector<float, 2> y_hat = {1, 0};
   CrossEntropy loss;
-  Softmax<float, 2, std::string> softmax{"a", "b"};
-  EXPECT_FLOAT_EQ(loss(softmax({0.5, 0.5}), "a"), 0.693147);
-  // auto gradients = loss.gradient(y, y_hat);
-  // EXPECT_THAT(std::vector(std::begin(gradients), std::end(gradients)),
-  //             ::testing::ElementsAre(-0.5, 0.5));
+  CategoricalResult<float, std::string, 2> result = {std::make_pair("a", 0.5),
+                                                     std::make_pair("b", 0.5)};
+  EXPECT_FLOAT_EQ(loss(result, "a"), 0.693147);
+  auto gradients = loss.gradient(result, "a");
+  EXPECT_THAT(std::vector(std::begin(gradients), std::end(gradients)),
+              ::testing::ElementsAre(-0.5, 0.5));
 }
 
 TEST(CrossEntropy, Case2) {
-  Softmax<float, 4, std::string> softmax{"a", "b", "c", "d"};
+  Categories<float, std::string, 4> cats({"a", "b", "c", "d"});
   CrossEntropy loss;
-  // Pytorch always does Softmax when calculating entropy loss. Uchen can not,
-  // as the output layer is needed in the inference-only binaries while loss
-  // functions are not. That's the reason loss functions have the gradient
-  // machinery baked in.
-  auto sm = softmax({0, 1, 0, 0});
-  EXPECT_FLOAT_EQ(loss(sm, "c"), 1.7436684);
-  auto [input_gradients, _] =
-      ComputeGradients(softmax, {0, 1, 0, 0}, loss.gradient(sm, "c"));
-  EXPECT_THAT(
-      std::vector(std::begin(input_gradients), std::end(input_gradients)),
-      ::testing::ElementsAre(0.1749, -0.8251, 0.4754, 0.1749));
+  CategoricalResult<float, std::string, 4> arg = {
+      {{"a", 0}, {"b", 0}, {"c", 1}, {"d", 0}}};
+  EXPECT_FLOAT_EQ(loss(arg, "b"), 1.7436684);
+  auto loss_gradient = loss.gradient(arg, "b");
+  EXPECT_THAT(std::vector(std::begin(loss_gradient), std::end(loss_gradient)),
+              ::testing::ElementsAre(0.174877703, -0.825122297, 0.47536689,
+                                     0.174877703));
 }
-
-// TEST(CrossEntropy, Forward) {
-//   auto result = CrossEntropy<float, 3>()({0.2, 0.8, 0.6}, {0.1, 1, 0.1});
-//   // PyTorch :)
-//   EXPECT_FLOAT_EQ(result, 0.4542);
-// }
-
-// TEST(CrossEntropy, Backward) {
-//   // Loss for above: [ 0.4167, -0.4167,  0.8333]
-//   auto result = CrossEntropy<float, 3>().gradient({0.2, 0.8, 0.6}, {0, 1,
-//   0}); EXPECT_THAT(result, ::uchen::testing::EqValarray(
-//                           std::valarray<float>{1 / -1.5, 1, -1 / 2.5, 0}));
-// }
 
 }  // namespace
 }  // namespace uchen::training::testing

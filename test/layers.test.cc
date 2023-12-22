@@ -38,25 +38,18 @@ TEST(LayersTest, ReluTenElements) {
   EXPECT_THAT(result, ::testing::ElementsAre(0, 2, 0, 4, 0, 6, 0, 8, 0, 10));
 }
 
-TEST(LayersTest, Softmax) {
+TEST(LayersTest, Categories) {
   Model<InputLayer<float, 2>, Linear<float, 2, 3>,
-        Softmax<float, 3, std::string>>
+        Categories<float, std::string, 3>>
       model = layers::SimpleInput<float, 2> |
-              layers::Softmax<std::string, 3>({"a", "b", "c"});
+              layers::Categories<std::string, 3>({"a", "b", "c"});
   model.SetParameters({1, .5, 0, .5, .5, 0, .5, 1, 0});
   auto r = model({1.f, 2.f});
   EXPECT_EQ(r, "c");
   auto details = r.MatchDetails();
-  EXPECT_THAT(details, testing::ElementsAre(std::make_pair("a", 0.307195902),
-                                            std::make_pair("b", 0.186323732),
-                                            std::make_pair("c", 0.506480396)));
-  EXPECT_EQ(
-      std::reduce(details.begin(), details.end(), std::make_pair("a", 0.f),
-                  [](const auto& a, const auto& b) {
-                    return std::make_pair("", a.second + b.second);
-                  })
-          .second,
-      1);
+  EXPECT_THAT(r.MatchDetails(), testing::ElementsAre(std::make_pair("a", 2),
+                                                     std::make_pair("b", 1.5),
+                                                     std::make_pair("c", 2.5)));
 }
 
 }  // namespace

@@ -73,10 +73,10 @@ TEST(Backprop, Relu) {
 
 TEST(Backprop, Softmax1Cat) {
   auto [input_gradients, parameter_gradients] =
-      ComputeGradients(Softmax<float, 1, std::string>({"a"}), {1}, {1});
+      ComputeGradients(Categories<float, std::string, 1>({"a"}), {1}, {1});
   EXPECT_THAT(
       std::vector(std::begin(input_gradients), std::end(input_gradients)),
-      ::testing::ElementsAre(0));
+      ::testing::ElementsAre(1));
   EXPECT_THAT(std::vector(std::begin(parameter_gradients),
                           std::end(parameter_gradients)),
               ::testing::IsEmpty());
@@ -84,15 +84,13 @@ TEST(Backprop, Softmax1Cat) {
 
 TEST(Backprop, Softmax2Cat) {
   auto [input_gradients, parameter_gradients] =
-      ComputeGradients(Softmax<float, 3, std::string>({"a", "b", "c"}),
+      ComputeGradients(Categories<float, std::string, 3>({"a", "b", "c"}),
                        {1, 2, 3}, {.1, .75, -.5});
   // Used PyTorch to confirm the expected values. Don't question them!
   EXPECT_THAT(
       std::vector(std::begin(input_gradients), std::end(input_gradients)),
-      ::testing::ElementsAre(0.0216137357, 0.217825755, -0.239439458));
-  EXPECT_THAT(std::vector(std::begin(parameter_gradients),
-                          std::end(parameter_gradients)),
-              ::testing::IsEmpty());
+      ::testing::ElementsAre(1, 2, 3));
+  EXPECT_EQ(parameter_gradients.size(), 0);
 }
 
 }  // namespace

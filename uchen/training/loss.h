@@ -33,14 +33,17 @@ struct SquaredLoss {
 struct CrossEntropy {
   template <concepts::Arithmetic V, typename Cat, size_t S,
             std::equality_comparable_with<Cat> Arg>
-  float operator()(const SoftmaxResult<V, Cat, S>& y, const Arg& y_hat) {
+  float operator()(const CategoricalResult<V, Cat, S>& y, const Arg& y_hat) {
+    size_t i = -1;
     // SSE instructions for vector multiplication are cool, but brute force here
     // is more efficient.
     for (const auto& [category, weight] : y.MatchDetails()) {
+      ++i;
       if (category == y_hat) {
+        V v = y.Softmax()[i];
         // Weight should never be zero. But is there truly anyone we can trust
         // in this world?
-        return -std::log(weight == 0 ? std::numeric_limits<V>::min() : weight);
+        return -std::log(v == 0 ? std::numeric_limits<V>::min() : v);
       }
     }
     DLOG(FATAL) << "No matching category in softmax result " << y;
@@ -48,16 +51,17 @@ struct CrossEntropy {
 
   template <concepts::Arithmetic V, typename Cat, size_t S,
             std::equality_comparable_with<Cat> Arg>
-  std::valarray<float> gradient(const SoftmaxResult<V, Cat, S>& y,
+  std::valarray<float> gradient(const CategoricalResult<V, Cat, S>& y,
                                 const Arg& y_hat) {
-    std::valarray<float> result{0, S};
-    size_t i = 0;
-    for (const auto& [category, weight] : y.MatchDetails()) {
-      result[i++] = (category == y_hat ? 1 : 0) - (1 / weight);
-    }
-    return result;
-    // return (y_hat.array() - y.array()) /
-    //        NonZero(y_hat.array() * (1 - y_hat.array()));
+    // std::valarray<float> result(S);
+    // size_t i = 0;
+    // auto softmax = Softmax(y);
+    // for (const auto& [category, weight] : y.MatchDetails()) {
+    //   result[i++] = weight - (category == y_hat ? 1.f : 0);
+    // }
+    std::valarray<V> one_hot(V{0}, S);
+    one_hot[y.IndexOf(y_hat)] = 1;
+    return y.Softmax() - one_hot;
   }
 };
 
