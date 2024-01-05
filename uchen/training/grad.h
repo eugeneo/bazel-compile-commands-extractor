@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <limits>
 #include <memory>
+#include <random>
 #include <type_traits>
 #include <utility>
 #include <valarray>
@@ -171,7 +172,9 @@ class GradientDescent {
     for (size_t i = 0; i < sample.size(); ++i) {
       sample[i] = i;
     }
-    std::random_shuffle(sample.begin(), sample.end());
+    std::random_device rd;
+    std::mt19937 g(rd());
+    std::shuffle(sample.begin(), sample.end(), g);
     for (int ind : sample) {
       const auto& [input, target] = data_set_[ind];
       internal::GradientBuilder recorder;
@@ -191,7 +194,7 @@ class GradientDescent {
       }
     }
     if (batch != 0) {
-      std::valarray r = parameter_gradients / batch;
+      std::valarray<float> r = parameter_gradients / batch;
       model_->SetParameters(model_->GetParameters() +
                             (parameter_gradients / batch) * learning_rate_);
       return loss / batch;

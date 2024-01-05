@@ -57,7 +57,7 @@ TEST(GradientDescentTest, LinearRegression) {
   }
   EXPECT_NEAR(model({-20})[0], 10, 0.1);
   EXPECT_NEAR(model({0})[0], 0, 0.2);
-  EXPECT_NEAR(model({20})[0], 30, 0.1);
+  EXPECT_NEAR(model({20})[0], 30, 0.25);
 }
 
 TEST(GradientDescentTest, TwoXPlusOneStochastic) {

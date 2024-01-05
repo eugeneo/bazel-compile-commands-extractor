@@ -145,7 +145,7 @@ class CategoricalResult {
   Vector<V, S> raw_weights() const { return weights_; }
 
   std::valarray<V> Softmax() const {
-    std::valarray exps = std::exp(weights_.array());
+    std::valarray<float> exps = std::exp(weights_.array());
     return (exps / exps.sum());
   }
 
