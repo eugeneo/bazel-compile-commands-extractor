@@ -19,9 +19,9 @@ http_archive(
 # Bazel Skylib.
 http_archive(
     name = "bazel_skylib",  # 2023-05-31T19:24:07Z
-    sha256 = "57aac84d14e659cfc8c91d400b62a127b16a8a330cc5745c8ac70a3227b5d3cf",
-    strip_prefix = "bazel-skylib-1a1ee6c2308fc474ddb57c24e0aa82c58c11de1b",
-    urls = ["https://github.com/bazelbuild/bazel-skylib/archive/1a1ee6c2308fc474ddb57c24e0aa82c58c11de1b.zip"],
+    sha256 = "39d2545e45872672b284e96c4b97ff3766ce6b5ecebbb432ffed48b3095a9e9a",
+    strip_prefix = "bazel-skylib-60241d2e06edf1f2e5846fd7340572bcab8ee84a",
+    urls = ["https://github.com/bazelbuild/bazel-skylib/archive/60241d2e06edf1f2e5846fd7340572bcab8ee84a.zip"],
 )
 
 http_archive(
