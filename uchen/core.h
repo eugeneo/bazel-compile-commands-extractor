@@ -56,6 +56,12 @@ class Vector {
 
   const std::valarray<V>& array() const { return values_; }
 
+  template <size_t Elements>
+  void Assign(size_t pos, const Vector<V, Elements>& vector) {
+    DCHECK_LE(pos + Elements, C);
+    values_[std::slice(pos, Elements, 1)] = vector.array();
+  }
+
  private:
   std::valarray<V> values_;
 };
