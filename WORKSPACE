@@ -26,9 +26,9 @@ http_archive(
 
 http_archive(
     name = "com_google_googletest",
-    sha256 = "4599154210502714ad841821b9d086431816e5c8bfae90872e43305cc0f12eb2",
-    strip_prefix = "googletest-dddb219c3eb96d7f9200f09b0a381f016e6b4562",
-    urls = ["https://github.com/google/googletest/archive/dddb219c3eb96d7f9200f09b0a381f016e6b4562.zip"],
+    sha256 = "85d9fc60ca4aefde67274bcd79fa41deef0de1011b6ecf6fd89c922b602f1c90",
+    strip_prefix = "googletest-7c07a863693b0c831f80473f7c6905d7e458682c",
+    urls = ["https://github.com/google/googletest/archive/7c07a863693b0c831f80473f7c6905d7e458682c.zip"],
 )
 
 http_archive(
