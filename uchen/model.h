@@ -25,7 +25,7 @@ concept InputLayer =
       typename M::output_t;
       { M::parameter_count } -> std::convertible_to<size_t>;
       {
-        static_cast<const M>(m)(std::declval<typename M::input_t>())
+        m(std::declval<typename M::input_t>())
         } -> std::convertible_to<typename M::output_t>;
     };
 }  // namespace concepts
@@ -89,7 +89,7 @@ class Model {
 
   constexpr explicit Model() = default;
 
-  constexpr explicit Model(const std::tuple<Ls...>& layers)
+  constexpr explicit Model(std::tuple<Ls...> layers)
       : layers_(std::move(layers)) {}
 
   auto operator()(typename L<0>::input_t&& input) const {

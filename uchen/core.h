@@ -19,11 +19,13 @@ template <typename V>
 concept Arithmetic = std::is_arithmetic_v<V>;
 }
 
-template <concepts::Arithmetic V, size_t C>
+template <typename V, size_t C>
   requires(C > 0)  // Might need to be dropped. I just like this check.
 class Vector {
  public:
   using value_type = V;
+  template <size_t T>
+  using repeated_t = Vector<V, C * T>;
   constexpr static size_t elements = C;
 
   constexpr Vector() : values_(V{0}, C) {}

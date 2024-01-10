@@ -13,29 +13,11 @@
 
 namespace uchen::input {
 
-using namespace std::string_view_literals;
-
 enum class CharacterAction { Continue, EndToken, DropToken };
 
-class CharacterProcessor {
+class SourceFileCharacters {
  public:
-  virtual ~CharacterProcessor() = default;
-  virtual CharacterAction Process(char c) = 0;
-};
-
-class SourceFileCharacters : public CharacterProcessor {
- public:
-  CharacterAction Process(char c) override {
-    TokenType next = GetCharacterTokenType(c);
-    if (next == current_type_) {
-      return CharacterAction::Continue;
-    }
-    CharacterAction action = current_type_ == TokenType::Whitespace
-                                 ? CharacterAction::DropToken
-                                 : CharacterAction::EndToken;
-    current_type_ = next;
-    return action;
-  }
+  CharacterAction operator()(char c);
 
  private:
   enum class TokenType {
@@ -48,123 +30,56 @@ class SourceFileCharacters : public CharacterProcessor {
     Unknown
   };
 
-  TokenType NextTokenType(TokenType type, char c) const {
-    TokenType next_type = GetCharacterTokenType(c);
-    if (next_type == TokenType::None) {
-      return type;
-    }
-    switch (type) {
-      case TokenType::Identifier:
-        if (next_type == TokenType::Number) {
-          return TokenType::Identifier;
-        }
-        break;
-      case TokenType::Number:
-        if (".e"sv.find(c) != std::string_view::npos) {
-          return TokenType::Number;
-        }
-        break;
-      case TokenType::Operator:
-      case TokenType::Punct:
-      case TokenType::Whitespace:
-      case TokenType::None:
-      case TokenType::Unknown:
-        break;
-    }
-    return next_type;
-  }
-
-  static TokenType GetCharacterTokenType(char c) {
-    if (std::isalpha(c) || "_"sv.find(c) != std::string_view::npos) {
-      return TokenType::Identifier;
-    }
-    if (std::isdigit(c)) {
-      return TokenType::Number;
-    }
-    if (std::isspace(c)) {
-      return TokenType::Whitespace;
-    }
-    if ("!+-*/%&|^~<>=&"sv.find(c) != std::string_view::npos) {
-      return TokenType::Operator;
-    }
-    if (".,;:?()[]{}#\"$'@\\"sv.find(c) != std::string_view::npos) {
-      return TokenType::Punct;
-    }
-    LOG(FATAL) << "Unknown character: " << c;
-    return TokenType::Unknown;
-  }
-
+  TokenType NextTokenType(TokenType type, char c) const;
+  TokenType GetCharacterTokenType(char c) const;
   TokenType current_type_ = TokenType::None;
 };
 
-// Currently this is a simple tokenizer for the source code. Will need to be
-// extended to support more file formats.
-class Tokenizer {
+class BaseTokenizer {
  public:
-  explicit Tokenizer(std::unique_ptr<CharacterProcessor> processor)
-      : processor_(std::move(processor)) {}
+  using input_t = std::string_view;
+  using output_t = std::vector<std::string_view>;
+  constexpr static size_t parameter_count = 0;
 
-  std::vector<std::string_view> Consume(std::string_view data) const {
-    std::vector<std::string_view> tokens;
-    size_t token_start = 0;
-    size_t token_length = 0;
-    for (char c : data) {
-      switch (processor_->Process(c)) {
-        case CharacterAction::Continue:
-          token_length++;
-          break;
-        case CharacterAction::EndToken:
-          if (token_length > 0) {
-            tokens.emplace_back(data.substr(token_start, token_length));
-          }
-          // Fallthrough.
-        case CharacterAction::DropToken:
-          token_start += token_length;
-          token_length = 1;
-          break;
-      }
-    }
-    if (token_length > 0) {
-      tokens.emplace_back(data.substr(token_start, token_length));
-    }
-    return tokens;
-  }
+  std::vector<std::string_view> operator()(std::string_view data);
+
+  virtual CharacterAction ProcessCharacter(char c) = 0;
+};
+
+template <typename CharacterProcessor>
+class Tokenizer : public BaseTokenizer {
+ public:
+  CharacterAction ProcessCharacter(char c) override { return characters_(c); }
 
  private:
-  std::unique_ptr<CharacterProcessor> processor_;
+  CharacterProcessor characters_;
 };
 
-template <concepts::Arithmetic V, typename Token, size_t EmbeddingSize>
-  requires(EmbeddingSize > 0)
-class TokenEmbedder {
- public:
-  virtual ~TokenEmbedder() = default;
-  virtual Vector<V, EmbeddingSize> Embed(const Token& token) = 0;
-  virtual Vector<V, EmbeddingSize> empty() = 0;
-};
-
-template <size_t TokenCount, concepts::Arithmetic V, typename Token,
-          size_t EmbeddingSize>
-  requires(EmbeddingSize > 0)
+template <size_t InputLen, typename TokenEmbedder>
+  requires(InputLen > 0)
 class Embedder {
  public:
-  explicit Embedder(
-      std::unique_ptr<TokenEmbedder<V, Token, EmbeddingSize>> token_embedder)
-      : token_embedder_(std::move(token_embedder)) {}
+  using ProviderReturn = decltype(std::declval<TokenEmbedder>().Embed(""));
+  constexpr static size_t EmbeddingSize = ProviderReturn::elements;
+  using input_t = std::vector<std::string_view>;
+  using output_t = typename ProviderReturn::template repeated_t<InputLen>;
+  constexpr static size_t parameter_count = 0;
 
-  Vector<V, TokenCount * EmbeddingSize> Embed(auto tokens) const {
-    Vector<V, TokenCount * EmbeddingSize> result;
-    for (size_t i = 0; i < TokenCount && i < tokens.size(); ++i) {
-      result.Assign(i * EmbeddingSize, token_embedder_->Embed(tokens[i]));
+  output_t operator()(const input_t& tokens) const {
+    output_t result;
+    TokenEmbedder embedder;
+    size_t i;
+    for (i = 0; i < InputLen && i < tokens.size(); ++i) {
+      result.Assign(i * EmbeddingSize, embedder.Embed(tokens[i]));
     }
-    for (size_t i = tokens.size(); i < TokenCount; ++i) {
-      result.Assign(i * EmbeddingSize, token_embedder_->empty());
+    if (i < InputLen - 1) {
+      result.Assign(i++ * EmbeddingSize, embedder.end());
+    }
+    for (; i < InputLen; ++i) {
+      result.Assign(i * EmbeddingSize, embedder.empty());
     }
     return result;
   }
-
- private:
-  std::unique_ptr<TokenEmbedder<V, Token, EmbeddingSize>> token_embedder_;
 };
 
 }  // namespace uchen::input
