@@ -44,12 +44,12 @@ benchmark_deps()
 
 http_archive(
     name = "hedron_compile_commands",
-    sha256 = "b954305209beb665c0a211fc0c8b8e363adcc932c436d09870113eceb32fbe12",
-    strip_prefix = "bazel-compile-commands-extractor-b998dcacf448fabea98b7870031cc0be80976440",
+    sha256 = "4e54e689d138462b568b9b3c4f83248eb112dc5b973ef92c190d4c8c2b0a4a9a",
+    strip_prefix = "bazel-compile-commands-extractor-ceeb5dbdefb8839a1e29cc242bc1fe755a43609c",
 
     # Replace the commit hash in both places (below) with the latest, rather than using the stale one here.
     # Even better, set up Renovate and let it do the work for you (see "Suggestion: Updates" in the README).
-    url = "https://github.com/hedronvision/bazel-compile-commands-extractor/archive/b998dcacf448fabea98b7870031cc0be80976440.tar.gz",
+    url = "https://github.com/hedronvision/bazel-compile-commands-extractor/archive/ceeb5dbdefb8839a1e29cc242bc1fe755a43609c.tar.gz",
 
     # When you first run this tool, it'll recommend a sha256 hash to put here with a message like: "DEBUG: Rule 'hedron_compile_commands' indicated that a canonical reproducible form can be obtained by modifying arguments sha256 = ..."
 )
