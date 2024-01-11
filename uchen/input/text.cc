@@ -78,12 +78,14 @@ SourceFileCharacters::TokenType SourceFileCharacters::GetCharacterTokenType(
 // class Tokenizer
 //
 
-std::vector<std::string_view> BaseTokenizer::operator()(std::string_view data) {
+std::vector<std::string_view> BaseTokenizer::operator()(
+    std::string_view data) const {
   std::vector<std::string_view> tokens;
   size_t token_start = 0;
   size_t token_length = 0;
+  auto processor = CreateProcessor();
   for (char c : data) {
-    switch (ProcessCharacter(c)) {
+    switch ((*processor)(c)) {
       case CharacterAction::Continue:
         token_length++;
         break;

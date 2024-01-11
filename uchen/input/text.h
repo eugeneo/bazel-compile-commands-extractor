@@ -3,6 +3,7 @@
 
 #include <cctype>
 #include <map>
+#include <memory>
 #include <set>
 #include <string_view>
 #include <vector>
@@ -10,12 +11,19 @@
 #include "absl/log/log.h"
 
 #include "uchen/core.h"
+#include "uchen/layers.h"
 
 namespace uchen::input {
 
 enum class CharacterAction { Continue, EndToken, DropToken };
 
-class SourceFileCharacters {
+class PerCharacterProcessor {
+ public:
+  virtual ~PerCharacterProcessor() = default;
+  virtual CharacterAction operator()(char c) = 0;
+};
+
+class SourceFileCharacters : public PerCharacterProcessor {
  public:
   CharacterAction operator()(char c);
 
@@ -41,18 +49,17 @@ class BaseTokenizer {
   using output_t = std::vector<std::string_view>;
   constexpr static size_t parameter_count = 0;
 
-  std::vector<std::string_view> operator()(std::string_view data);
+  std::vector<std::string_view> operator()(std::string_view data) const;
 
-  virtual CharacterAction ProcessCharacter(char c) = 0;
+  virtual std::unique_ptr<PerCharacterProcessor> CreateProcessor() const = 0;
 };
 
 template <typename CharacterProcessor>
 class Tokenizer : public BaseTokenizer {
  public:
-  CharacterAction ProcessCharacter(char c) override { return characters_(c); }
-
- private:
-  CharacterProcessor characters_;
+  std::unique_ptr<PerCharacterProcessor> CreateProcessor() const override {
+    return std::make_unique<CharacterProcessor>();
+  }
 };
 
 template <size_t InputLen, typename TokenEmbedder>
@@ -81,6 +88,28 @@ class Embedder {
     return result;
   }
 };
+
+namespace layers {
+
+template <size_t Tokens, typename EmbeddingsProvider>
+class CharacterClassesDesc {
+ public:
+  constexpr CharacterClassesDesc() = default;
+
+  template <typename Layer>
+  constexpr Embedder<Tokens, EmbeddingsProvider> stack(
+      const Layer& /* layer */) const {
+    return {};
+  }
+};
+
+template <size_t Tokens, typename EmbeddingsProvider>
+constexpr Layer<CharacterClassesDesc<Tokens, EmbeddingsProvider>> TokenClasses;
+
+}  // namespace layers
+
+template <typename CharacterProcessor>
+constexpr Model<Tokenizer<CharacterProcessor>> TextTokenizer;
 
 }  // namespace uchen::input
 
