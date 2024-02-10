@@ -26,14 +26,13 @@ namespace uchen::training::testing {
 namespace {
 
 TEST(SquaredLoss, Forward) {
-  auto result =
-      SquaredLoss<float>()(Vector<float, 3>({-1.5, 0, 2.5}), {0.5, 1, 2});
+  auto result = SquaredLoss()(Vector<float, 3>({-1.5, 0, 2.5}), {0.5, 1, 2});
   EXPECT_FLOAT_EQ(result, (4 + 1 + 0.25) / 3);
 }
 
 TEST(SquaredLoss, Backward) {
-  auto result = SquaredLoss<float>().gradient<float, 4>({-1.5, 0, 2.5, 0},
-                                                        {0.5, 1, 2, 0});
+  auto result =
+      SquaredLoss().gradient<float, 4>({-1.5, 0, 2.5, 0}, {0.5, 1, 2, 0});
   EXPECT_THAT(result, ::uchen::testing::EqValarray(
                           std::valarray<float>{1, 0.5, -0.25, 0}));
 }

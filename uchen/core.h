@@ -20,12 +20,24 @@ concept Arithmetic = std::is_arithmetic_v<V>;
 }
 
 template <typename V, size_t C>
+  requires(C > 0)
+class VectorSlice;
+
+template <typename V, size_t C>
+  requires(C > 0)
+class ConstVectorSlice;
+
+template <typename V, size_t C>
   requires(C > 0)  // Might need to be dropped. I just like this check.
 class Vector {
  public:
   using value_type = V;
   template <size_t T>
   using repeated_t = Vector<V, C * T>;
+  template <size_t T>
+    requires(C % T == 0)
+  using split_t = Vector<V, C / T>;
+
   constexpr static size_t elements = C;
 
   constexpr Vector() : values_(V{0}, C) {}
@@ -64,6 +76,26 @@ class Vector {
     values_[std::slice(pos, Elements, 1)] = vector.array();
   }
 
+  template <size_t Count>
+    requires(C % Count == 0)
+  std::vector<VectorSlice<V, C / Count>> split() {
+    std::vector<VectorSlice<V, C / Count>> result;
+    for (size_t i = 0; i < Count; ++i) {
+      result.emplace_back(values_[std::slice(i * (C / Count), C / Count, 1)]);
+    }
+    return result;
+  }
+
+  template <size_t Count>
+    requires(C % Count == 0)
+  std::vector<Vector<V, C / Count>> split() const {
+    std::vector<Vector<V, C / Count>> result;
+    for (size_t i = 0; i < Count; ++i) {
+      result.emplace_back(values_[std::slice(i * (C / Count), C / Count, 1)]);
+    }
+    return result;
+  }
+
  private:
   std::valarray<V> values_;
 };
@@ -96,11 +128,25 @@ auto NonZero(const V& array) {
   });
 }
 
+template <typename V, size_t C>
+  requires(C > 0)
+class VectorSlice {
+ public:
+  explicit VectorSlice(std::slice_array<V> values) : values_(values) {}
+  VectorSlice& operator=(const Vector<V, C>& other) {
+    values_ = other.array();
+    return *this;
+  }
+
+ private:
+  std::slice_array<V> values_;
+};
+
 }  // namespace uchen
 
 namespace std {
 
-template <uchen::concepts::Arithmetic T, size_t C>
+template <typename T, size_t C>
 std::ostream& operator<<(std::ostream& os, const uchen::Vector<T, C>& vector) {
   os << vector.array().size() << "[";
   for (size_t i = 0; i < C; ++i) {
@@ -113,11 +159,26 @@ std::ostream& operator<<(std::ostream& os, const uchen::Vector<T, C>& vector) {
   return os;
 }
 
-template <::uchen::concepts::Arithmetic V, size_t C>
+// _Float16 does not have std::ostream::operator<< overload.
+template <size_t C>
+std::ostream& operator<<(std::ostream& os,
+                         const uchen::Vector<_Float16, C>& vector) {
+  os << vector.array().size() << "[";
+  for (size_t i = 0; i < C; ++i) {
+    os << static_cast<float>(vector[i]);
+    if (i < C - 1) {
+      os << ", ";
+    }
+  }
+  os << "]";
+  return os;
+}
+
+template <typename V, size_t C>
 struct tuple_size<::uchen::Vector<V, C>>
     : public std::integral_constant<size_t, C> {};
 
-template <size_t I, uchen::concepts::Arithmetic V, size_t C>
+template <size_t I, typename V, size_t C>
   requires(I < C)
 struct tuple_element<I, uchen::Vector<V, C>> {
   using type = V;

@@ -30,3 +30,14 @@ cc_library(
         "@com_google_googletest//:gtest",
     ],
 )
+
+cc_test(
+    name = "utils_test",
+    srcs = ["utils.test.cc"],
+    deps = [
+        "//uchen:utils",
+        "@com_google_absl//absl/log",
+        "@com_google_absl//absl/log:initialize",
+        "@com_google_googletest//:gtest_main",
+    ],
+)

@@ -45,6 +45,8 @@ class TestLayer {
     parameters_ = parameters;
   }
 
+  std::valarray<float> GetParameters() const { return parameters_; }
+
  private:
   std::valarray<float> parameters_;
 };
@@ -83,7 +85,7 @@ TEST(ModelTest, FourLayers) {
       Model(std::make_tuple(TestInputLayer(), TestLayer<3>(), TestLayer<2>(),
                             TestLayer<4>()));
   static_assert(model.kLayers == 4);
-  EXPECT_EQ(model.all_parameters_count(), 9);
+  EXPECT_EQ(model.parameters_count(), 9);
   EXPECT_EQ(decltype(model)::L<1>::parameter_count, 3);
   EXPECT_EQ(decltype(model)::L<3>::parameter_count, 4);
 }
@@ -91,7 +93,7 @@ TEST(ModelTest, FourLayers) {
 TEST(ModelTest, Piping) {
   auto model = kTestModel | kTestLayer<3> | kTestLayer<2> | kTestLayer<4>;
   EXPECT_EQ(model.kLayers, 4);
-  EXPECT_EQ(model.all_parameters_count(), 17);
+  EXPECT_EQ(model.parameters_count(), 17);
   model.SetParameters(
       {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17});
   EXPECT_EQ(model(5), 163);
@@ -101,7 +103,7 @@ TEST(ModelTest, PipingLayers) {
   auto layers = kTestLayer<1> | kTestLayer<2>;
   auto model = kTestModel | layers | layers;
   EXPECT_EQ(model.kLayers, 5);
-  EXPECT_EQ(model.all_parameters_count(), 14);
+  EXPECT_EQ(model.parameters_count(), 14);
   model.SetParameters({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14});
   EXPECT_EQ(model(5), 115);
 }
@@ -122,7 +124,7 @@ TEST(ModelTest, Linear) {
 TEST(ModelTest, SetGetParameters) {
   auto model = layers::SimpleInput<float, 1> | layers::Linear<2> |
                layers::Relu | layers::Linear<3>;
-  EXPECT_EQ(model.all_parameters_count(), 13);
+  EXPECT_EQ(model.parameters_count(), 13);
   model.SetParameters({1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13});
   auto layers = model.layers();
   std::valarray params = std::get<1>(layers).GetParameters();
@@ -135,33 +137,6 @@ TEST(ModelTest, SetGetParameters) {
   EXPECT_THAT(
       std::vector(std::begin(params), std::end(params)),
       ::testing::ElementsAre(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13));
-}
-
-class Interceptor {
- public:
-  template <concepts::Arithmetic V>
-  void operator()(const auto& model, const std::valarray<V>& input) {
-    records_.emplace_back(input.size());
-  }
-
-  template <concepts::Arithmetic V, size_t C1>
-  void operator()(const auto& model, const Vector<V, C1>& input) {
-    records_.emplace_back(C1);
-  }
-
-  std::vector<size_t> records() const { return records_; }
-
- private:
-  std::vector<size_t> records_;
-};
-
-TEST(ModelTest, Interceptor) {
-  auto model = layers::SimpleInput<float, 2> | layers::Linear<3> |
-               layers::Linear<4> | layers::Linear<1>;
-  model.SetParameters(std::valarray<float>(2, model.all_parameters_count()));
-  Interceptor interceptor;
-  model.infer(&interceptor, {1, 2});
-  EXPECT_THAT(interceptor.records(), ::testing::ElementsAre(2, 2, 3, 4));
 }
 
 }  // namespace

@@ -14,5 +14,9 @@ cc_library(
 cc_library(
     name = "utils",
     hdrs = ["utils.h"],
+    srcs = ["utils.cc"],
     visibility = ["//visibility:public"],
+    deps = [
+        "@com_google_absl//absl/log:check",
+    ],
 )

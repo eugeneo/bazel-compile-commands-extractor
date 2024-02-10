@@ -48,7 +48,7 @@ class LinearParameters {
   std::valarray<float> parameters_;
 };
 
-template <concepts::Arithmetic V, size_t Is, size_t Outputs>
+template <typename V, size_t Is, size_t Outputs>
   requires(Is > 0 && Outputs > 0)
 class Linear {
  public:
@@ -78,6 +78,15 @@ class Linear {
 
  private:
   LinearParameters<Is, Outputs> parameters_;
+};
+
+template <typename V>
+struct PassthroughLayer {
+  using input_t = V;
+  using output_t = V;
+  constexpr static size_t parameter_count = 0;
+
+  V operator()(const V& inputs) const { return inputs; }
 };
 
 template <concepts::Arithmetic V, size_t S>
@@ -204,7 +213,7 @@ class Categories {
   std::array<Category, S> categories_;
 };
 
-template <concepts::Arithmetic V, size_t Elements>
+template <typename V, size_t Elements>
 struct InputLayer {
   using input_t = std::valarray<V>;
   using output_t = Vector<V, Elements>;
@@ -217,9 +226,60 @@ struct InputLayer {
   }
 };
 
+template <size_t Rs, typename Model>
+class MappedModel {
+ public:
+  using input_t = typename Model::input_t::template repeated_t<Rs>;
+  using output_t = typename Model::output_t::template repeated_t<Rs>;
+  constexpr static size_t parameter_count = Model::all_parameters_count();
+
+  explicit MappedModel(Model model) : model_(std::move(model)) {}
+
+  output_t operator()(const input_t& inputs) const {
+    output_t outputs;
+    auto split_inputs = inputs.template split<Rs>();
+    auto split_outputs = outputs.template split<Rs>();
+    for (size_t i = 0; i < Rs; ++i) {
+      split_outputs[i] = model_(std::move(split_inputs[i]));
+    }
+    return outputs;
+  }
+
+  void SetParameters(const std::valarray<float>& parameters) {
+    model_.SetParameters(parameters);
+  }
+
+  std::valarray<float> GetParameters() const { return model_.GetParameters(); }
+
+  Model nested() const { return model_; }
+
+ private:
+  Model model_;
+};
+
 namespace layers {
 
+template <typename V>
+constexpr Model<PassthroughLayer<V>> Passthrough;
+
 namespace descriptors {
+
+template <size_t C, typename... Ds>
+class MappedLayerDesc {
+ public:
+  constexpr explicit MappedLayerDesc(const Layer<Ds...>& model)
+      : model_(model) {}
+
+  template <typename IL>
+  constexpr auto stack(const IL& il) const {
+    auto nested =
+        Passthrough<typename IL::output_t::template split_t<C>> | model_;
+    return MappedModel<C, decltype(nested)>(std::move(nested));
+  }
+
+ private:
+  Layer<Ds...> model_;
+};
 
 template <size_t Outputs>
 struct LinearLayerDesc {
@@ -256,7 +316,14 @@ class SoftmaxLayerDesc {
 
 }  // namespace descriptors
 
-template <concepts::Arithmetic V, size_t Elements>
+template <size_t C, typename... Ds>
+constexpr Layer<descriptors::MappedLayerDesc<C, Ds...>> Mapped(
+    Layer<Ds...> model) {
+  return Layer<descriptors::MappedLayerDesc<C, Ds...>>(
+      descriptors::MappedLayerDesc<C, Ds...>(model));
+}
+
+template <typename V, size_t Elements>
 constexpr Model SimpleInput{std::make_tuple(InputLayer<V, Elements>())};
 
 template <size_t Outputs>

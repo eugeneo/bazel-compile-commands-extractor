@@ -16,60 +16,41 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "test/test_lib.h"
+#include "uchen/layers.h"
 #include "uchen/training/backprop.h"
 
 namespace uchen::training::testing {
 
-class TestModel {
- public:
-  using input_t = int;
-  using output_t = int;
-  constexpr static size_t parameter_count = 1;
-
-  int operator()(int input) const { return input * parameters_[0]; }
-
-  void SetParameters(const std::valarray<float>& parameters) {
-    parameters_ = parameters[std::slice(0, 1, 1)];
-  }
-
-  std::valarray<float> GetParameters() const { return parameters_; }
-
- private:
-  std::valarray<float> parameters_ = {0};
-};
-
-class TestLoss {
- public:
-  float operator()(int prediction, int expected) {
-    return prediction - expected;
-  }
-
-  std::valarray<float> gradient(int prediction, int expected) {
-    return {static_cast<float>(expected - prediction)};
-  }
-};
-
-Gradients ComputeGradients(const TestModel& model, int input,
-                           const std::valarray<float>& gradients) {
-  return Gradients({input * gradients[0]}, {});
-}
-
 namespace {
 
+using ::uchen::testing::EqValarray;
+
 TEST(GradTest, Grad) {
-  Model<TestModel> model;
-  GradientDescent gd(&model, TestLoss(), 0.1);
-  gd.SeedParameters(1);
-  gd.SetTrainingData({{2, 10}});
-  auto it = gd.Train(0.2, 1).begin();
-  EXPECT_EQ(*it, std::make_pair(-8.f, static_cast<size_t>(0)));
-  EXPECT_THAT(gd.ParameterValues(),
-              ::uchen::testing::EqValarray(std::valarray<float>({2.6})));
-  for (size_t i = 0; i < 5; ++i) {
-    it++;
-  }
-  EXPECT_EQ(*it, std::make_pair(-1.f, static_cast<size_t>(5)));
-  EXPECT_FLOAT_EQ(gd.ParameterValues()[0], 5.f);
+  auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;  // y = 2x + 1
+  model.SetParameters({1, 1});
+  GradientDescent gd(&model, SquaredLoss(), {{{2}, {5}}}, 1);
+  EXPECT_FLOAT_EQ(gd.Generation(0.1), 4);
+  EXPECT_THAT(model.GetParameters(),
+              EqValarray(std::valarray<float>({1.8, 1.4})));
+  EXPECT_THAT(model({2}), EqValarray(std::valarray<float>{5.f}));
+  EXPECT_FLOAT_EQ(gd.Generation(0.1), 0);
+  EXPECT_THAT(model.GetParameters(),
+              EqValarray(std::valarray<float>({1.8, 1.4})));
+}
+
+TEST(GradTest, GradientCalculator) {
+  Model m = layers::SimpleInput<_Float16, 2> | layers::Linear<3>;
+  m.SetParameters({1, 1, 1, 1, 1, 1, 1, 1, 1});
+  EXPECT_THAT(m({.5, 1.5}), ::testing::ElementsAre(3, 3, 3));
+  SquaredLoss loss_fn;
+  internal::GradientCalculator evaluator{&m};
+  auto [result, backpass] = evaluator.ForwardPass({.5f, 1.5f});
+  EXPECT_THAT(result, ::testing::ElementsAre(3, 3, 3));
+  EXPECT_FLOAT_EQ(loss_fn(result, {2, 3, 4}), 0.66650391);
+  std::valarray<float> gradients =
+      backpass(loss_fn.gradient(result, {2, 3, 4}));
+  EXPECT_THAT(std::vector(&gradients[3], &gradients[6]),
+              ::testing::ElementsAre(0, 0, 0));
 }
 
 }  // namespace

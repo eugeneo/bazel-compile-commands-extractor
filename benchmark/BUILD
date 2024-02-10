@@ -1,0 +1,11 @@
+cc_binary(
+    name = "delegation",
+    srcs = ["delegation.cc"],
+    deps = [
+        "@com_google_absl//absl/log",
+        "@com_google_absl//absl/log:check",
+        "@com_google_absl//absl/log:initialize",
+        "@com_google_absl//absl/functional:any_invocable",
+        "@com_google_benchmark//:benchmark_main",
+    ],
+)

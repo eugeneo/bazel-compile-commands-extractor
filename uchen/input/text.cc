@@ -11,10 +11,10 @@ using namespace std::string_view_literals;
 }
 
 //
-// class SourceFileCharacters
+// class SourceFileTokenizer
 //
 
-CharacterAction SourceFileCharacters::operator()(char c) {
+CharacterAction SourceFileTokenizer::operator()(char c) {
   TokenType next = GetCharacterTokenType(c);
   if (next == current_type_) {
     return CharacterAction::Continue;
@@ -26,7 +26,7 @@ CharacterAction SourceFileCharacters::operator()(char c) {
   return action;
 }
 
-SourceFileCharacters::TokenType SourceFileCharacters::NextTokenType(
+SourceFileTokenizer::TokenType SourceFileTokenizer::NextTokenType(
     TokenType type, char c) const {
   TokenType next_type = GetCharacterTokenType(c);
   if (next_type == TokenType::None) {
@@ -53,7 +53,7 @@ SourceFileCharacters::TokenType SourceFileCharacters::NextTokenType(
   return next_type;
 }
 
-SourceFileCharacters::TokenType SourceFileCharacters::GetCharacterTokenType(
+SourceFileTokenizer::TokenType SourceFileTokenizer::GetCharacterTokenType(
     char c) const {
   if (std::isalpha(c) || "_"sv.find(c) != std::string_view::npos) {
     return TokenType::Identifier;

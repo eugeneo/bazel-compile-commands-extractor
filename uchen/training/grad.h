@@ -5,12 +5,15 @@
 #include <cstddef>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <random>
+#include <span>
 #include <type_traits>
 #include <utility>
 #include <valarray>
 #include <vector>
 
+#include "absl/functional/any_invocable.h"
 #include "absl/log/log.h"
 
 #include "uchen/core.h"
@@ -21,193 +24,178 @@
 
 namespace uchen::training {
 
-namespace internal {
+class GradientDescent;
 
-class GradientBuilder {
+struct BackpropagationResult {
+  std::valarray<float> gradients;
+  float loss;
+};
+
+template <typename Layer>
+class LayerGradient {
  public:
-  template <typename L>
-  void operator()(const L& layer, const typename L::input_t& input) {
-    layer_records_.emplace_back(
-        [=](const std::valarray<float>& output_gradients) {
-          return ComputeGradients(layer, input, output_gradients);
-        });
+  explicit LayerGradient(const Layer* layer) : layer_(layer) {}
+
+  typename Layer::output_t Forward(const typename Layer::input_t& input) const {
+    return (*layer_)(input);
   }
 
-  template <typename Model>
-  std::valarray<float> GetParameterGradients(
-      Model* model, std::valarray<float> output_gradients) {
-    std::valarray<float> result(0.f, model->all_parameters_count());
-    size_t last_parameter = result.size();
-    for (auto it = layer_records_.rbegin(); it != layer_records_.rend(); ++it) {
-      auto [input_gradients, parameter_gradients] = (*it)(output_gradients);
-      output_gradients = std::move(input_gradients);
-      size_t parameter_count = parameter_gradients.size();
-      result[std::slice(last_parameter - parameter_count, parameter_count, 1)] =
-          std::move(parameter_gradients);
-      last_parameter -= parameter_count;
-    }
-    return result;
+  Gradients Backward(const typename Layer::input_t& input,
+                     const std::valarray<float>& gradients) const {
+    return ComputeGradients(*layer_, input, gradients);
   }
 
  private:
-  std::vector<
-      std::function<Gradients(const std::valarray<float>& output_gradients)>>
-      layer_records_;
+  const Layer* layer_;
+};
+
+namespace internal {
+
+std::valarray<float> BackPass(
+    std::valarray<float> output_gradients, size_t parameter_count,
+    std::span<absl::AnyInvocable<Gradients(const std::valarray<float>&)>>
+        backward_passes);
+
+template <typename Model>
+class GradientCalculator {
+ public:
+  explicit GradientCalculator(Model* model) : model_(model) {}
+
+  std::pair<typename Model::output_t, absl::AnyInvocable<std::valarray<float>(
+                                          const std::valarray<float>&)>>
+  ForwardPass(const typename Model::input_t& input) {
+    std::array<absl::AnyInvocable<Gradients(const std::valarray<float>&)>,
+               Model::kLayers>
+        backpasses;
+    auto result = EvaluateLayer<0>(input, &backpasses);
+    return std::make_pair(
+        result, [bp = std::move(backpasses)](
+                    const std::valarray<float>& gradients) mutable {
+          return BackPass(gradients, Model::all_parameters_count(), bp);
+        });
+  }
+
+ private:
+  template <size_t LI>
+  typename Model::output_t EvaluateLayer(
+      const typename Model::template L<LI>::input_t& input,
+      std::array<absl::AnyInvocable<Gradients(const std::valarray<float>&)>,
+                 Model::kLayers>* out_backpasses) {
+    LayerGradient<typename Model::template L<LI>> gradient(
+        &std::get<LI>(model_->layers()));
+    typename Model::output_t output;
+    if constexpr (LI == Model::kLayers - 1) {
+      output = gradient.Forward(input);
+    } else {
+      output = EvaluateLayer<LI + 1>(gradient.Forward(input), out_backpasses);
+    }
+    (*out_backpasses)[LI] = ([layer = std::move(gradient),
+                              input](const std::valarray<float>& gradients) {
+      return layer.Backward(input, gradients);
+    });
+    return output;
+  }
+
+  Model* model_;
+};
+
+template <typename Model, typename LossFn>
+class SpecificProcessor {
+ public:
+  SpecificProcessor(Model* model, LossFn* loss_fn,
+                    typename Model::template L<0>::input_t input,
+                    typename Model::output_t target)
+      : evaluator(model),
+        loss_fn_(loss_fn),
+        input_(std::move(input)),
+        target_(std::move(target)) {}
+
+  virtual BackpropagationResult Process() {
+    auto [result, gradient_fn] = evaluator.ForwardPass(input_);
+    auto loss_gradient = loss_fn_->gradient(result, target_);
+    return {.gradients = gradient_fn(loss_gradient),
+            .loss = (*loss_fn_)(result, target_)};
+  }
+
+ private:
+  internal::GradientCalculator<Model> evaluator;
+  LossFn* loss_fn_;
+  typename Model::template L<0>::input_t input_;
+  typename Model::output_t target_;
+};
+
+class Training {
+ public:
+  class Iterator {
+   public:
+    Iterator(int iteration, float target_loss, float learning_rate,
+             GradientDescent* gd);
+
+    bool operator==(const Iterator& rhs) const;
+    bool operator!=(const Iterator& rhs) const { return !(*this == rhs); }
+    Iterator& operator++();
+    Iterator& operator++(int) { return ++(*this); }
+    std::pair<float, size_t> value() { return *(*this); }
+    std::pair<float, size_t> operator*();
+
+   private:
+    bool needs_step_ = true;
+    int iteration_;
+    float target_loss_;
+    float learning_rate_;
+    float loss_ = std::numeric_limits<float>::max();
+    GradientDescent* gd_;
+  };
+
+  Training(float target_loss, float learning_rate, GradientDescent* gd)
+      : target_loss_(target_loss), learning_rate_(learning_rate), gd_(gd) {}
+
+  Iterator begin() const {
+    return Iterator(0, target_loss_, learning_rate_, gd_);
+  }
+  Iterator end() const {
+    return Iterator(-1, target_loss_, learning_rate_, gd_);
+  }
+
+ private:
+  float target_loss_;
+  float learning_rate_;
+  GradientDescent* gd_;
 };
 
 }  // namespace internal
 
-template <typename Model, typename LossFn>
 class GradientDescent {
  public:
-  class TrainingTracker {
-   public:
-    class Iterator {
-     public:
-      Iterator(int iteration, float target_loss, GradientDescent* gd,
-               size_t batch_size)
-          : iteration_(iteration),
-            target_loss_(target_loss),
-            gd_(gd),
-            batch_size_(batch_size) {}
-
-      bool operator==(const Iterator& rhs) const {
-        if (rhs.iteration_ == -1) {
-          return loss_ < target_loss_ || iteration_ == -1;
-        }
-        return iteration_ == rhs.iteration_;
-      }
-
-      bool operator!=(const Iterator& rhs) const { return !(*this == rhs); }
-
-      Iterator& operator++() {
-        if (needs_step_) {
-          // Iter
-          *(*this);
-        }
-        needs_step_ = true;
-        ++iteration_;
-        return *this;
-      }
-
-      Iterator& operator++(int) { return ++(*this); }
-
-      std::pair<float, size_t> value() { return *(*this); }
-
-      std::pair<float, size_t> operator*() {
-        if (needs_step_) {
-          loss_ = gd_->Step(batch_size_);
-          needs_step_ = false;
-        }
-        return std::make_pair(loss_, iteration_);
-      }
-
-     private:
-      bool needs_step_ = true;
-      int iteration_;
-      float target_loss_;
-      float loss_ = std::numeric_limits<float>::max();
-      GradientDescent* gd_;
-      size_t batch_size_ = 1;
-    };
-
-    TrainingTracker(float target_loss, GradientDescent* gd, size_t batch_size)
-        : target_loss_(target_loss), gd_(gd), batch_size_(batch_size) {}
-
-    Iterator begin() const {
-      return Iterator(0, target_loss_, gd_, batch_size_);
-    }
-    Iterator end() const {
-      return Iterator(-1, target_loss_, gd_, batch_size_);
-    }
-
-   private:
-    float target_loss_;
-    GradientDescent* gd_;
-    size_t batch_size_ = 1;
-  };
-
-  GradientDescent(Model* m, LossFn loss_fn, float learning_rate)
-      : model_(m), loss_fn_(loss_fn), learning_rate_(learning_rate) {}
-
-  void SetTrainingData(
-      std::vector<std::pair<typename Model::template L<0>::input_t,
-                            typename Model::output_t>>
-          data_set) {
+  template <typename Model, typename LossFn>
+  GradientDescent(
+      Model* m, LossFn loss_fn,
+      std::vector<std::pair<typename Model::input_t, typename Model::output_t>>
+          data_set,
+      size_t batch_size)
+      : model_(m) {
     DCHECK_EQ(data_set.empty(), false);
-    data_set_ = std::move(data_set);
-  }
-
-  void SeedParameters(float value) {
-    model_->SetParameters(std::valarray(value, model_->all_parameters_count()));
-  }
-  void SeedParameters(const std::valarray<float>& seed) {
-    model_->SetParameters(seed);
-  }
-  void SeedParameters(const std::function<float()>& seed) {
-    std::valarray<float> parameters(0.f, model_->all_parameters_count());
-    for (size_t i = 0; i < parameters.size(); ++i) {
-      parameters[i] = seed();
+    std::vector<absl::AnyInvocable<BackpropagationResult()>> processors;
+    for (const auto& [input, target] : data_set) {
+      processors.emplace_back([=, input = input, target = target]() mutable {
+        internal::SpecificProcessor<Model, LossFn> processor(m, &loss_fn, input,
+                                                             target);
+        return processor.Process();
+      });
     }
-    model_->SetParameters(parameters);
+    processors_ = utils::SplitInBatches(std::move(processors), batch_size);
   }
 
-  std::valarray<float> ParameterValues() const {
-    return model_->GetParameters();
+  internal::Training Train(float target_loss, float learning_rate) {
+    return {target_loss, learning_rate, this};
   }
 
-  TrainingTracker Train(float target_loss, size_t batch_size) {
-    return TrainingTracker(target_loss, this, batch_size);
-  }
+  float Generation(float learning_rate);
 
  private:
-  float Step(size_t batch_size) {
-    DCHECK_EQ(data_set_.empty(), false);
-    std::valarray<float> parameter_gradients(0.f,
-                                             model_->all_parameters_count());
-    size_t batch = 0;
-    float loss = 0;
-    float last_loss = 0;
-    std::vector<int> sample(data_set_.size());
-    for (size_t i = 0; i < sample.size(); ++i) {
-      sample[i] = i;
-    }
-    std::random_device rd;
-    std::mt19937 g(rd());
-    std::shuffle(sample.begin(), sample.end(), g);
-    for (int ind : sample) {
-      const auto& [input, target] = data_set_[ind];
-      internal::GradientBuilder recorder;
-      auto output = model_->infer(&recorder, input);
-      loss += loss_fn_(output, target);
-      auto gradient = loss_fn_.gradient(output, target);
-      auto temp = recorder.GetParameterGradients(model_, gradient);
-      parameter_gradients += temp;
-      ++batch;
-      if (batch_size > 0 && batch == batch_size) {
-        model_->SetParameters(model_->GetParameters() +
-                              (parameter_gradients / batch) * learning_rate_);
-        parameter_gradients = 0;
-        batch = 0;
-        last_loss = loss / batch_size;
-        loss = 0;
-      }
-    }
-    if (batch != 0) {
-      std::valarray<float> r = parameter_gradients / batch;
-      model_->SetParameters(model_->GetParameters() +
-                            (parameter_gradients / batch) * learning_rate_);
-      return loss / batch;
-    }
-    return last_loss;
-  }
-
-  Model* model_;
-  LossFn loss_fn_;
-  float learning_rate_;
-  std::vector<std::pair<typename Model::template L<0>::input_t,
-                        typename Model::output_t>>
-      data_set_;
+  BaseModel* model_;
+  std::vector<std::vector<absl::AnyInvocable<BackpropagationResult()>>>
+      processors_;
 };
 
 }  // namespace uchen::training

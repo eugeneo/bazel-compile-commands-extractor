@@ -5,6 +5,8 @@
 #include <concepts>
 #include <cstddef>
 #include <limits>
+#include <memory>
+#include <type_traits>
 #include <valarray>
 
 #include "absl/log/log.h"
@@ -16,22 +18,33 @@
 
 namespace uchen {
 
-template <concepts::Arithmetic T>
 struct SquaredLoss {
-  template <concepts::Arithmetic T1, size_t C>
-  float operator()(const Vector<T1, C>& y, const Vector<T1, C>& y_hat) {
-    return pow(y.array() - y_hat.array(), 2).sum() / y.size();
+  template <typename T, size_t C>
+  float operator()(const Vector<T, C>& y, const Vector<T, C>& y_hat) const {
+    auto diff = y.array() - y_hat.array();
+    // std::pow is not defined for _Float16. This is fine.
+    return (diff * diff).sum() / y.size();
   }
 
-  template <concepts::Arithmetic T1, size_t C>
-  std::valarray<T1> gradient(const Vector<T1, C>& y,
-                             const Vector<T1, C>& y_hat) {
-    return (y_hat.array() - y.array()) * 2.f / C;
+  template <typename T, size_t C>
+  std::valarray<float> gradient(const Vector<T, C>& y,
+                                const Vector<T, C>& y_hat) const {
+    auto result = (y_hat.array() - y.array()) * 2.f / C;
+    // _Float16...
+    if constexpr (!std::is_arithmetic_v<T>) {
+      std::valarray<float> output(0.f, C);
+      for (size_t i = 0; i < C; ++i) {
+        output[i] = result[i];
+      }
+      return output;
+    } else {
+      return result;
+    }
   }
 };
 
 struct CrossEntropy {
-  template <concepts::Arithmetic V, typename Cat, size_t S,
+  template <typename V, typename Cat, size_t S,
             std::equality_comparable_with<Cat> Arg>
   float operator()(const CategoricalResult<V, Cat, S>& y, const Arg& y_hat) {
     size_t i = -1;
@@ -47,9 +60,10 @@ struct CrossEntropy {
       }
     }
     DLOG(FATAL) << "No matching category in softmax result " << y;
+    return 0.f;
   }
 
-  template <concepts::Arithmetic V, typename Cat, size_t S,
+  template <typename V, typename Cat, size_t S,
             std::equality_comparable_with<Cat> Arg>
   std::valarray<float> gradient(const CategoricalResult<V, Cat, S>& y,
                                 const Arg& y_hat) {

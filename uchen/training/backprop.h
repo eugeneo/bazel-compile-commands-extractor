@@ -7,22 +7,40 @@
 #include <valarray>
 #include <vector>
 
+#include "absl/log/log.h"
+
 #include "uchen/core.h"
 #include "uchen/layers.h"
 #include "uchen/model.h"
 
 namespace uchen::training {
 
+namespace internal {
+
+template <concepts::Arithmetic V>
+auto MultiplyWithFloat16Fix(const std::valarray<float>& a,
+                            const std::valarray<V>& b) {
+  return a * b;
+}
+
+// Can't cast _Float16 to float, so we need to do this.
+inline std::valarray<float> MultiplyWithFloat16Fix(
+    const std::valarray<float>& a, const std::valarray<_Float16>& b) {
+  std::valarray<float> b_float(b.size());
+  for (size_t i = 0; i < b.size(); ++i) {
+    b_float[i] = static_cast<float>(b[i]);
+  }
+  return a * b_float;
+}
+
+}  // namespace internal
+
 class Gradients {
  public:
   Gradients(const std::valarray<float>& parameter_gradients,
             const std::valarray<float>& input_gradients)
       : parameter_gradients_(parameter_gradients),
-        input_gradients_(input_gradients) {
-    // LOG(INFO) << "Create";
-  }
-
-  // ~Gradients() { LOG(INFO) << "Destroyed"; }
+        input_gradients_(input_gradients) {}
 
   std::valarray<float> parameter_gradients() const {
     return parameter_gradients_;
@@ -45,10 +63,10 @@ std::valarray<float> get(const Gradients& gradients) {
   }
 }
 
-template <concepts::Arithmetic V, size_t Inputs, size_t Outputs>
+template <typename V, size_t Inputs, size_t Outputs>
 std::valarray<float> LinearParameterGradients(
     const Vector<V, Inputs>& inputs, const std::valarray<float>& gradients) {
-  DCHECK_EQ(gradients.size(), Outputs);
+  DCHECK_EQ(gradients.size(), Outputs) << gradients;
   std::valarray<float> parameter_gradients((Inputs + 1) * Outputs);
   parameter_gradients[std::slice(Inputs, Outputs, Inputs + 1)] = gradients;
   for (size_t output = 0; output < Outputs; ++output) {
@@ -59,22 +77,23 @@ std::valarray<float> LinearParameterGradients(
     for (size_t input = 0; input < Inputs; ++input) {
       std::valarray<float> g =
           gradients[std::slice(output, gradients.size() / Outputs, Outputs)];
-      std::valarray<float> is =
+      std::valarray<V> is =
           inputs[std::slice(input, inputs.size() / Inputs, Inputs)];
-      parameter_gradients[input + output * (Inputs + 1)] = (g * is).sum();
+      parameter_gradients[input + output * (Inputs + 1)] =
+          internal::MultiplyWithFloat16Fix(g, is).sum();
     }
   }
   return parameter_gradients;
 }
 
-template <concepts::Arithmetic V, size_t Inputs, size_t Outputs>
-static std::valarray<V> LinearInputGradients(
+template <size_t Inputs, size_t Outputs>
+static std::valarray<float> LinearInputGradients(
     const std::valarray<float>& parameters,
-    const std::valarray<V>& output_gradients) {
+    const std::valarray<float>& output_gradients) {
   DCHECK_GT(output_gradients.size(), 0);
   DCHECK_EQ(output_gradients.size() % Outputs, 0);
   size_t batches = output_gradients.size() / Outputs;
-  std::valarray<V> input_gradients(batches * Inputs);
+  std::valarray<float> input_gradients(batches * Inputs);
   for (size_t input = 0; input < Inputs; ++input) {
     for (size_t output = 0; output < Outputs; ++output) {
       input_gradients[std::slice(input, batches, Inputs)] +=
@@ -85,17 +104,17 @@ static std::valarray<V> LinearInputGradients(
   return input_gradients;
 }
 
-template <concepts::Arithmetic V, size_t Inputs, size_t Outputs>
+template <typename V, size_t Inputs, size_t Outputs>
 Gradients ComputeGradients(const Linear<V, Inputs, Outputs>& layer,
                            const Vector<V, Inputs>& inputs,
                            const std::valarray<float>& output_gradients) {
   return {
       LinearParameterGradients<V, Inputs, Outputs>(inputs, output_gradients),
-      LinearInputGradients<V, Inputs, Outputs>(layer.GetParameters(),
-                                               output_gradients)};
+      LinearInputGradients<Inputs, Outputs>(layer.GetParameters(),
+                                            output_gradients)};
 }
 
-template <concepts::Arithmetic V, size_t S>
+template <typename V, size_t S>
 Gradients ComputeGradients(const Relu<V, S>& layer, const Vector<V, S>& inputs,
                            const std::valarray<float>& output_gradients) {
   return {{}, inputs.array().apply([](const V& input) {
@@ -103,14 +122,14 @@ Gradients ComputeGradients(const Relu<V, S>& layer, const Vector<V, S>& inputs,
           }) * output_gradients};
 }
 
-template <concepts::Arithmetic V, size_t Count>
+template <typename V, size_t Count>
 Gradients ComputeGradients(const InputLayer<V, Count>& layer,
                            const std::valarray<V>& inputs,
                            const std::valarray<float>& output_gradients) {
-  return {{}, inputs.apply([](const V& input) { return V(1); })};
+  return {{}, output_gradients};
 }
 
-template <concepts::Arithmetic V, typename Category, size_t S>
+template <typename V, typename Category, size_t S>
 Gradients ComputeGradients(const Categories<V, Category, S>& layer,
                            const Vector<V, S>& inputs,
                            const std::valarray<float>& output_gradients) {

@@ -1,8 +1,10 @@
 #include <array>
+#include <cctype>
 #include <cstddef>
 #include <memory>
 #include <string_view>
 #include <tuple>
+#include <valarray>
 #include <vector>
 
 #include <gmock/gmock.h>
@@ -12,61 +14,49 @@
 #include "absl/log/initialize.h"
 #include "absl/log/log.h"
 
+#include "gmock/gmock.h"
 #include "uchen/core.h"
 #include "uchen/input/text.h"
+#include "uchen/layers.h"
 #include "uchen/model.h"
 
 namespace uchen::input {
 
 namespace {
 
-template <typename V, size_t TokenLen>
-class SourceFileChars {
- public:
-  static constexpr size_t Classes = 100;
-  using Embedding = Vector<V, Classes * TokenLen>;
-
-  Embedding Embed(std::string_view token) {
-    Embedding result;
-    return result;
+TEST(TextE2ETest, TokenizerLayer) {
+  auto model1 = layers::TextTokenizer<SourceFileTokenizer>;
+  EXPECT_THAT(
+      model1("int main() { return 0; }"),
+      testing::ElementsAre("int", "main", "()", "{", "return", "0", ";", "}"));
+  auto model2 =
+      model1 | layers::TokenEncoder<10, SourceFileTokenEncoder<float, 5>>;
+  auto encoded = model2("int main() { return 0; }");
+  EXPECT_EQ(encoded.size(), 3200);
+  std::set<size_t> non_zeroes = {44,   113,  183,  192,  368,  420,  492,  561,
+                                 576,  651,  716,  768,  992,  1024, 1333, 1384,
+                                 1463, 1528, 1536, 1603, 1664, 1940, 1984, 2274,
+                                 2304, 2561, 2880, 2944, 3008, 3072, 3136};
+  for (size_t i = 0; i < encoded.size(); ++i) {
+    EXPECT_EQ(encoded[i], non_zeroes.find(i) == non_zeroes.end() ? 0 : 1)
+        << "i = " << i;
   }
+}
 
-  Embedding empty() {
-    Embedding result;
-    for (size_t i = 0; i < TokenLen; ++i) {
-      result[i * Classes] = 1;
-    }
-    return result;
+TEST(TextE2ETest, TokenizerToOnehot) {
+  auto model = layers::TextTokenizer<SourceFileTokenizer> |
+               layers::TokenEncoder<10, SourceFileTokenEncoder<float, 5>> |
+               ::uchen::layers::Linear<2>;
+  EXPECT_EQ(model.parameters_count(), 6402);
+  std::valarray<float> parameters(6402);
+  for (size_t i = 0; i < parameters.size(); ++i) {
+    parameters[i] = i;
   }
-
-  Embedding end() {
-    Embedding result;
-    result[1] = 1;
-    return result;
-  }
-
- private:
-  size_t CharacterCode(int c) {
-    if (c < 0 || c > 127) {
-      return 2;
-    }
-  }
-};
-
-TEST(TextE2ETest, AllTheWayToEmbeddings) {
-    auto model = TextTokenizer<SourceFileCharacters> |
-                 layers::TokenClasses<5, SourceFileChars<_Float16, 5>>;
-    auto embeddings = model("aaaaa bb cccccc");
-    std::set<size_t> ones = {1501, 2000, 2100, 2200, 2300, 2400};
-    for (size_t i = 0; i < embeddings.size(); ++i) {
-      EXPECT_EQ(embeddings[i], ones.find(i) == ones.end() ? 0 : 1) << i;
-    }
-
-    for (char i = 0; i < 127; i++) {
-      LOG(INFO) << "\'" << i << "\'"
-                << " " << static_cast<int>(i);
-    }
-    ASSERT_FALSE(true);
+  parameters /= parameters.size();
+  model.SetParameters(parameters);
+  auto encoded = model("int main() { return 0; }");
+  EXPECT_FLOAT_EQ(encoded[0], 7.3280225);
+  EXPECT_FLOAT_EQ(encoded[1], 23.328026);
 }
 
 }  // namespace

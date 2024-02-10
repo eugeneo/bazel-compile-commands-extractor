@@ -253,7 +253,7 @@ TokensHistogram GetFileTokensHistogram(
   std::ifstream file(entry.path());
   std::string data;
   TokensHistogram histogram;
-  Tokenizer<SourceFileCharacters> tokenizer;
+  Tokenizer<SourceFileTokenizer> tokenizer;
   while (std::getline(file, data)) {
     for (const auto& token : tokenizer(data)) {
       if (token.empty() || !std::isalpha(token[0])) {
@@ -336,14 +336,14 @@ TEST(TokenizerTest, DISABLED_CppTokens) {
 }  // namespace testing
 
 TEST(TokenizerTest, TokenizeLine1) {
-  Tokenizer<SourceFileCharacters> tokenizer;
+  Tokenizer<SourceFileTokenizer> tokenizer;
   auto result = tokenizer("int main() { return 0; }");
   EXPECT_THAT(result, ::testing::ElementsAre("int", "main", "()", "{", "return",
                                              "0", ";", "}"));
 }
 
 TEST(TokenizerTest, TokenizeInclude) {
-  Tokenizer<SourceFileCharacters> tokenizer;
+  Tokenizer<SourceFileTokenizer> tokenizer;
   EXPECT_THAT(tokenizer("#include"), ::testing::ElementsAre("#", "include"));
 }
 

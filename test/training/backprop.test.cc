@@ -2,8 +2,10 @@
 
 #include <array>
 #include <cstddef>
+#include <iterator>
 #include <span>
 #include <string>
+#include <tuple>
 #include <type_traits>
 #include <valarray>
 #include <vector>
@@ -17,9 +19,32 @@
 #include "gtest/gtest.h"
 #include "uchen/core.h"
 #include "uchen/layers.h"
+#include "uchen/model.h"
+#include "uchen/training/grad.h"
+#include "uchen/training/loss.h"
 #include "uchen/utils.h"
 
-namespace uchen::training::testing {
+namespace uchen::training {
+
+template <size_t Rs, typename NM>
+class LayerGradient<MappedModel<Rs, NM>> {
+ public:
+  explicit LayerGradient(const MappedModel<Rs, NM>* layer) : layer_(layer) {}
+
+  auto Forward(const typename MappedModel<Rs, NM>::input_t& input) const {
+    return (*layer_)(input);
+  }
+
+  Gradients Backward(const typename MappedModel<Rs, NM>::input_t& input,
+                     const std::valarray<float>& gradients) const {
+    return {{}, {}};
+  }
+
+ private:
+  const MappedModel<Rs, NM>* layer_;
+};
+
+namespace testing {
 
 namespace {
 
@@ -93,8 +118,24 @@ TEST(Backprop, Softmax2Cat) {
   EXPECT_EQ(parameter_gradients.size(), 0);
 }
 
+TEST(Backprop, DISABLED_MappedLayer2x2) {
+  auto model =
+      MakeModel(std::make_tuple(MappedModel<2, Model<Linear<float, 2, 1>>>{
+          Model<Linear<float, 2, 1>>()}));
+  EXPECT_EQ(model.parameters_count(), 3);
+  model.SetParameters({1, 1, 1});
+  EXPECT_THAT(model({1, 2, 2, 1}), ::testing::ElementsAre(4, 4));
+  // SquaredLoss loss_fn;
+  internal::GradientCalculator calculator(&model);
+  // auto [gradients, loss] = calculator.Evaluate({1, 2, 2, 1}, {3, 5});
+  // EXPECT_FLOAT_EQ(loss, 1);
+  // EXPECT_THAT(std::vector(std::begin(gradients), std::end(gradients)),
+  //             ::testing::ElementsAre(1, 1, 1));
+}
+
 }  // namespace
-}  // namespace uchen::training::testing
+}  // namespace testing
+}  // namespace uchen::training
 
 int main() {
   absl::InitializeLog();

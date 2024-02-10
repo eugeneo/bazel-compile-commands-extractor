@@ -17,13 +17,13 @@ namespace uchen::input {
 
 enum class CharacterAction { Continue, EndToken, DropToken };
 
-class PerCharacterProcessor {
+class ByCharacterTokenizer {
  public:
-  virtual ~PerCharacterProcessor() = default;
+  virtual ~ByCharacterTokenizer() = default;
   virtual CharacterAction operator()(char c) = 0;
 };
 
-class SourceFileCharacters : public PerCharacterProcessor {
+class SourceFileTokenizer : public ByCharacterTokenizer {
  public:
   CharacterAction operator()(char c);
 
@@ -51,20 +51,20 @@ class BaseTokenizer {
 
   std::vector<std::string_view> operator()(std::string_view data) const;
 
-  virtual std::unique_ptr<PerCharacterProcessor> CreateProcessor() const = 0;
+  virtual std::unique_ptr<ByCharacterTokenizer> CreateProcessor() const = 0;
 };
 
 template <typename CharacterProcessor>
 class Tokenizer : public BaseTokenizer {
  public:
-  std::unique_ptr<PerCharacterProcessor> CreateProcessor() const override {
+  std::unique_ptr<ByCharacterTokenizer> CreateProcessor() const override {
     return std::make_unique<CharacterProcessor>();
   }
 };
 
 template <size_t InputLen, typename TokenEmbedder>
   requires(InputLen > 0)
-class Embedder {
+class Encoder {
  public:
   using ProviderReturn = decltype(std::declval<TokenEmbedder>().Embed(""));
   constexpr static size_t EmbeddingSize = ProviderReturn::elements;
@@ -89,27 +89,85 @@ class Embedder {
   }
 };
 
+template <typename V, size_t TokenLen>
+class SourceFileTokenEncoder {
+ public:
+  static constexpr size_t Classes = 64;
+  using Embedding = Vector<V, Classes * TokenLen>;
+
+  Embedding Embed(std::string_view token) {
+    Embedding result;
+    size_t i = 0;
+    for (; i < std::min(TokenLen - 1, token.size()); ++i) {
+      result[i * Classes + CharacterCode(token[i])] = 1;
+    }
+    result[std::min(TokenLen - 1, token.size()) * Classes] = 1;
+    return result;
+  }
+
+  Embedding empty() {
+    Embedding result;
+    for (size_t i = 0; i < TokenLen; ++i) {
+      result[i * Classes] = 1;
+    }
+    return result;
+  }
+
+  Embedding end() {
+    Embedding result;
+    result[1] = 1;
+    return result;
+  }
+
+ private:
+  static size_t CharacterCode(int c) {
+    // 0: eof, 1: unknown, 2: whitespace, 3: digit, 4 - 36: symbol,
+    // 37 - 63: letter
+    if (std::isblank(c)) {
+      return 2;
+    } else if (c < 0x20) {
+      return 1;
+    } else if (c < '0') {
+      return c - 29;
+    } else if (c <= '9') {
+      return 3;
+    } else if (c < 'A') {
+      return c - 39;
+    } else if (c <= 'Z') {
+      return c - 29;
+    } else if (c < 'a') {
+      return c - 65;
+    } else if (c <= 'z') {
+      return c - 61;
+    } else if (c < 127) {
+      return c - 91;
+    } else {
+      return 1;
+    }
+  }
+};
+
 namespace layers {
 
 template <size_t Tokens, typename EmbeddingsProvider>
-class CharacterClassesDesc {
+class TokenEncoderDesc {
  public:
-  constexpr CharacterClassesDesc() = default;
+  constexpr TokenEncoderDesc() = default;
 
   template <typename Layer>
-  constexpr Embedder<Tokens, EmbeddingsProvider> stack(
+  constexpr Encoder<Tokens, EmbeddingsProvider> stack(
       const Layer& /* layer */) const {
     return {};
   }
 };
 
-template <size_t Tokens, typename EmbeddingsProvider>
-constexpr Layer<CharacterClassesDesc<Tokens, EmbeddingsProvider>> TokenClasses;
-
-}  // namespace layers
+template <size_t Tokens, typename PerTokenEncoder>
+constexpr Layer<TokenEncoderDesc<Tokens, PerTokenEncoder>> TokenEncoder;
 
 template <typename CharacterProcessor>
 constexpr Model<Tokenizer<CharacterProcessor>> TextTokenizer;
+
+}  // namespace layers
 
 }  // namespace uchen::input
 

@@ -34,17 +34,6 @@ cc_test(
 )
 
 cc_test(
-    name = "gradient_builder_test",
-    srcs = ["gradient_builder.test.cc"],
-    deps = [
-        "//uchen/training",
-        "@com_google_absl//absl/log",
-        "@com_google_absl//absl/log:initialize",
-        "@com_google_googletest//:gtest_main",
-    ],
-)
-
-cc_test(
     name = "loss_test",
     srcs = ["loss.test.cc"],
     deps = [
