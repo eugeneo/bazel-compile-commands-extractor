@@ -89,7 +89,7 @@ struct PassthroughLayer {
   V operator()(const V& inputs) const { return inputs; }
 };
 
-template <concepts::Arithmetic V, size_t S>
+template <typename V, size_t S>
 struct Relu {
   using input_t = Vector<V, S>;
   using output_t = input_t;
@@ -231,6 +231,7 @@ class MappedModel {
  public:
   using input_t = typename Model::input_t::template repeated_t<Rs>;
   using output_t = typename Model::output_t::template repeated_t<Rs>;
+  using model_t = Model;
   constexpr static size_t parameter_count = Model::all_parameters_count();
 
   explicit MappedModel(Model model) : model_(std::move(model)) {}
@@ -251,7 +252,7 @@ class MappedModel {
 
   std::valarray<float> GetParameters() const { return model_.GetParameters(); }
 
-  Model nested() const { return model_; }
+  const Model& model() const { return model_; }
 
  private:
   Model model_;

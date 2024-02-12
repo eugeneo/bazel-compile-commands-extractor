@@ -44,7 +44,9 @@ class Vector {
 
   constexpr Vector(const V& v) : values_(v, C){};
 
-  constexpr Vector(std::initializer_list<V> init) : values_(init) {}
+  constexpr Vector(std::initializer_list<V> init) : values_(init) {
+    DCHECK_EQ(init.size(), C);
+  }
 
   constexpr explicit Vector(const std::valarray<V>& values) : values_(values) {}
 
@@ -77,7 +79,7 @@ class Vector {
   }
 
   template <size_t Count>
-    requires(C % Count == 0)
+    requires(C % Count == 0 && Count > 0)
   std::vector<VectorSlice<V, C / Count>> split() {
     std::vector<VectorSlice<V, C / Count>> result;
     for (size_t i = 0; i < Count; ++i) {
@@ -87,7 +89,7 @@ class Vector {
   }
 
   template <size_t Count>
-    requires(C % Count == 0)
+    requires(C % Count == 0 && Count > 0)
   std::vector<Vector<V, C / Count>> split() const {
     std::vector<Vector<V, C / Count>> result;
     for (size_t i = 0; i < Count; ++i) {

@@ -26,11 +26,6 @@ namespace uchen::training {
 
 class GradientDescent;
 
-struct BackpropagationResult {
-  std::valarray<float> gradients;
-  float loss;
-};
-
 template <typename Layer>
 class LayerGradient {
  public:
@@ -51,78 +46,10 @@ class LayerGradient {
 
 namespace internal {
 
-std::valarray<float> BackPass(
+Gradients BackPass(
     std::valarray<float> output_gradients, size_t parameter_count,
     std::span<absl::AnyInvocable<Gradients(const std::valarray<float>&)>>
         backward_passes);
-
-template <typename Model>
-class GradientCalculator {
- public:
-  explicit GradientCalculator(Model* model) : model_(model) {}
-
-  std::pair<typename Model::output_t, absl::AnyInvocable<std::valarray<float>(
-                                          const std::valarray<float>&)>>
-  ForwardPass(const typename Model::input_t& input) {
-    std::array<absl::AnyInvocable<Gradients(const std::valarray<float>&)>,
-               Model::kLayers>
-        backpasses;
-    auto result = EvaluateLayer<0>(input, &backpasses);
-    return std::make_pair(
-        result, [bp = std::move(backpasses)](
-                    const std::valarray<float>& gradients) mutable {
-          return BackPass(gradients, Model::all_parameters_count(), bp);
-        });
-  }
-
- private:
-  template <size_t LI>
-  typename Model::output_t EvaluateLayer(
-      const typename Model::template L<LI>::input_t& input,
-      std::array<absl::AnyInvocable<Gradients(const std::valarray<float>&)>,
-                 Model::kLayers>* out_backpasses) {
-    LayerGradient<typename Model::template L<LI>> gradient(
-        &std::get<LI>(model_->layers()));
-    typename Model::output_t output;
-    if constexpr (LI == Model::kLayers - 1) {
-      output = gradient.Forward(input);
-    } else {
-      output = EvaluateLayer<LI + 1>(gradient.Forward(input), out_backpasses);
-    }
-    (*out_backpasses)[LI] = ([layer = std::move(gradient),
-                              input](const std::valarray<float>& gradients) {
-      return layer.Backward(input, gradients);
-    });
-    return output;
-  }
-
-  Model* model_;
-};
-
-template <typename Model, typename LossFn>
-class SpecificProcessor {
- public:
-  SpecificProcessor(Model* model, LossFn* loss_fn,
-                    typename Model::template L<0>::input_t input,
-                    typename Model::output_t target)
-      : evaluator(model),
-        loss_fn_(loss_fn),
-        input_(std::move(input)),
-        target_(std::move(target)) {}
-
-  virtual BackpropagationResult Process() {
-    auto [result, gradient_fn] = evaluator.ForwardPass(input_);
-    auto loss_gradient = loss_fn_->gradient(result, target_);
-    return {.gradients = gradient_fn(loss_gradient),
-            .loss = (*loss_fn_)(result, target_)};
-  }
-
- private:
-  internal::GradientCalculator<Model> evaluator;
-  LossFn* loss_fn_;
-  typename Model::template L<0>::input_t input_;
-  typename Model::output_t target_;
-};
 
 class Training {
  public:
@@ -165,22 +92,72 @@ class Training {
 
 }  // namespace internal
 
+template <typename Model>
+class ModelGradientCalculator {
+ public:
+  using calculator_t =
+      absl::AnyInvocable<Gradients(const std::valarray<float>&)>;
+
+  explicit ModelGradientCalculator(const Model* model) : model_(model) {}
+
+  std::pair<typename Model::output_t, calculator_t> ForwardPass(
+      const typename Model::input_t& input) {
+    std::array<absl::AnyInvocable<Gradients(const std::valarray<float>&)>,
+               Model::kLayers>
+        backpasses;
+    auto result = EvaluateLayer<0>(input, &backpasses);
+    return std::make_pair(result,
+                          [bp = std::move(backpasses)](
+                              const std::valarray<float>& gradients) mutable {
+                            return internal::BackPass(
+                                gradients, Model::all_parameters_count(), bp);
+                          });
+  }
+
+ private:
+  template <size_t LI>
+  typename Model::output_t EvaluateLayer(
+      const typename Model::template L<LI>::input_t& input,
+      std::array<absl::AnyInvocable<Gradients(const std::valarray<float>&)>,
+                 Model::kLayers>* out_backpasses) {
+    LayerGradient<typename Model::template L<LI>> gradient(
+        &std::get<LI>(model_->layers()));
+    typename Model::output_t output;
+    if constexpr (LI == Model::kLayers - 1) {
+      output = gradient.Forward(input);
+    } else {
+      output = EvaluateLayer<LI + 1>(gradient.Forward(input), out_backpasses);
+    }
+    (*out_backpasses)[LI] = ([layer = std::move(gradient),
+                              input](const std::valarray<float>& gradients) {
+      return layer.Backward(input, gradients);
+    });
+    return output;
+  }
+
+  const Model* model_;
+};
+
 class GradientDescent {
  public:
   template <typename Model, typename LossFn>
   GradientDescent(
-      Model* m, LossFn loss_fn,
+      Model* model, LossFn* loss_fn,
       std::vector<std::pair<typename Model::input_t, typename Model::output_t>>
           data_set,
       size_t batch_size)
-      : model_(m) {
+      : model_(model) {
     DCHECK_EQ(data_set.empty(), false);
     std::vector<absl::AnyInvocable<BackpropagationResult()>> processors;
     for (const auto& [input, target] : data_set) {
       processors.emplace_back([=, input = input, target = target]() mutable {
-        internal::SpecificProcessor<Model, LossFn> processor(m, &loss_fn, input,
-                                                             target);
-        return processor.Process();
+        ModelGradientCalculator<Model> evaluator(model);
+        auto [result, gradient_fn] = evaluator.ForwardPass(input);
+        auto loss_gradient = loss_fn->gradient(result, target);
+        return BackpropagationResult{
+            .gradients = gradient_fn(loss_gradient).parameter_gradients,
+            .loss = (*loss_fn)(result, target),
+        };
       });
     }
     processors_ = utils::SplitInBatches(std::move(processors), batch_size);
@@ -193,6 +170,10 @@ class GradientDescent {
   float Generation(float learning_rate);
 
  private:
+  struct BackpropagationResult {
+    std::valarray<float> gradients;
+    float loss;
+  };
   BaseModel* model_;
   std::vector<std::vector<absl::AnyInvocable<BackpropagationResult()>>>
       processors_;

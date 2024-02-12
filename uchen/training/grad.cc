@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <vector>
 
+#include "uchen/training/backprop.h"
+
 namespace uchen::training {
 namespace internal {
 
@@ -37,7 +39,7 @@ std::pair<float, size_t> Training::Iterator::operator*() {
   return std::make_pair(loss_, iteration_);
 }
 
-std::valarray<float> BackPass(
+Gradients BackPass(
     std::valarray<float> output_gradients, size_t parameter_count,
     std::span<absl::AnyInvocable<Gradients(const std::valarray<float>&)>>
         backward_passes) {
@@ -45,12 +47,13 @@ std::valarray<float> BackPass(
   std::valarray<float> parameter_gradients(0.f, parameter_count);
   for (auto it = backward_passes.rbegin(); it != backward_passes.rend(); ++it) {
     Gradients gradients = (*it)(output_gradients);
-    output_gradients = gradients.input_gradients();
-    last -= gradients.parameter_gradients().size();
-    parameter_gradients[std::slice{last, gradients.parameter_gradients().size(),
-                                   1}] = gradients.parameter_gradients();
+    output_gradients = gradients.input_gradients;
+    last -= gradients.parameter_gradients.size();
+    parameter_gradients[std::slice{last, gradients.parameter_gradients.size(),
+                                   1}] = gradients.parameter_gradients;
   }
-  return parameter_gradients;
+  return {.input_gradients = output_gradients,
+          .parameter_gradients = parameter_gradients};
 }
 
 }  // namespace internal
@@ -58,18 +61,17 @@ std::valarray<float> BackPass(
 float GradientDescent::Generation(float learning_rate) {
   DCHECK_EQ(processors_.empty(), false);
   float last_loss = 0;
-  for (decltype(processors_)::iterator pit = processors_.begin();
-       pit != processors_.end(); pit++) {
+  for (auto& batch : processors_) {
     std::valarray<float> parameter_gradients(0.f, model_->parameters_count());
     float loss = 0;
-    for (auto it = pit->begin(); it != pit->end(); it++) {
-      const auto [gradients, l] = (*it)();
+    for (auto& pass : batch) {
+      const auto [gradients, l] = pass();
       loss += l;
       parameter_gradients += gradients;
     }
     model_->SetParameters(model_->GetParameters() +
-                          (parameter_gradients * learning_rate / pit->size()));
-    last_loss = loss / pit->size();
+                          (parameter_gradients * learning_rate / batch.size()));
+    last_loss = loss / batch.size();
   }
   return last_loss;
 }

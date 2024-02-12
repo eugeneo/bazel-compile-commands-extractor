@@ -35,42 +35,19 @@ inline std::valarray<float> MultiplyWithFloat16Fix(
 
 }  // namespace internal
 
-class Gradients {
- public:
-  Gradients(const std::valarray<float>& parameter_gradients,
-            const std::valarray<float>& input_gradients)
-      : parameter_gradients_(parameter_gradients),
-        input_gradients_(input_gradients) {}
-
-  std::valarray<float> parameter_gradients() const {
-    return parameter_gradients_;
-  }
-
-  std::valarray<float> input_gradients() const { return input_gradients_; }
-
- private:
-  std::valarray<float> parameter_gradients_;
-  std::valarray<float> input_gradients_;
+struct Gradients {
+  std::valarray<float> input_gradients;
+  std::valarray<float> parameter_gradients;
 };
-
-template <size_t I>
-  requires(I == 0 || I == 1)
-std::valarray<float> get(const Gradients& gradients) {
-  if constexpr (I == 0) {
-    return gradients.input_gradients();
-  } else {
-    return gradients.parameter_gradients();
-  }
-}
 
 template <typename V, size_t Inputs, size_t Outputs>
 std::valarray<float> LinearParameterGradients(
     const Vector<V, Inputs>& inputs, const std::valarray<float>& gradients) {
   DCHECK_EQ(gradients.size(), Outputs) << gradients;
   std::valarray<float> parameter_gradients((Inputs + 1) * Outputs);
+  // Biases
   parameter_gradients[std::slice(Inputs, Outputs, Inputs + 1)] = gradients;
   for (size_t output = 0; output < Outputs; ++output) {
-    // Biases
     parameter_gradients[output * (Inputs + 1) + Inputs] =
         gradients[std::slice(output, gradients.size() / Outputs, Outputs)]
             .sum();
@@ -108,32 +85,42 @@ template <typename V, size_t Inputs, size_t Outputs>
 Gradients ComputeGradients(const Linear<V, Inputs, Outputs>& layer,
                            const Vector<V, Inputs>& inputs,
                            const std::valarray<float>& output_gradients) {
-  return {
-      LinearParameterGradients<V, Inputs, Outputs>(inputs, output_gradients),
-      LinearInputGradients<Inputs, Outputs>(layer.GetParameters(),
-                                            output_gradients)};
+  return {.input_gradients = LinearInputGradients<Inputs, Outputs>(
+              layer.GetParameters(), output_gradients),
+          .parameter_gradients = LinearParameterGradients<V, Inputs, Outputs>(
+              inputs, output_gradients)};
 }
 
 template <typename V, size_t S>
 Gradients ComputeGradients(const Relu<V, S>& layer, const Vector<V, S>& inputs,
-                           const std::valarray<float>& output_gradients) {
-  return {{}, inputs.array().apply([](const V& input) {
-            return input > 0 ? 1.f : 0;
-          }) * output_gradients};
+                           std::valarray<float> output_gradients) {
+  for (size_t i = 0; i < S; ++i) {
+    if (inputs[i] <= 0) {
+      output_gradients[i] = 0;
+    }
+  }
+  return {.input_gradients = std::move(output_gradients),
+          .parameter_gradients = {}};
 }
 
 template <typename V, size_t Count>
 Gradients ComputeGradients(const InputLayer<V, Count>& layer,
                            const std::valarray<V>& inputs,
                            const std::valarray<float>& output_gradients) {
-  return {{}, output_gradients};
+  return {.input_gradients = output_gradients, .parameter_gradients = {}};
+}
+
+template <typename V>
+Gradients ComputeGradients(const PassthroughLayer<V>& layer, const V& inputs,
+                           const std::valarray<float>& output_gradients) {
+  return {.input_gradients = output_gradients, .parameter_gradients = {}};
 }
 
 template <typename V, typename Category, size_t S>
 Gradients ComputeGradients(const Categories<V, Category, S>& layer,
                            const Vector<V, S>& inputs,
                            const std::valarray<float>& output_gradients) {
-  return {{}, inputs.array()};
+  return {.input_gradients = inputs.array(), .parameter_gradients = {}};
 }
 
 }  // namespace uchen::training
@@ -142,14 +129,6 @@ namespace std {
 std::ostream& operator<<(std::ostream& os,
                          const uchen::training::Gradients& gradients);
 
-template <>
-struct tuple_size<uchen::training::Gradients>
-    : public std::integral_constant<size_t, 2> {};
-
-template <size_t I>
-struct tuple_element<I, uchen::training::Gradients> {
-  using type = std::valarray<float>;
-};
 }  // namespace std
 
 #endif  // UCHEN_BACKPROP_H_

@@ -2,6 +2,7 @@ cc_test(
     name = "backprop_test",
     srcs = ["backprop.test.cc"],
     deps = [
+        "//test:test_lib",
         "//uchen:runtime",
         "//uchen/training",
         "@com_google_absl//absl/log",

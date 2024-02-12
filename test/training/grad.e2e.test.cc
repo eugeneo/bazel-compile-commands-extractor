@@ -48,7 +48,8 @@ TEST(GradientDescentTest, LinearRegression) {
   std::random_device rd;
   std::default_random_engine re(rd());
   std::uniform_real_distribution<float> dist(-10, 10);
-  GradientDescent gd(&model, SquaredLoss(), inputs, 1);
+  SquaredLoss loss_fn;
+  GradientDescent gd(&model, &loss_fn, inputs, 1);
   for (auto [loss, iteration] : gd.Train(0.0001, 0.0001)) {
     ASSERT_FALSE(std::isnan(loss));
     ASSERT_LT(iteration, 500);
@@ -60,7 +61,8 @@ TEST(GradientDescentTest, LinearRegression) {
 
 TEST(GradientDescentTest, TwoXPlusOneStochastic) {
   auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;
-  GradientDescent gd(&model, SquaredLoss(), {{{-2}, {-3}}, {{2}, {5}}}, 2);
+  SquaredLoss loss_fn;
+  GradientDescent gd(&model, &loss_fn, {{{-2}, {-3}}, {{2}, {5}}}, 2);
   for (auto [loss, iteration] : gd.Train(0.001, 0.01)) {
     ASSERT_LT(iteration, 500);
     ASSERT_FALSE(std::isnan(loss));
@@ -75,8 +77,9 @@ TEST(GradientDescentTest, TwoXPlusOneStochastic) {
 
 TEST(GradientDescentTest, TwentyMinus5x) {
   auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;
+  SquaredLoss loss_fn;
   GradientDescent gd(
-      &model, SquaredLoss(),
+      &model, &loss_fn,
       {{{-20}, {120}}, {{-10}, {70}}, {{2}, {10}}, {{0}, {20}}, {{10}, {-30}}},
       1);
   for (auto [loss, iteration] : gd.Train(0.001, 0.0075)) {
