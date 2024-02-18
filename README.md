@@ -1,3 +1,3 @@
-# Core of the Uchen
+# Core of the Uchen.ML
 
 Gradient descent and such.
