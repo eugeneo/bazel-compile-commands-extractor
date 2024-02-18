@@ -15,26 +15,6 @@
 
 namespace uchen::training {
 
-namespace internal {
-
-template <concepts::Arithmetic V>
-auto MultiplyWithFloat16Fix(const std::valarray<float>& a,
-                            const std::valarray<V>& b) {
-  return a * b;
-}
-
-// Can't cast _Float16 to float, so we need to do this.
-inline std::valarray<float> MultiplyWithFloat16Fix(
-    const std::valarray<float>& a, const std::valarray<_Float16>& b) {
-  std::valarray<float> b_float(b.size());
-  for (size_t i = 0; i < b.size(); ++i) {
-    b_float[i] = static_cast<float>(b[i]);
-  }
-  return a * b_float;
-}
-
-}  // namespace internal
-
 struct Gradients {
   std::valarray<float> input_gradients;
   std::valarray<float> parameter_gradients;
@@ -65,7 +45,7 @@ std::valarray<float> LinearParameterGradients(
 
 template <size_t Inputs, size_t Outputs>
 static std::valarray<float> LinearInputGradients(
-    const std::valarray<float>& parameters,
+    const Parameters<(Inputs + 1) * Outputs>& parameters,
     const std::valarray<float>& output_gradients) {
   DCHECK_GT(output_gradients.size(), 0);
   DCHECK_EQ(output_gradients.size() % Outputs, 0);
@@ -83,16 +63,19 @@ static std::valarray<float> LinearInputGradients(
 
 template <typename V, size_t Inputs, size_t Outputs>
 Gradients ComputeGradients(const Linear<V, Inputs, Outputs>& layer,
+                           const Parameters<(Inputs + 1) * Outputs>& parameters,
                            const Vector<V, Inputs>& inputs,
                            const std::valarray<float>& output_gradients) {
   return {.input_gradients = LinearInputGradients<Inputs, Outputs>(
-              layer.GetParameters(), output_gradients),
+              parameters, output_gradients),
           .parameter_gradients = LinearParameterGradients<V, Inputs, Outputs>(
               inputs, output_gradients)};
 }
 
 template <typename V, size_t S>
-Gradients ComputeGradients(const Relu<V, S>& layer, const Vector<V, S>& inputs,
+Gradients ComputeGradients(const Relu<V, S>& layer,
+                           const Parameters<0>& /* parameters */,
+                           const Vector<V, S>& inputs,
                            std::valarray<float> output_gradients) {
   for (size_t i = 0; i < S; ++i) {
     if (inputs[i] <= 0) {
@@ -105,19 +88,22 @@ Gradients ComputeGradients(const Relu<V, S>& layer, const Vector<V, S>& inputs,
 
 template <typename V, size_t Count>
 Gradients ComputeGradients(const InputLayer<V, Count>& layer,
+                           const Parameters<0>& parameters,
                            const std::valarray<V>& inputs,
                            const std::valarray<float>& output_gradients) {
   return {.input_gradients = output_gradients, .parameter_gradients = {}};
 }
 
 template <typename V>
-Gradients ComputeGradients(const PassthroughLayer<V>& layer, const V& inputs,
+Gradients ComputeGradients(const PassthroughLayer<V>& layer,
+                           const Parameters<0>& parameters, const V& inputs,
                            const std::valarray<float>& output_gradients) {
   return {.input_gradients = output_gradients, .parameter_gradients = {}};
 }
 
 template <typename V, typename Category, size_t S>
 Gradients ComputeGradients(const Categories<V, Category, S>& layer,
+                           const Parameters<0>& parameters,
                            const Vector<V, S>& inputs,
                            const std::valarray<float>& output_gradients) {
   return {.input_gradients = inputs.array(), .parameter_gradients = {}};

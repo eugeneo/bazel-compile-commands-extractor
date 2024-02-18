@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 
+#include <cstddef>
 #include <tuple>
 #include <type_traits>
 #include <utility>
@@ -23,9 +24,6 @@ concept InputLayer = requires(M m) {
                        typename M::input_t;
                        typename M::output_t;
                        { M::parameter_count } -> std::convertible_to<size_t>;
-                       {
-                         m(std::declval<typename M::input_t>())
-                         } -> std::convertible_to<typename M::output_t>;
                      };
 
 }  // namespace concepts
@@ -67,16 +65,8 @@ constexpr Model<Ls...> MakeModel(const std::tuple<Ls...>& layers) {
   return Model<Ls...>(layers);
 }
 
-class BaseModel {
- public:
-  virtual ~BaseModel() = default;
-  virtual size_t parameters_count() const = 0;
-  virtual std::valarray<float> GetParameters() const = 0;
-  virtual void SetParameters(const std::valarray<float>& parameters) = 0;
-};
-
 template <concepts::InputLayer... Ls>
-class Model : public BaseModel {
+class Model {
  public:
   using layers_t = std::tuple<Ls...>;
   template <size_t I>
@@ -90,8 +80,18 @@ class Model : public BaseModel {
   constexpr explicit Model(std::tuple<Ls...> layers)
       : layers_(std::move(layers)) {}
 
-  auto operator()(const typename Model::input_t& input) const {
-    return infer_layer<0>(input);
+  template <size_t Ind = 0>
+  static constexpr size_t all_parameters_count() {
+    if constexpr (Ind == sizeof...(Ls) - 1) {
+      return L<Ind>::parameter_count;
+    } else {
+      return L<Ind>::parameter_count + all_parameters_count<Ind + 1>();
+    }
+  }
+
+  auto operator()(const typename Model::input_t& input,
+                  const ModelParameters<Model>& parameters) const {
+    return infer_layer<0>(input, parameters);
   }
 
   template <typename... Ls2>
@@ -102,68 +102,24 @@ class Model : public BaseModel {
     return MakeModel(std::tuple_cat(layers_, new_layers));
   }
 
-  size_t parameters_count() const override { return all_parameters_count(); }
-
-  template <size_t Ind = 0>
-  static constexpr size_t all_parameters_count() {
-    if constexpr (Ind == sizeof...(Ls) - 1) {
-      return L<Ind>::parameter_count;
-    } else {
-      return L<Ind>::parameter_count + all_parameters_count<Ind + 1>();
-    }
-  }
-
   constexpr const std::tuple<Ls...>& layers() const { return layers_; }
 
-  void SetParameters(const std::valarray<float>& parameters) override {
-    SetLayerParameters<0>(parameters, 0);
-  }
-
-  std::valarray<float> GetParameters() const override {
-    std::valarray<float> parameters(0.f, all_parameters_count());
-    GetLayerParameters<0>(&parameters, 0);
-    return parameters;
+  template <size_t Ind>
+  constexpr auto& layer() const {
+    return std::get<Ind>(layers_);
   }
 
  private:
   template <size_t Ind>
-  auto infer_layer(const typename L<Ind>::input_t& input) const {
-    const auto& layer = std::get<Ind>(layers_);
-    auto result = layer(input);
+  auto infer_layer(const typename L<Ind>::input_t& input,
+                   const ModelParameters<Model>& parameters) const {
     if constexpr (Ind < sizeof...(Ls) - 1) {
-      return infer_layer<Ind + 1>(result);
+      return infer_layer<Ind + 1>(
+          call_layer<Ind>(input, parameters.template layer_parameters<Ind>()),
+          parameters);
     } else {
-      return result;
-    }
-  }
-
-  template <size_t Ind>
-  void SetLayerParameters(const std::valarray<float>& parameters,
-                          size_t start) {
-    if constexpr (Ind < sizeof...(Ls)) {
-      constexpr size_t parameter_count =
-          std::tuple_element_t<Ind, decltype(layers_)>::parameter_count;
-      size_t next_start = start + parameter_count;
-      if constexpr (parameter_count > 0) {
-        DCHECK_LE(next_start, parameters.size());
-        std::get<Ind>(layers_).SetParameters(
-            parameters[std::slice(start, parameter_count, 1)]);
-      }
-      SetLayerParameters<Ind + 1>(parameters, next_start);
-    }
-  }
-
-  template <size_t Ind>
-  void GetLayerParameters(std::valarray<float>* parameters,
-                          size_t first) const {
-    if constexpr (Ind < sizeof...(Ls)) {
-      constexpr size_t parameter_count =
-          std::tuple_element_t<Ind, decltype(layers_)>::parameter_count;
-      if constexpr (parameter_count > 0) {
-        (*parameters)[std::slice(first, parameter_count, 1)] =
-            std::get<Ind>(layers_).GetParameters();
-      }
-      GetLayerParameters<Ind + 1>(parameters, first + parameter_count);
+      return call_layer<Ind>(input,
+                             parameters.template layer_parameters<Ind>());
     }
   }
 
@@ -176,6 +132,17 @@ class Model : public BaseModel {
     } else {
       return std::tuple_cat(std::make_tuple(layer),
                             StackLayers<Ind + 1>(layer, ls));
+    }
+  }
+
+  template <size_t Ind>
+  auto call_layer(const typename L<Ind>::input_t& input,
+                  const Parameters<L<Ind>::parameter_count>& parameters) const {
+    const auto& layer = std::get<Ind>(layers_);
+    if constexpr (L<Ind>::parameter_count > 0) {
+      return layer(input, parameters);
+    } else {
+      return layer(input);
     }
   }
 

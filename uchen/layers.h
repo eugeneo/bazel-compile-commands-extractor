@@ -17,36 +17,9 @@
 
 #include "uchen/core.h"
 #include "uchen/model.h"
+#include "uchen/utils.h"
 
 namespace uchen {
-
-template <size_t Inputs, size_t Outputs>
-  requires(Inputs > 0 && Outputs > 0)
-class LinearParameters {
- public:
-  LinearParameters() : parameters_(0.f, (Inputs + 1) * Outputs) {}
-
-  float weight(size_t output, size_t input) const {
-    DCHECK_LT(output, Outputs);
-    DCHECK_LE(input, Inputs);
-    return parameters_[output * (Inputs + 1) + input];
-  }
-
-  float bias(size_t output) const {
-    DCHECK_LT(output, Outputs);
-    return weight(output, Inputs);
-  }
-
-  void SetParameterValues(std::valarray<float> parameters) {
-    DCHECK_EQ(parameters.size(), (Inputs + 1) * Outputs);
-    parameters_ = parameters;
-  }
-
-  std::valarray<float> values() const { return parameters_; }
-
- private:
-  std::valarray<float> parameters_;
-};
 
 template <typename V, size_t Is, size_t Outputs>
   requires(Is > 0 && Outputs > 0)
@@ -56,28 +29,19 @@ class Linear {
   using output_t = Vector<V, Outputs>;
   constexpr static size_t parameter_count = (Is + 1) * Outputs;
 
-  Vector<V, Outputs> operator()(const Vector<V, Is>& inputs) const {
+  Vector<V, Outputs> operator()(
+      const Vector<V, Is>& inputs,
+      const Parameters<parameter_count>& parameters) const {
     Vector<V, Outputs> outputs;
     for (size_t output = 0; output < Outputs; ++output) {
-      std::slice output_ind(output, 1, Outputs);
-      outputs[output_ind] = parameters_.bias(output);
-      for (size_t input = 0; input < Is; ++input) {
-        std::slice input_ind(input, 1, Is);
-        outputs[output_ind] +=
-            inputs[input_ind] * parameters_.weight(output, input);
-      }
+      outputs[output] =
+          parameters[output * (Is + 1) + Is] +
+          internal::MultiplyWithFloat16Fix(
+              parameters[std::slice(output * (Is + 1), Is, 1)], inputs.array())
+              .sum();
     }
     return outputs;
   }
-
-  void SetParameters(const std::valarray<float>& parameters) {
-    parameters_.SetParameterValues(parameters);
-  }
-
-  std::valarray<float> GetParameters() const { return parameters_.values(); }
-
- private:
-  LinearParameters<Is, Outputs> parameters_;
 };
 
 template <typename V>
@@ -236,21 +200,17 @@ class MappedModel {
 
   explicit MappedModel(Model model) : model_(std::move(model)) {}
 
-  output_t operator()(const input_t& inputs) const {
+  output_t operator()(const input_t& inputs,
+                      const Parameters<parameter_count>& parameters) const {
     output_t outputs;
     auto split_inputs = inputs.template split<Rs>();
     auto split_outputs = outputs.template split<Rs>();
     for (size_t i = 0; i < Rs; ++i) {
-      split_outputs[i] = model_(std::move(split_inputs[i]));
+      split_outputs[i] = model_(std::move(split_inputs[i]),
+                                ModelParameters(&model_, parameters));
     }
     return outputs;
   }
-
-  void SetParameters(const std::valarray<float>& parameters) {
-    model_.SetParameters(parameters);
-  }
-
-  std::valarray<float> GetParameters() const { return model_.GetParameters(); }
 
   const Model& model() const { return model_; }
 

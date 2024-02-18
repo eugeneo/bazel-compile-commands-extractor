@@ -1,43 +1,14 @@
 #include "uchen/training/grad.h"
 
 #include <algorithm>
+#include <utility>
 #include <vector>
 
+#include "uchen/core.h"
 #include "uchen/training/backprop.h"
 
 namespace uchen::training {
 namespace internal {
-
-Training::Iterator::Iterator(int iteration, float target_loss,
-                             float learning_rate, GradientDescent* gd)
-    : iteration_(iteration),
-      target_loss_(target_loss),
-      learning_rate_(learning_rate),
-      gd_(gd) {}
-
-bool Training::Iterator::operator==(const Iterator& rhs) const {
-  if (rhs.iteration_ == -1) {
-    return loss_ < target_loss_ || iteration_ == -1;
-  }
-  return iteration_ == rhs.iteration_;
-}
-
-Training::Iterator& Training::Iterator::operator++() {
-  if (needs_step_) {
-    *(*this);
-  }
-  needs_step_ = true;
-  ++iteration_;
-  return *this;
-}
-
-std::pair<float, size_t> Training::Iterator::operator*() {
-  if (needs_step_) {
-    loss_ = gd_->Generation(learning_rate_);
-    needs_step_ = false;
-  }
-  return std::make_pair(loss_, iteration_);
-}
 
 Gradients BackPass(
     std::valarray<float> output_gradients, size_t parameter_count,
@@ -58,22 +29,23 @@ Gradients BackPass(
 
 }  // namespace internal
 
-float GradientDescent::Generation(float learning_rate) {
+std::pair<std::valarray<float>, float> GradientDescent::Generation(
+    const std::valarray<float>* parameters, float learning_rate) {
   DCHECK_EQ(processors_.empty(), false);
   float last_loss = 0;
+  std::valarray<float> updated_parameters = *parameters;
   for (auto& batch : processors_) {
-    std::valarray<float> parameter_gradients(0.f, model_->parameters_count());
+    std::valarray<float> batch_gradients(0.f, parameter_count_);
     float loss = 0;
     for (auto& pass : batch) {
-      const auto [gradients, l] = pass();
+      const auto [gradients, l] = pass(parameters);
       loss += l;
-      parameter_gradients += gradients;
+      batch_gradients += gradients * learning_rate;
     }
-    model_->SetParameters(model_->GetParameters() +
-                          (parameter_gradients * learning_rate / batch.size()));
+    updated_parameters += batch_gradients / batch.size();
     last_loss = loss / batch.size();
   }
-  return last_loss;
+  return std::make_pair(updated_parameters, last_loss);
 }
 
 }  // namespace uchen::training

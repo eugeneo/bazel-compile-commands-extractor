@@ -1,7 +1,20 @@
 cc_test(
+    name = "core_test",
+    srcs = ["core.test.cc"],
+    deps = [
+        ":test_lib",
+        "//uchen:runtime",
+        "@com_google_absl//absl/log",
+        "@com_google_absl//absl/log:initialize",
+        "@com_google_googletest//:gtest_main",
+    ],
+)
+
+cc_test(
     name = "layers_test",
     srcs = ["layers.test.cc"],
     deps = [
+        ":test_lib",
         "//uchen:runtime",
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/log:initialize",
@@ -13,6 +26,7 @@ cc_test(
     name = "model_test",
     srcs = ["model.test.cc"],
     deps = [
+        ":test_lib",
         "//uchen:runtime",
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/log:initialize",

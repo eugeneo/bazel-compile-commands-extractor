@@ -26,12 +26,14 @@ namespace {
 
 TEST(TextE2ETest, TokenizerLayer) {
   auto model1 = layers::TextTokenizer<SourceFileTokenizer>;
+  ModelParameters parameters(&model1, nullptr);
   EXPECT_THAT(
-      model1("int main() { return 0; }"),
+      model1("int main() { return 0; }", parameters),
       testing::ElementsAre("int", "main", "()", "{", "return", "0", ";", "}"));
   auto model2 =
       model1 | layers::TokenEncoder<10, SourceFileTokenEncoder<float, 5>>;
-  auto encoded = model2("int main() { return 0; }");
+  ModelParameters parameters2(&model2, nullptr);
+  auto encoded = model2("int main() { return 0; }", parameters2);
   EXPECT_EQ(encoded.size(), 3200);
   std::set<size_t> non_zeroes = {44,   113,  183,  192,  368,  420,  492,  561,
                                  576,  651,  716,  768,  992,  1024, 1333, 1384,
@@ -47,14 +49,14 @@ TEST(TextE2ETest, TokenizerToOnehot) {
   auto model = layers::TextTokenizer<SourceFileTokenizer> |
                layers::TokenEncoder<10, SourceFileTokenEncoder<float, 5>> |
                ::uchen::layers::Linear<2>;
-  EXPECT_EQ(model.parameters_count(), 6402);
+  EXPECT_EQ(model.all_parameters_count(), 6402);
   std::valarray<float> parameters(6402);
   for (size_t i = 0; i < parameters.size(); ++i) {
     parameters[i] = i;
   }
   parameters /= parameters.size();
-  model.SetParameters(parameters);
-  auto encoded = model("int main() { return 0; }");
+  ModelParameters model_parameters(&model, &parameters);
+  auto encoded = model("int main() { return 0; }", model_parameters);
   EXPECT_FLOAT_EQ(encoded[0], 7.3280225);
   EXPECT_FLOAT_EQ(encoded[1], 23.328026);
 }

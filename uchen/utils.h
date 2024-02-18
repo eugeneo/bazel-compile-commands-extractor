@@ -41,7 +41,34 @@ inline std::ostream& operator<<(std::ostream& os, _Float16 v) {
 
 }  // namespace std
 
-namespace uchen::utils {
+namespace uchen {
+namespace concepts {
+
+template <typename V>
+concept Arithmetic = std::is_arithmetic_v<V>;
+
+}
+
+namespace internal {
+
+template <concepts::Arithmetic V>
+auto MultiplyWithFloat16Fix(const auto& a, const std::valarray<V>& b) {
+  return a * b;
+}
+
+// Can't cast _Float16 to float, so we need to do this.
+inline std::valarray<float> MultiplyWithFloat16Fix(
+    const auto& a, const std::valarray<_Float16>& b) {
+  std::valarray<float> b_float(b.size());
+  for (size_t i = 0; i < b.size(); ++i) {
+    b_float[i] = static_cast<float>(b[i]);
+  }
+  return a * b_float;
+}
+
+}  // namespace internal
+
+namespace utils {
 
 std::vector<size_t> ShuffledIndexes(size_t max);
 
@@ -61,7 +88,7 @@ std::vector<std::vector<T>> SplitInBatches(std::vector<T> data,
   }
   return result;
 }
-
-}  // namespace uchen::utils
+}  // namespace utils
+}  // namespace uchen
 
 #endif  // UCHEN_UTILS_CC_

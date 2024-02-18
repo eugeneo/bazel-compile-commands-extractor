@@ -11,13 +11,9 @@
 
 #include "absl/log/check.h"
 
+#include "uchen/utils.h"
+
 namespace uchen {
-
-namespace concepts {
-
-template <typename V>
-concept Arithmetic = std::is_arithmetic_v<V>;
-}
 
 template <typename V, size_t C>
   requires(C > 0)
@@ -144,6 +140,125 @@ class VectorSlice {
   std::slice_array<V> values_;
 };
 
+template <size_t Len>
+  requires(Len >= 0)
+class Parameters {
+ public:
+  using store_t = std::valarray<float>;
+  using value_type = typename store_t::value_type;
+
+  constexpr explicit Parameters(const store_t* parameters, size_t offset = 0)
+      : parameters_(parameters), offset_(offset) {
+    DCHECK_GE(parameters == nullptr ? std::numeric_limits<size_t>::max()
+                                    : parameters->size(),
+              Len + offset);
+  }
+
+  constexpr size_t size() const { return Len; }
+
+  auto begin() const { return Iterator(this, 0); }
+  auto end() const { return Iterator(this, Len); }
+
+  float operator[](size_t i) const {
+    DCHECK_NE(parameters_, nullptr);
+    DCHECK_LT(i + offset_, parameters_->size());
+    return (*parameters_)[offset_ + i];
+  }
+
+  auto operator[](std::slice i) const {
+    DCHECK_LT(i.start() + (i.size() * i.stride()) + offset_,
+              parameters_->size());
+
+    return (
+        *parameters_)[std::slice(i.start() + offset_, i.size(), i.stride())];
+  }
+
+  float sum() const {
+    return (*parameters_)[std::slice(offset_, Len, 1)].sum();
+  }
+
+  template <size_t O, size_t L = Len - O>
+    requires(O >= 0 && O + L <= Len)
+  Parameters<L> starting() const {
+    return Parameters<L>(parameters_, O + offset_);
+  }
+
+  std::valarray<float> array() const {
+    return (*parameters_)[std::slice(offset_, Len, 1)];
+  }
+
+ private:
+  class Iterator {
+   public:
+    Iterator(const Parameters* parameters, size_t offset)
+        : parameters_(parameters), offset_(offset) {}
+
+    bool operator==(const Iterator& other) const {
+      DCHECK_EQ(parameters_, other.parameters_);
+      return offset_ == other.offset_;
+    }
+
+    Iterator& operator++() {
+      ++offset_;
+      return *this;
+    }
+
+    float operator*() const { return (*parameters_)[offset_]; }
+
+   private:
+    const Parameters* parameters_;
+    size_t offset_;
+  };
+
+  const store_t* parameters_;
+  size_t offset_ = 0;
+};
+
+template <typename Model>
+class ModelParameters {
+ public:
+  using value_type = float;
+
+  // model parameter is for inference only, makes the code less crazy
+  ModelParameters(const Model* /* model */,
+                  const Parameters<Model::all_parameters_count()>& parameters)
+      : parameters_(parameters) {}
+
+  // model parameter is for inference only, makes the code less crazy
+  ModelParameters(const Model* /* model */,
+                  const std::valarray<float>* parameters)
+      : parameters_(parameters) {}
+
+  auto begin() const { return parameters_.begin(); }
+  auto end() const { return parameters_.end(); }
+
+  template <size_t LI>
+    requires(LI < Model::kLayers)
+  Parameters<Model::template L<LI>::parameter_count> layer_parameters() const {
+    if constexpr (Model::template L<LI>::parameter_count == 0) {
+      return Parameters<0>(nullptr);
+    } else {
+      return parameters_
+          .template starting<ParameterCountUpto<LI>::value,
+                             Model::template L<LI>::parameter_count>();
+    }
+  }
+
+ private:
+  template <size_t LI>
+  struct ParameterCountUpto {
+    static constexpr size_t value = Model::template L<LI - 1>::parameter_count +
+                                    ParameterCountUpto<LI - 1>::value;
+  };
+
+  template <>
+  struct ParameterCountUpto<0> {
+    static constexpr size_t value = 0;
+  };
+
+  Parameters<Model::all_parameters_count()> parameters_;
+};
+
 }  // namespace uchen
 
 namespace std {
@@ -171,6 +286,36 @@ std::ostream& operator<<(std::ostream& os,
     if (i < C - 1) {
       os << ", ";
     }
+  }
+  os << "]";
+  return os;
+}
+
+template <size_t Len>
+std::ostream& operator<<(std::ostream& os,
+                         const uchen::Parameters<Len>& parameters) {
+  os << "Parameters<" << Len << ">[";
+  for (size_t i = 0; i < Len; ++i) {
+    os << parameters[i];
+    if (i < Len - 1) {
+      os << ", ";
+    }
+  }
+  os << "]";
+  return os;
+}
+
+template <typename M>
+std::ostream& operator<<(std::ostream& os,
+                         const uchen::ModelParameters<M>& parameters) {
+  os << "ModelParameters<" << M::all_parameters_count() << ">[";
+  bool first = true;
+  for (const auto& p : parameters) {
+    if (!first) {
+      os << ", ";
+      first = false;
+    }
+    os << p;
   }
   os << "]";
   return os;
