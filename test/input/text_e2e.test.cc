@@ -26,13 +26,13 @@ namespace {
 
 TEST(TextE2ETest, TokenizerLayer) {
   auto model1 = layers::TextTokenizer<SourceFileTokenizer>;
-  ModelParameters parameters(&model1, nullptr);
+  ModelParameters parameters(&model1, {});
   EXPECT_THAT(
       model1("int main() { return 0; }", parameters),
       testing::ElementsAre("int", "main", "()", "{", "return", "0", ";", "}"));
   auto model2 =
       model1 | layers::TokenEncoder<10, SourceFileTokenEncoder<float, 5>>;
-  ModelParameters parameters2(&model2, nullptr);
+  ModelParameters parameters2(&model2, {});
   auto encoded = model2("int main() { return 0; }", parameters2);
   EXPECT_EQ(encoded.size(), 3200);
   std::set<size_t> non_zeroes = {44,   113,  183,  192,  368,  420,  492,  561,
@@ -55,7 +55,7 @@ TEST(TextE2ETest, TokenizerToOnehot) {
     parameters[i] = i;
   }
   parameters /= parameters.size();
-  ModelParameters model_parameters(&model, &parameters);
+  ModelParameters model_parameters(&model, parameters);
   auto encoded = model("int main() { return 0; }", model_parameters);
   EXPECT_FLOAT_EQ(encoded[0], 7.3280225);
   EXPECT_FLOAT_EQ(encoded[1], 23.328026);

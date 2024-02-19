@@ -3,6 +3,7 @@
 
 #include <cstddef>
 #include <iostream>
+#include <iterator>
 #include <limits>
 #include <ostream>
 #include <type_traits>
@@ -219,18 +220,24 @@ class ModelParameters {
  public:
   using value_type = float;
 
-  // model parameter is for inference only, makes the code less crazy
-  ModelParameters(const Model* /* model */,
-                  const Parameters<Model::all_parameters_count()>& parameters)
-      : parameters_(parameters) {}
+  explicit ModelParameters() : parameters_(Model::all_parameters_count()) {}
 
   // model parameter is for inference only, makes the code less crazy
   ModelParameters(const Model* /* model */,
-                  const std::valarray<float>* parameters)
-      : parameters_(parameters) {}
+                  const std::valarray<float>& parameters)
+      : parameters_(parameters) {
+    DCHECK_EQ(parameters_.size(), Model::all_parameters_count());
+  }
 
-  auto begin() const { return parameters_.begin(); }
-  auto end() const { return parameters_.end(); }
+  ModelParameters(const Model* model, float init)
+      : ModelParameters(
+            model, std::valarray<float>(init, Model::all_parameters_count())) {}
+
+  auto begin() const { return std::begin(parameters_); }
+  auto end() const { return std::end(parameters_); }
+
+  const std::valarray<float>& array() const { return parameters_; }
+  std::valarray<float>& array() { return parameters_; }
 
   template <size_t LI>
     requires(LI < Model::kLayers)
@@ -238,10 +245,15 @@ class ModelParameters {
     if constexpr (Model::template L<LI>::parameter_count == 0) {
       return Parameters<0>(nullptr);
     } else {
-      return parameters_
+      return Parameters<Model::all_parameters_count()>(&parameters_)
           .template starting<ParameterCountUpto<LI>::value,
                              Model::template L<LI>::parameter_count>();
     }
+  }
+
+  ModelParameters& operator=(const std::valarray<float>& parameters) {
+    parameters_ = parameters;
+    return *this;
   }
 
  private:
@@ -256,7 +268,7 @@ class ModelParameters {
     static constexpr size_t value = 0;
   };
 
-  Parameters<Model::all_parameters_count()> parameters_;
+  std::valarray<float> parameters_;
 };
 
 }  // namespace uchen

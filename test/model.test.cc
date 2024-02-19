@@ -64,7 +64,7 @@ constexpr Layer<TestLayerDesc<ParCount>> kTestLayer;
 TEST(ModelTest, SingleLayer) {
   Model<TestInputLayer> model;
   EXPECT_EQ(model.kLayers, 1);
-  EXPECT_EQ(model(5, ModelParameters(&model, nullptr)), 10.f);
+  EXPECT_EQ(model(5, ModelParameters(&model, {})), 10.f);
 }
 
 TEST(ModelTest, TwoLayers) {
@@ -88,10 +88,8 @@ TEST(ModelTest, Piping) {
   auto model = kTestModel | kTestLayer<3> | kTestLayer<2> | kTestLayer<4>;
   EXPECT_EQ(model.kLayers, 4);
   EXPECT_EQ(model.all_parameters_count(), 17);
-  EXPECT_EQ(model(5, testing::MakeModelParametersAndValues(
-                         &model, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14,
-                                  15, 16, 17})
-                         ->first),
+  EXPECT_EQ(model(5, ModelParameters(&model, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+                                              12, 13, 14, 15, 16, 17})),
             163);
 }
 
@@ -100,24 +98,18 @@ TEST(ModelTest, PipingLayers) {
   auto model = kTestModel | layers | layers;
   EXPECT_EQ(model.kLayers, 5);
   EXPECT_EQ(model.all_parameters_count(), 14);
-  EXPECT_EQ(
-      model(5, testing::MakeModelParametersAndValues(
-                   &model, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14})
-                   ->first),
-      115);
+  EXPECT_EQ(model(5, ModelParameters(&model, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+                                              12, 13, 14})),
+            115);
 }
 
 TEST(ModelTest, Linear) {
   auto m1 = layers::SimpleInput<float, 2> | layers::Linear<2>;
-  EXPECT_THAT(
-      m1({1, 2},
-         testing::MakeModelParametersAndValues(&m1, {1, 2, 3, 4, 5, 6})->first),
-      ::testing::ElementsAre(8, 20));
+  EXPECT_THAT(m1({1, 2}, ModelParameters(&m1, {1, 2, 3, 4, 5, 6})),
+              ::testing::ElementsAre(8, 20));
 
   auto m3 = layers::SimpleInput<float, 2> | layers::Linear<2> | layers::Relu;
-  EXPECT_THAT(m3({1, 2}, testing::MakeModelParametersAndValues(
-                             &m3, {-1, -2, -3, 4, 5, 6})
-                             ->first),
+  EXPECT_THAT(m3({1, 2}, ModelParameters(&m3, {-1, -2, -3, 4, 5, 6})),
               ::testing::ElementsAre(0, 20));
 }
 

@@ -62,26 +62,6 @@ auto MakeParametersAndValues(float value) {
   return MakeParametersAndValues<L>(std::valarray<float>(value, L));
 }
 
-template <typename Model>
-auto MakeModelParametersAndValues(Model* model,
-                                  const std::valarray<float>& values) {
-  auto result =
-      std::make_unique<std::pair<ModelParameters<Model>, std::valarray<float>>>(
-          std::make_pair(
-              ModelParameters<Model>(
-                  model, Parameters<Model::all_parameters_count()>(nullptr)),
-              values));
-  result->first = ModelParameters(
-      model, Parameters<Model::all_parameters_count()>(&result->second));
-  return result;
-}
-
-template <typename Model>
-auto MakeModelParametersAndValues(Model* model, float value) {
-  return MakeModelParametersAndValues(
-      model, std::valarray<float>(value, model->all_parameters_count()));
-}
-
 }  // namespace uchen::testing
 
 #endif  // UCHEN_TEST_LIB_H

@@ -24,8 +24,6 @@
 
 namespace uchen::training {
 
-class GradientDescent;
-
 template <typename Layer>
 class LayerGradient {
  public:
@@ -54,6 +52,18 @@ class LayerGradient {
 };
 
 namespace internal {
+
+struct BackpropagationResult {
+  std::valarray<float> gradients;
+  float loss;
+};
+
+using Backpropagator =
+    absl::AnyInvocable<BackpropagationResult(const std::valarray<float>&)>;
+
+std::pair<std::valarray<float>, float> DoGeneration(
+    std::span<std::vector<Backpropagator>> processors,
+    std::valarray<float> parameters, float learning_rate);
 
 Gradients BackPass(
     std::valarray<float> output_gradients, size_t parameter_count,
@@ -117,28 +127,26 @@ class ModelGradientCalculator {
   const Model* model_;
 };
 
+template <typename Model>
 class GradientDescent {
  public:
-  template <typename Model, typename LossFn>
+  template <typename LossFn>
   GradientDescent(
       Model* model, LossFn* loss_fn,
       std::vector<std::pair<typename Model::input_t, typename Model::output_t>>
           data_set,
-      size_t batch_size)
-      : parameter_count_(Model::all_parameters_count()) {
+      size_t batch_size) {
     DCHECK_EQ(data_set.empty(), false);
-    std::vector<
-        absl::AnyInvocable<BackpropagationResult(const std::valarray<float>*)>>
-        processors;
+    std::vector<internal::Backpropagator> processors;
     for (const auto& [input, target] : data_set) {
       processors.emplace_back(
           [=, input = input,
-           target = target](const std::valarray<float>* parameters) mutable {
+           target = target](const std::valarray<float>& parameters) mutable {
             ModelGradientCalculator<Model> evaluator(model);
             auto [result, gradient_fn] = evaluator.ForwardPass(
                 input, ModelParameters(model, parameters));
             auto loss_gradient = loss_fn->gradient(result, target);
-            return BackpropagationResult{
+            return internal::BackpropagationResult{
                 .gradients = gradient_fn(loss_gradient).parameter_gradients,
                 .loss = (*loss_fn)(result, target),
             };
@@ -147,18 +155,30 @@ class GradientDescent {
     processors_ = utils::SplitInBatches(std::move(processors), batch_size);
   }
 
-  std::pair<std::valarray<float>, float> Generation(
-      const std::valarray<float>* parameters, float learning_rate);
+  float Step(float learning_rate) {
+    auto [new_parameters, loss] =
+        DoGeneration(processors_, parameters_.array(), learning_rate);
+    parameters_ = std::move(new_parameters);
+    loss_ = loss;
+    generation_++;
+    return loss;
+  }
+
+  void set_parameters(const ModelParameters<Model>& parameters) {
+    parameters_ = parameters;
+  }
+
+  const ModelParameters<Model>& parameters() const { return parameters_; }
+
+  float loss() const { return loss_; }
+
+  size_t generation() const { return generation_; }
 
  private:
-  struct BackpropagationResult {
-    std::valarray<float> gradients;
-    float loss;
-  };
-  std::vector<std::vector<
-      absl::AnyInvocable<BackpropagationResult(const std::valarray<float>*)>>>
-      processors_;
-  size_t parameter_count_;
+  std::vector<std::vector<internal::Backpropagator>> processors_;
+  ModelParameters<Model> parameters_;
+  float loss_ = std::numeric_limits<float>::max();
+  size_t generation_ = 0;
 };
 
 }  // namespace uchen::training

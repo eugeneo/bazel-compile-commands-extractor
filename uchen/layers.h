@@ -206,8 +206,8 @@ class MappedModel {
     auto split_inputs = inputs.template split<Rs>();
     auto split_outputs = outputs.template split<Rs>();
     for (size_t i = 0; i < Rs; ++i) {
-      split_outputs[i] = model_(std::move(split_inputs[i]),
-                                ModelParameters(&model_, parameters));
+      split_outputs[i] =
+          model_(std::move(split_inputs[i]), {&model_, parameters.array()});
     }
     return outputs;
   }

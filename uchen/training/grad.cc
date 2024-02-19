@@ -27,25 +27,25 @@ Gradients BackPass(
           .parameter_gradients = parameter_gradients};
 }
 
-}  // namespace internal
-
-std::pair<std::valarray<float>, float> GradientDescent::Generation(
-    const std::valarray<float>* parameters, float learning_rate) {
-  DCHECK_EQ(processors_.empty(), false);
+std::pair<std::valarray<float>, float> DoGeneration(
+    std::span<std::vector<Backpropagator>> processors,
+    std::valarray<float> parameters, float learning_rate) {
+  DCHECK_EQ(processors.empty(), false);
   float last_loss = 0;
-  std::valarray<float> updated_parameters = *parameters;
-  for (auto& batch : processors_) {
-    std::valarray<float> batch_gradients(0.f, parameter_count_);
+  for (auto& batch : processors) {
+    std::valarray<float> batch_gradients(0.f, parameters.size());
     float loss = 0;
     for (auto& pass : batch) {
       const auto [gradients, l] = pass(parameters);
       loss += l;
-      batch_gradients += gradients * learning_rate;
+      batch_gradients += gradients;
     }
-    updated_parameters += batch_gradients / batch.size();
+    parameters += batch_gradients / batch.size() * learning_rate;
     last_loss = loss / batch.size();
   }
-  return std::make_pair(updated_parameters, last_loss);
+  return std::make_pair(parameters, last_loss);
 }
+
+}  // namespace internal
 
 }  // namespace uchen::training

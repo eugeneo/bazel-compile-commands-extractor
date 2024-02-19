@@ -43,7 +43,7 @@ class LayerGradient<MappedModel<Rs, NM>> {
     std::vector outputs = result.template split<Rs>();
     for (size_t i = 0; i < Rs; ++i) {
       auto [output, gradient_fn] = calc.ForwardPass(
-          inputs[i], ModelParameters(&layer_->model(), parameters));
+          inputs[i], ModelParameters(&layer_->model(), parameters.array()));
       outputs[i] = std::move(output);
       backpasses_[i] = std::move(gradient_fn);
     }
