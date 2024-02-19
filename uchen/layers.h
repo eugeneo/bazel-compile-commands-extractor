@@ -7,6 +7,7 @@
 #include <concepts>
 #include <initializer_list>
 #include <limits>
+#include <memory>
 #include <ostream>
 #include <span>
 #include <utility>
@@ -68,6 +69,10 @@ template <concepts::Arithmetic V, typename Category, size_t S>
   requires(S > 0)
 class CategoricalResult {
  public:
+  using category_t = Category;
+
+  CategoricalResult() = default;
+
   CategoricalResult(std::initializer_list<std::pair<Category, V>> init) {
     size_t best_index = -1;
     V best_weight = std::numeric_limits<V>::lowest();
@@ -100,7 +105,12 @@ class CategoricalResult {
     best_ = best_index;
   }
 
+  operator Category() const { return best_match(); }
+
   bool operator==(const Category& c) const { return best_match() == c; }
+  bool operator==(const CategoricalResult& c) const {
+    return best_match() == c.best_match();
+  }
 
   std::array<std::pair<Category, V>, S> MatchDetails() const {
     std::array<std::pair<Category, V>, S> details;
@@ -163,7 +173,7 @@ class Categories {
   using output_t = CategoricalResult<V, Category, S>;
   constexpr static size_t parameter_count = 0;
 
-  explicit Categories(const std::array<Category, S>& categories)
+  constexpr explicit Categories(const std::array<Category, S>& categories)
       : categories_(categories) {
     DCHECK_EQ(categories_.size(), S);
   }
@@ -171,6 +181,10 @@ class Categories {
   CategoricalResult<V, Category, S> operator()(const input_t& inputs) const {
     DCHECK_EQ(inputs.size(), S);
     return CategoricalResult<V, Category, S>({categories_, inputs});
+  }
+
+  constexpr std::span<const Category, S> categories() const {
+    return categories_;
   }
 
  private:
@@ -198,7 +212,7 @@ class MappedModel {
   using model_t = Model;
   constexpr static size_t parameter_count = Model::all_parameters_count();
 
-  explicit MappedModel(Model model) : model_(std::move(model)) {}
+  explicit constexpr MappedModel(Model model) : model_(std::move(model)) {}
 
   output_t operator()(const input_t& inputs,
                       const Parameters<parameter_count>& parameters) const {
@@ -261,7 +275,7 @@ struct ReluLayerDesc {
 template <typename Category, size_t S>
 class SoftmaxLayerDesc {
  public:
-  SoftmaxLayerDesc(const std::array<Category, S>& categories)
+  constexpr SoftmaxLayerDesc(const std::array<Category, S>& categories)
       : categories_(categories) {}
 
   template <typename Layer>

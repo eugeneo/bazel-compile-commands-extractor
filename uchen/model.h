@@ -47,7 +47,7 @@ class Layer {
       : descriptors_(layers) {}
 
   template <typename... Ls2>
-  auto operator|(Layer<Ls2...> layers) const {
+  constexpr auto operator|(Layer<Ls2...> layers) const {
     return Layer<Ls..., Ls2...>(std::tuple_cat(descriptors_, layers.layers()));
   }
 

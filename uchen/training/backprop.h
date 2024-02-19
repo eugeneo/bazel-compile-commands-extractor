@@ -10,6 +10,7 @@
 #include "absl/log/log.h"
 
 #include "uchen/core.h"
+#include "uchen/input/text.h"
 #include "uchen/layers.h"
 #include "uchen/model.h"
 
@@ -107,6 +108,23 @@ Gradients ComputeGradients(const Categories<V, Category, S>& layer,
                            const Vector<V, S>& inputs,
                            const std::valarray<float>& output_gradients) {
   return {.input_gradients = inputs.array(), .parameter_gradients = {}};
+}
+
+template <typename CharacterProcessor>
+Gradients ComputeGradients(
+    const input::Tokenizer<CharacterProcessor>& layer,
+    const Parameters<0>& parameters,
+    const typename input::Tokenizer<CharacterProcessor>::input_t& inputs,
+    const std::valarray<float>& output_gradients) {
+  return {.input_gradients = output_gradients, .parameter_gradients = {}};
+}
+
+template <size_t IL, typename TE>
+Gradients ComputeGradients(
+    const input::Encoder<IL, TE>& layer, const Parameters<0>& parameters,
+    const typename input::Encoder<IL, TE>::input_t& inputs,
+    const std::valarray<float>& output_gradients) {
+  return {.input_gradients = output_gradients, .parameter_gradients = {}};
 }
 
 }  // namespace uchen::training

@@ -1,15 +1,16 @@
 cc_library(
     name = "training",
+    srcs = ["grad.cc"],
     hdrs = [
         "backprop.h",
         "grad.h",
         "loss.h",
     ],
-    srcs = ["grad.cc"],
     visibility = ["//visibility:public"],
     deps = [
-        "@com_google_absl//absl/log",
         "//uchen:runtime",
         "//uchen:utils",
+        "//uchen/input:text",
+        "@com_google_absl//absl/log",
     ],
 )

@@ -6,8 +6,8 @@ startup --windows_enable_symlinks
 common --enable_platform_specific_config
 
 build:windows --cxxopt='/std:c++20'
-build:linux   --cxxopt=-std=c++20 --cxxopt=-Wall --cxxopt=-Werror
-build:macos   --cxxopt=-std=c++20 --cxxopt=-Wall --cxxopt=-Werror
+build:linux   --cxxopt=-std=c++20 --cxxopt=-Wall --cxxopt=-Werror --cxxopt=-fno-exceptions
+build:macos   --cxxopt=-std=c++20 --cxxopt=-Wall --cxxopt=-Werror --cxxopt=-fno-exceptions
 
 build:asan --strip=never
 build:asan --copt=-fsanitize=address

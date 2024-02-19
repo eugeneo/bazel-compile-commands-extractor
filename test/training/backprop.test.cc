@@ -27,56 +27,6 @@
 
 namespace uchen::training {
 
-template <size_t Rs, typename NM>
-class LayerGradient<MappedModel<Rs, NM>> {
- public:
-  using layer_t = MappedModel<Rs, NM>;
-
-  explicit LayerGradient(const layer_t* layer) : layer_(layer) {}
-
-  typename layer_t::output_t Forward(
-      const typename layer_t::input_t& input,
-      const Parameters<NM::all_parameters_count()>& parameters) {
-    ModelGradientCalculator calc(&layer_->model());
-    std::vector inputs = input.template split<Rs>();
-    typename layer_t::output_t result;
-    std::vector outputs = result.template split<Rs>();
-    for (size_t i = 0; i < Rs; ++i) {
-      auto [output, gradient_fn] = calc.ForwardPass(
-          inputs[i], ModelParameters(&layer_->model(), parameters.array()));
-      outputs[i] = std::move(output);
-      backpasses_[i] = std::move(gradient_fn);
-    }
-    return result;
-  }
-
-  Gradients Backward(const typename layer_t::input_t& input,
-                     const std::valarray<float>& gradients) {
-    DCHECK_EQ(gradients.size() % Rs, 0);
-    std::valarray<float> input_gradients;
-    std::valarray<float> parameter_gradients(0.f, layer_->parameter_count);
-    size_t outputs = gradients.size() / Rs;
-    for (size_t i = 0; i < Rs; ++i) {
-      auto g = backpasses_[i](gradients[std::slice(i * outputs, outputs, 1)]);
-      size_t inputs = g.input_gradients.size();
-      if (input_gradients.size() == 0) {
-        input_gradients.resize(inputs * Rs);
-      }
-      input_gradients[std::slice(inputs * i, inputs, 1)] += g.input_gradients;
-      parameter_gradients += g.parameter_gradients;
-    }
-    return {.input_gradients = input_gradients,
-            .parameter_gradients = parameter_gradients};
-  }
-
- private:
-  const layer_t* layer_;
-  std::array<
-      typename ModelGradientCalculator<typename layer_t::model_t>::calculator_t,
-      Rs>
-      backpasses_;
-};
-
 namespace testing {
 
 namespace {
@@ -184,7 +134,7 @@ TEST(Backprop, MappedLayer2x2) {
   EXPECT_EQ(mapped_layer.parameter_count, parameters_store->first.size());
   EXPECT_THAT(gradient.Forward({1, -2}, parameters_store->first),
               ::testing::ElementsAre(2, 0));
-  auto gradients = gradient.Backward({3, -1}, {1, -2});
+  auto gradients = gradient.Backward({3, -1}, parameters_store->first, {1, -2});
   EXPECT_THAT(gradients.input_gradients,
               ::uchen::testing::EqValarray(std::valarray<float>({1, 0})));
   EXPECT_THAT(gradients.parameter_gradients,
