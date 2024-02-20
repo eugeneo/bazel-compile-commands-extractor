@@ -38,7 +38,7 @@ TEST(SquaredLoss, Backward) {
 }
 
 TEST(CrossEntropy, Case1) {
-  CrossEntropy loss;
+  CrossEntropy<std::string> loss;
   CategoricalResult<float, std::string, 2> result = {std::make_pair("a", 0.5),
                                                      std::make_pair("b", 0.5)};
   EXPECT_FLOAT_EQ(loss(result, "a"), 0.693147);
@@ -49,7 +49,7 @@ TEST(CrossEntropy, Case1) {
 
 TEST(CrossEntropy, Case2) {
   Categories<float, std::string, 4> cats({"a", "b", "c", "d"});
-  CrossEntropy loss;
+  CrossEntropy<std::string> loss;
   CategoricalResult<float, std::string, 4> arg = {
       {{"a", 0}, {"b", 0}, {"c", 1}, {"d", 0}}};
   EXPECT_FLOAT_EQ(loss(arg, "b"), 1.7436684);

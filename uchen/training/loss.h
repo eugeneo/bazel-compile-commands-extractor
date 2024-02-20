@@ -43,10 +43,12 @@ struct SquaredLoss {
   }
 };
 
+template <typename C>
 struct CrossEntropy {
-  template <typename V, typename Cat, size_t S,
-            std::equality_comparable_with<Cat> Arg>
-  float operator()(const CategoricalResult<V, Cat, S>& y, const Arg& y_hat) {
+  using target_t = C;
+
+  template <typename V, size_t S>
+  float operator()(const CategoricalResult<V, C, S>& y, const C& y_hat) {
     size_t i = -1;
     // SSE instructions for vector multiplication are cool, but brute force here
     // is more efficient.
@@ -63,18 +65,12 @@ struct CrossEntropy {
     return 0.f;
   }
 
-  template <typename V, typename Cat, size_t S,
-            std::equality_comparable_with<Cat> Arg>
+  template <typename V, typename Cat, size_t S>
   std::valarray<float> gradient(const CategoricalResult<V, Cat, S>& y,
-                                const Arg& y_hat) {
-    // std::valarray<float> result(S);
-    // size_t i = 0;
-    // auto softmax = Softmax(y);
-    // for (const auto& [category, weight] : y.MatchDetails()) {
-    //   result[i++] = weight - (category == y_hat ? 1.f : 0);
-    // }
+                                const C& y_hat) {
     std::valarray<V> one_hot(V{0}, S);
     one_hot[y.IndexOf(y_hat)] = 1;
+    // LOG(INFO) << y.Softmax() << " " << y.Softmax().sum();
     return y.Softmax() - one_hot;
   }
 };

@@ -271,6 +271,18 @@ class ModelParameters {
   std::valarray<float> parameters_;
 };
 
+template <typename M>
+ModelParameters<M> RandomParameters(M* m, float min, float max) {
+  std::random_device rd;
+  std::default_random_engine re(rd());
+  std::uniform_real_distribution<float> dist(min, max);
+  std::valarray<float> result(M::all_parameters_count());
+  for (size_t i = 0; i < M::all_parameters_count(); ++i) {
+    result[i] = dist(re);
+  }
+  return {m, result};
+}
+
 }  // namespace uchen
 
 namespace std {

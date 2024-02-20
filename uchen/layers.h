@@ -4,6 +4,7 @@
 #include <stddef.h>
 
 #include <array>
+#include <cmath>
 #include <concepts>
 #include <initializer_list>
 #include <limits>
@@ -129,7 +130,16 @@ class CategoricalResult {
 
   std::valarray<V> Softmax() const {
     std::valarray<float> exps = std::exp(weights_.array());
-    return (exps / exps.sum());
+    exps = exps.apply([](const float v) {
+      return std::isinf(v) ? std::numeric_limits<float>::max() : v;
+    });
+    float sum = exps.sum();
+    if (std::isinf(sum)) {
+      sum = std::numeric_limits<float>::max();
+    }
+    LOG(INFO) << weights_.array() << " " << exps << " "
+              << std::valarray(exps / sum);
+    return (exps / sum);
   }
 
   template <std::equality_comparable_with<Category> C>
@@ -151,17 +161,17 @@ class CategoricalResult {
 
 template <concepts::Arithmetic V, typename Category, size_t S>
 std::ostream& operator<<(std::ostream& ostream,
-                         const CategoricalResult<V, Category, S>& softmax) {
-  ostream << "SoftMax{";
+                         const CategoricalResult<V, Category, S>& category) {
+  ostream << "Category{";
   bool first = true;
-  for (const auto& [c, v] : softmax.MatchDetails()) {
+  for (const auto& [c, v] : category.MatchDetails()) {
     if (!first) {
       ostream << ", ";
     }
     ostream << c << ": " << v;
     first = false;
   }
-  ostream << "}";
+  ostream << "}(" << category.best_match() << ")";
   return ostream;
 }
 

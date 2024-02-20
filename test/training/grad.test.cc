@@ -31,18 +31,16 @@ TEST(GradTest, Grad) {
   auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;  // y = 2x + 1
   SquaredLoss loss_fn;
   ModelParameters parameters(&model, {1, 1});
-  GradientDescent gd(&model, &loss_fn, {{{2}, {5}}}, 1);
+  GradientDescent gd(&model, &loss_fn, {{{2}, {5}}}, {{{2}, {5}}}, 1);
   gd.set_parameters({&model, {1, 1}});
-  auto loss = gd.Step(0.1);
+  EXPECT_FLOAT_EQ(gd.Step(0.1), 0);
   EXPECT_THAT(gd.parameters().array(),
               EqValarray(std::valarray<float>({1.8, 1.4})));
-  EXPECT_FLOAT_EQ(loss, 4);
   EXPECT_THAT(model({2}, gd.parameters()),
               EqValarray(std::valarray<float>{5.f}));
-  loss = gd.Step(0.1);
+  EXPECT_FLOAT_EQ(gd.Step(0.1), 0);
   EXPECT_THAT(gd.parameters().array(),
               EqValarray(std::valarray<float>({1.8, 1.4})));
-  EXPECT_FLOAT_EQ(loss, 0);
 }
 
 TEST(GradTest, GradientCalculator) {

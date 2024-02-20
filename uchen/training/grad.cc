@@ -27,23 +27,19 @@ Gradients BackPass(
           .parameter_gradients = parameter_gradients};
 }
 
-std::pair<std::valarray<float>, float> DoGeneration(
+std::valarray<float> DoGeneration(
     std::span<std::vector<Backpropagator>> processors,
     std::valarray<float> parameters, float learning_rate) {
   DCHECK_EQ(processors.empty(), false);
-  float last_loss = 0;
   for (auto& batch : processors) {
     std::valarray<float> batch_gradients(0.f, parameters.size());
-    float loss = 0;
     for (auto& pass : batch) {
       const auto [gradients, l] = pass(parameters);
-      loss += l;
       batch_gradients += gradients;
     }
     parameters += batch_gradients / batch.size() * learning_rate;
-    last_loss = loss / batch.size();
   }
-  return std::make_pair(parameters, last_loss);
+  return parameters;
 }
 
 }  // namespace internal

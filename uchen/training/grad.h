@@ -116,7 +116,7 @@ struct BackpropagationResult {
 using Backpropagator =
     absl::AnyInvocable<BackpropagationResult(const std::valarray<float>&)>;
 
-std::pair<std::valarray<float>, float> DoGeneration(
+std::valarray<float> DoGeneration(
     std::span<std::vector<Backpropagator>> processors,
     std::valarray<float> parameters, float learning_rate);
 
@@ -183,15 +183,32 @@ class ModelGradientCalculator {
   const Model* model_;
 };
 
-template <typename Model>
+template <typename Model, typename LF>
 class GradientDescent {
- public:
+ private:
   template <typename LossFn>
+  struct TargetType {
+    using target_t = typename Model::output_t;
+  };
+
+  template <typename LossFn>
+    requires requires { typename LossFn::target_t; }
+  struct TargetType<LossFn> {
+    using target_t = typename LossFn::target_t;
+  };
+
+ public:
   GradientDescent(
-      Model* model, LossFn* loss_fn,
-      std::vector<std::pair<typename Model::input_t, typename Model::output_t>>
-          data_set,
-      size_t batch_size) {
+      Model* model, LF* loss_fn,
+      const std::vector<std::pair<typename Model::input_t,
+                                  typename TargetType<LF>::target_t>>& data_set,
+      const std::vector<std::pair<typename Model::input_t,
+                                  typename TargetType<LF>::target_t>>&
+          validation_data_set,
+      size_t batch_size)
+      : model_(model),
+        loss_fn_(loss_fn),
+        validation_data_set_(validation_data_set) {
     DCHECK_EQ(data_set.empty(), false);
     std::vector<internal::Backpropagator> processors;
     for (const auto& [input, target] : data_set) {
@@ -212,12 +229,9 @@ class GradientDescent {
   }
 
   float Step(float learning_rate) {
-    auto [new_parameters, loss] =
-        DoGeneration(processors_, parameters_.array(), learning_rate);
-    parameters_ = std::move(new_parameters);
-    loss_ = loss;
+    parameters_ = DoGeneration(processors_, parameters_.array(), learning_rate);
     generation_++;
-    return loss;
+    return loss();
   }
 
   void set_parameters(const ModelParameters<Model>& parameters) {
@@ -226,11 +240,23 @@ class GradientDescent {
 
   const ModelParameters<Model>& parameters() const { return parameters_; }
 
-  float loss() const { return loss_; }
-
   size_t generation() const { return generation_; }
 
+  float loss() const {
+    float loss = 0;
+    for (const auto& [input, target] : validation_data_set_) {
+      auto result = (*model_)(input, parameters_);
+      loss += (*loss_fn_)(result, target);
+    }
+    return loss / validation_data_set_.size();
+  }
+
  private:
+  Model* model_;
+  LF* loss_fn_;
+  std::vector<
+      std::pair<typename Model::input_t, typename TargetType<LF>::target_t>>
+      validation_data_set_;
   std::vector<std::vector<internal::Backpropagator>> processors_;
   ModelParameters<Model> parameters_;
   float loss_ = std::numeric_limits<float>::max();
