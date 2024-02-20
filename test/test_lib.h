@@ -36,7 +36,7 @@ MATCHER_P(EqValarray, expected, "") {
     return false;
   }
   for (std::size_t i = 0; i < arg.size(); ++i) {
-    if (arg[i] != expected[i]) {
+    if (arg[i] < expected[i] - 0.005f || arg[i] > expected[i] + 0.005f) {
       *result_listener << "value mismatch at index " << i << ": " << arg[i]
                        << " != " << expected[i];
       return false;

@@ -137,8 +137,6 @@ class CategoricalResult {
     if (std::isinf(sum)) {
       sum = std::numeric_limits<float>::max();
     }
-    LOG(INFO) << weights_.array() << " " << exps << " "
-              << std::valarray(exps / sum);
     return (exps / sum);
   }
 

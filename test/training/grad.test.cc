@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <span>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <valarray>
@@ -56,6 +57,32 @@ TEST(GradTest, GradientCalculator) {
       backpass(loss_fn.gradient(result, {2, 3, 4})).parameter_gradients;
   EXPECT_THAT(std::vector(&gradients[3], &gradients[6]),
               ::testing::ElementsAre(0, 0, 0));
+}
+
+// This is inspired by https://www.youtube.com/watch?v=xBEh66V9gZo&t=364s
+TEST(GradTest, EntropyLossFromVideo) {
+  using std::string_view_literals::operator""sv;
+  Model model =
+      layers::SimpleInput<float, 2> | layers::Linear<2> | layers::Relu |
+      layers::Categories(std::array{"Setosa"sv, "Versicolor"sv, "Virginica"sv});
+  ModelParameters parameters(&model, {-2.5, 0.6, 1.6, -1.5, 0.4, 0.7, -0.1, 1.5,
+                                      -2, 2.4, -5.2, 0, -2.2, 3.7, 1});
+  CrossEntropy<std::string_view> loss_fn;
+  CategoricalResult result = model({0.04, 0.42}, parameters);
+  EXPECT_THAT(result.Softmax(),
+              EqValarray(std::valarray<float>{0.150879, 0.39658, 0.452541}));
+  EXPECT_NEAR(loss_fn(result, "Setosa"), 1.89, 0.01f);
+  EXPECT_NEAR(loss_fn.gradient(result, "Setosa")[0], 0.15, 0.01);
+  result = model({1, 0.54}, parameters);
+  EXPECT_THAT(result.Softmax(),
+              EqValarray(std::valarray<float>{0.035119, 0.259496, 0.705384}));
+  EXPECT_NEAR(loss_fn(result, "Virginica"), 0.349, 0.01f);
+  EXPECT_NEAR(loss_fn.gradient(result, "Virginica")[0], 0.15, 0.01);
+  result = model({0.5, 0.37}, parameters);
+  EXPECT_THAT(result.Softmax(),
+              EqValarray(std::valarray<float>{0.040801, 0.653346, 0.305853}));
+  EXPECT_NEAR(loss_fn(result, "Versicolor"), 0.425, 0.01f);
+  EXPECT_NEAR(loss_fn.gradient(result, "Versicolor")[0], 0.04, 0.01);
 }
 
 }  // namespace
