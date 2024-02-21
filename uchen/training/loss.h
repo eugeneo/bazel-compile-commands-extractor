@@ -69,7 +69,7 @@ struct CrossEntropy {
   template <typename V, typename Cat, size_t S>
   std::valarray<float> gradient(const CategoricalResult<V, Cat, S>& y,
                                 const C& y_hat) {
-    std::valarray<V> one_hot(V{0}, S);
+    std::valarray<float> one_hot(0.f, S);
     one_hot[y.IndexOf(y_hat)] = 1;
     return y.Softmax() - one_hot;
   }

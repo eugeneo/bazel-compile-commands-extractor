@@ -110,9 +110,19 @@ class CategoricalResult {
   Vector<V, S> raw_weights() const { return weights_; }
 
   std::valarray<float> Softmax() const {
-    std::valarray<float> exps = std::exp(weights_.array());
-    float sum = exps.sum();
-    return (exps / sum);
+    // Double because the numbers can get big.
+    std::valarray<double> exps(0.0, S);
+    for (size_t i = 0; i < S; ++i) {
+      exps[i] = std::exp(static_cast<double>(weights_[i]));
+    }
+    std::valarray<double> double_result = exps / exps.sum();
+    // Now the range is [0, 1], double is overkill. Typecast is fine, there will
+    // be a limited number of categories.
+    std::valarray<float> result(0.f, S);
+    for (size_t i = 0; i < S; ++i) {
+      result[i] = double_result[i];
+    }
+    return result;
   }
 
   template <std::equality_comparable_with<Category> C>
