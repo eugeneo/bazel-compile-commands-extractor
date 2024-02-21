@@ -246,7 +246,8 @@ class GradientDescent {
     float loss = 0;
     for (const auto& [input, target] : validation_data_set_) {
       auto result = (*model_)(input, parameters_);
-      loss += (*loss_fn_)(result, target);
+      float l = (*loss_fn_)(result, target);
+      loss += l;
     }
     return loss / validation_data_set_.size();
   }

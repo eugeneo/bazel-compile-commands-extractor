@@ -11,6 +11,7 @@
 #include <valarray>
 
 #include "absl/log/check.h"
+#include "absl/strings/str_format.h"
 
 #include "uchen/utils.h"
 
@@ -93,6 +94,18 @@ class Vector {
       result.emplace_back(values_[std::slice(i * (C / Count), C / Count, 1)]);
     }
     return result;
+  }
+
+  template <typename Sink>
+  friend void AbslStringify(Sink& sink, const Vector& category) {
+    absl::Format(&sink, "V{");
+    for (size_t i = 0; i < C; ++i) {
+      absl::Format(&sink, "%v", category[i]);
+      if (i < C - 1) {
+        absl::Format(&sink, ", ");
+      }
+    }
+    absl::Format(&sink, "}");
   }
 
  private:
@@ -287,34 +300,6 @@ ModelParameters<M> RandomParameters(M* m, float min, float max) {
 
 namespace std {
 
-template <typename T, size_t C>
-std::ostream& operator<<(std::ostream& os, const uchen::Vector<T, C>& vector) {
-  os << vector.array().size() << "[";
-  for (size_t i = 0; i < C; ++i) {
-    os << vector[i];
-    if (i < C - 1) {
-      os << ", ";
-    }
-  }
-  os << "]";
-  return os;
-}
-
-// _Float16 does not have std::ostream::operator<< overload.
-template <size_t C>
-std::ostream& operator<<(std::ostream& os,
-                         const uchen::Vector<_Float16, C>& vector) {
-  os << vector.array().size() << "[";
-  for (size_t i = 0; i < C; ++i) {
-    os << static_cast<float>(vector[i]);
-    if (i < C - 1) {
-      os << ", ";
-    }
-  }
-  os << "]";
-  return os;
-}
-
 template <size_t Len>
 std::ostream& operator<<(std::ostream& os,
                          const uchen::Parameters<Len>& parameters) {
@@ -337,8 +322,8 @@ std::ostream& operator<<(std::ostream& os,
   for (const auto& p : parameters) {
     if (!first) {
       os << ", ";
-      first = false;
     }
+    first = false;
     os << p;
   }
   os << "]";

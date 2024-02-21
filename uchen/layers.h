@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "absl/log/check.h"
+#include "absl/strings/str_join.h"
 
 #include "uchen/core.h"
 #include "uchen/model.h"
@@ -74,27 +75,9 @@ class CategoricalResult {
 
   CategoricalResult() = default;
 
-  CategoricalResult(std::initializer_list<std::pair<Category, V>> init) {
-    size_t best_index = -1;
-    V best_weight = std::numeric_limits<V>::lowest();
-    size_t i = 0;
-    for (auto pair : init) {
-      Category c = pair.first;
-      V w = pair.second;
-      categories_[i] = c;
-      weights_[i] = w;
-      if (w > best_weight) {
-        best_index = i;
-        best_weight = w;
-      }
-      ++i;
-    }
-    best_ = best_index;
-  }
-
   CategoricalResult(const std::array<Category, S>& categories,
                     const Vector<V, S>& weights)
-      : categories_(categories), weights_(weights) {
+      : categories_(categories), weights_(Fix(weights)) {
     size_t best_index = -1;
     V best_weight = std::numeric_limits<V>::lowest();
     for (size_t i = 0; i < S; ++i) {
@@ -105,8 +88,6 @@ class CategoricalResult {
     }
     best_ = best_index;
   }
-
-  operator Category() const { return best_match(); }
 
   bool operator==(const Category& c) const { return best_match() == c; }
   bool operator==(const CategoricalResult& c) const {
@@ -128,15 +109,9 @@ class CategoricalResult {
 
   Vector<V, S> raw_weights() const { return weights_; }
 
-  std::valarray<V> Softmax() const {
+  std::valarray<float> Softmax() const {
     std::valarray<float> exps = std::exp(weights_.array());
-    exps = exps.apply([](const float v) {
-      return std::isinf(v) ? std::numeric_limits<float>::max() : v;
-    });
     float sum = exps.sum();
-    if (std::isinf(sum)) {
-      sum = std::numeric_limits<float>::max();
-    }
     return (exps / sum);
   }
 
@@ -151,27 +126,34 @@ class CategoricalResult {
     return -1;
   }
 
+  template <typename Sink>
+  friend void AbslStringify(Sink& sink, const CategoricalResult& category) {
+    absl::Format(&sink, "C(%v){", category.best_match());
+    std::valarray softmax = category.Softmax();
+    for (size_t i = 0; i < S; ++i) {
+      absl::Format(&sink, "%v: %2.2f", category.categories_[i], softmax[i]);
+      if (i < S - 1) {
+        absl::Format(&sink, ", ");
+      }
+    }
+    absl::Format(&sink, " }");
+  }
+
+  friend void PrintTo(const CategoricalResult& result, std::ostream* os) {
+    *os << absl::StrFormat("%v", result);
+  }
+
  private:
+  static Vector<V, S> Fix(Vector<V, S> vec) {
+    return vec.apply([](const V a) {
+      return std::isnan(a) ? std::numeric_limits<V>::max() : a;
+    });
+  }
+
   std::array<Category, S> categories_;
   Vector<V, S> weights_;
   size_t best_;
 };
-
-template <concepts::Arithmetic V, typename Category, size_t S>
-std::ostream& operator<<(std::ostream& ostream,
-                         const CategoricalResult<V, Category, S>& category) {
-  ostream << "Category{";
-  bool first = true;
-  for (const auto& [c, v] : category.MatchDetails()) {
-    if (!first) {
-      ostream << ", ";
-    }
-    ostream << c << ": " << v;
-    first = false;
-  }
-  ostream << "}(" << category.best_match() << ")";
-  return ostream;
-}
 
 template <concepts::Arithmetic V, typename Category, size_t S>
   requires(S > 0)

@@ -29,7 +29,7 @@ struct SquaredLoss {
   template <typename T, size_t C>
   std::valarray<float> gradient(const Vector<T, C>& y,
                                 const Vector<T, C>& y_hat) const {
-    auto result = (y_hat.array() - y.array()) * 2.f / C;
+    auto result = (y.array() - y_hat.array()) * 2.f / C;
     // _Float16...
     if constexpr (!std::is_arithmetic_v<T>) {
       std::valarray<float> output(0.f, C);
@@ -70,7 +70,6 @@ struct CrossEntropy {
                                 const C& y_hat) {
     std::valarray<V> one_hot(V{0}, S);
     one_hot[y.IndexOf(y_hat)] = 1;
-    // LOG(INFO) << y.Softmax() << " " << y.Softmax().sum();
     return y.Softmax() - one_hot;
   }
 };

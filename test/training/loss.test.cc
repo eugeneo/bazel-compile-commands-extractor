@@ -5,6 +5,7 @@
 #include <iterator>
 #include <span>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <valarray>
@@ -34,13 +35,13 @@ TEST(SquaredLoss, Backward) {
   auto result =
       SquaredLoss().gradient<float, 4>({-1.5, 0, 2.5, 0}, {0.5, 1, 2, 0});
   EXPECT_THAT(result, ::uchen::testing::EqValarray(
-                          std::valarray<float>{1, 0.5, -0.25, 0}));
+                          -std::valarray<float>{1, 0.5, -0.25, 0}));
 }
 
 TEST(CrossEntropy, Case1) {
-  CrossEntropy<std::string> loss;
-  CategoricalResult<float, std::string, 2> result = {std::make_pair("a", 0.5),
-                                                     std::make_pair("b", 0.5)};
+  CrossEntropy<std::string_view> loss;
+  CategoricalResult<float, std::string_view, 2> result({"a", "b"},
+                                                       {0.5f, 0.5f});
   EXPECT_FLOAT_EQ(loss(result, "a"), 0.693147);
   auto gradients = loss.gradient(result, "a");
   EXPECT_THAT(std::vector(std::begin(gradients), std::end(gradients)),
@@ -49,9 +50,9 @@ TEST(CrossEntropy, Case1) {
 
 TEST(CrossEntropy, Case2) {
   Categories<float, std::string, 4> cats({"a", "b", "c", "d"});
-  CrossEntropy<std::string> loss;
-  CategoricalResult<float, std::string, 4> arg = {
-      {{"a", 0}, {"b", 0}, {"c", 1}, {"d", 0}}};
+  CrossEntropy<std::string_view> loss;
+  CategoricalResult<float, std::string_view, 4> arg({"a", "b", "c", "d"},
+                                                    {0, 0, 1, 0});
   EXPECT_FLOAT_EQ(loss(arg, "b"), 1.7436684);
   auto loss_gradient = loss.gradient(arg, "b");
   EXPECT_THAT(std::vector(std::begin(loss_gradient), std::end(loss_gradient)),

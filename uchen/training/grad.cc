@@ -37,7 +37,7 @@ std::valarray<float> DoGeneration(
       const auto [gradients, l] = pass(parameters);
       batch_gradients += gradients;
     }
-    parameters += batch_gradients / batch.size() * learning_rate;
+    parameters -= batch_gradients / batch.size() * learning_rate;
   }
   return parameters;
 }

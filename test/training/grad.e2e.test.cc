@@ -97,31 +97,41 @@ TEST(GradientDescentTest, TwentyMinus5x) {
   EXPECT_NEAR(model({7}, gd.parameters())[0], -15, 0.1);
 }
 
-// TEST(GradientDescentTest, Categories) {
-//   using std::string_view_literals::operator""sv;
-//   Model model =
-//       layers::SimpleInput<float, 1> | layers::Linear<10> | layers::Relu |
-//       layers::Categories(std::array{"negative"sv, "positive"sv, "zero"sv});
+TEST(GradientDescentTest, Categories) {
+  constexpr std::string_view kPositive = "positive";
+  std::string_view kNegative = "negative";
+  using std::string_view_literals::operator""sv;
+  Model model = layers::SimpleInput<float, 1> | layers::Linear<5> |
+                layers::Relu |
+                layers::Categories(std::array{kNegative, kPositive});
 
-//   CrossEntropy<std::string_view> loss_fn;
-//   std::vector<std::pair<decltype(model)::input_t, std::string_view>>
-//       training_data = {
-//           {{-2}, "negative"sv}, {{2}, "positive"sv},
-//           //  {{0}, "zero"sv},
-//           //  {{-5}, "negative"sv},
-//           //  {{1}, "positive"sv}
-//       };
-//   GradientDescent gd(&model, &loss_fn, training_data, 1);
-//   gd.set_parameters(RandomParameters(&model, -5, 5));
-//   while (gd.Step(0.0001) > 0.1) {
-//     ASSERT_LT(gd.generation(), 1000) << " loss is " << gd.loss();
-//     LOG(INFO) << "Generation: " << gd.generation() << " loss " << gd.loss();
-//   }
-//   ASSERT_FALSE(std::isnan(gd.loss()));
-//   ASSERT_FALSE(std::isinf(gd.loss()));
-//   EXPECT_EQ(model({-2}, gd.parameters()), "negative");
-//   // EXPECT_EQ(model({10}, gd.parameters()), "positive");
-// }
+  CrossEntropy<std::string_view> loss_fn;
+  std::vector<std::pair<decltype(model)::input_t, std::string_view>>
+      training_data = {
+          {{-2}, kNegative},   {{2}, kPositive},   {{-5}, kNegative},
+          {{5}, kPositive},    {{-10}, kNegative}, {{10}, kPositive},
+          {{-0.7}, kNegative}, {{0.7}, kPositive},
+      };
+  GradientDescent gd(&model, &loss_fn, training_data,
+                     {{{-2}, kNegative},
+                      {{5}, kPositive},
+                      {{-25}, kNegative},
+                      {{25}, kPositive},
+                      {{-0.7}, kNegative},
+                      {{0.7}, kPositive}},
+                     training_data.size());
+  // Using random parameters may cause flaky test
+  gd.set_parameters(
+      {&model,
+       {0.384627,  0.761345, 0.920828,  0.508303,    0.0441102, -0.712674,
+        0.443869,  0.690705, 0.445741,  0.271055,    -0.520066, 0.275034,
+        -0.113698, 0.692197, -0.808566, -0.00220008, -0.474052, -0.260813,
+        -0.736804, 0.567592, 0.382297,  0.00242864}});
+  while (gd.Step(0.03) > 0.5 && gd.generation() < 1000) {
+  }
+  EXPECT_EQ(model({-20}, gd.parameters()), "negative");
+  EXPECT_EQ(model({5.3}, gd.parameters()), "positive");
+}
 
 }  // namespace
 }  // namespace uchen::training::testing
