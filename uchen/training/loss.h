@@ -18,15 +18,16 @@
 
 namespace uchen {
 
+template <typename T, size_t C>
 struct SquaredLoss {
-  template <typename T, size_t C>
+  using target_t = Vector<T, C>;
+
   float operator()(const Vector<T, C>& y, const Vector<T, C>& y_hat) const {
     auto diff = y.array() - y_hat.array();
     // std::pow is not defined for _Float16. This is fine.
     return (diff * diff).sum() / y.size();
   }
 
-  template <typename T, size_t C>
   std::valarray<float> gradient(const Vector<T, C>& y,
                                 const Vector<T, C>& y_hat) const {
     auto result = (y.array() - y_hat.array()) * 2.f / C;
@@ -48,7 +49,7 @@ struct CrossEntropy {
   using target_t = C;
 
   template <typename V, size_t S>
-  float operator()(const CategoricalResult<V, C, S>& y, const C& y_hat) {
+  float operator()(const CategoricalResult<V, C, S>& y, const C& y_hat) const {
     size_t i = -1;
     // SSE instructions for vector multiplication are cool, but brute force here
     // is more efficient.

@@ -126,6 +126,19 @@ Gradients BackPass(
         absl::AnyInvocable<Gradients(const std::valarray<float>& gradients)>>
         backward_passes);
 
+template <typename T>
+struct LossFunction {};
+
+template <typename V, size_t C>
+struct LossFunction<Vector<V, C>> {
+  using fn_t = SquaredLoss<V, C>;
+};
+
+template <typename V, typename C, size_t S>
+struct LossFunction<CategoricalResult<V, C, S>> {
+  using fn_t = CrossEntropy<C>;
+};
+
 }  // namespace internal
 
 template <typename Model>
@@ -183,45 +196,32 @@ class ModelGradientCalculator {
   const Model* model_;
 };
 
-template <typename Model, typename LF>
+template <typename Model>
 class GradientDescent {
- private:
-  template <typename LossFn>
-  struct TargetType {
-    using target_t = typename Model::output_t;
-  };
-
-  template <typename LossFn>
-    requires requires { typename LossFn::target_t; }
-  struct TargetType<LossFn> {
-    using target_t = typename LossFn::target_t;
-  };
-
  public:
+  using LF = typename internal::LossFunction<typename Model::output_t>::fn_t;
+
   GradientDescent(
-      Model* model, LF* loss_fn,
+      Model* model,
+      const std::vector<
+          std::pair<typename Model::input_t, typename LF::target_t>>& data_set,
       const std::vector<std::pair<typename Model::input_t,
-                                  typename TargetType<LF>::target_t>>& data_set,
-      const std::vector<std::pair<typename Model::input_t,
-                                  typename TargetType<LF>::target_t>>&
-          validation_data_set,
+                                  typename LF::target_t>>& validation_data_set,
       size_t batch_size)
-      : model_(model),
-        loss_fn_(loss_fn),
-        validation_data_set_(validation_data_set) {
+      : model_(model), validation_data_set_(validation_data_set) {
     DCHECK_EQ(data_set.empty(), false);
     std::vector<internal::Backpropagator> processors;
     for (const auto& [input, target] : data_set) {
       processors.emplace_back(
-          [=, input = input,
-           target = target](const std::valarray<float>& parameters) mutable {
+          [=, input = input, target = target,
+           loss_fn = loss_fn_](const std::valarray<float>& parameters) mutable {
             ModelGradientCalculator<Model> evaluator(model);
             auto [result, gradient_fn] = evaluator.ForwardPass(
                 input, ModelParameters(model, parameters));
-            auto loss_gradient = loss_fn->gradient(result, target);
+            auto loss_gradient = loss_fn.gradient(result, target);
             return internal::BackpropagationResult{
                 .gradients = gradient_fn(loss_gradient).parameter_gradients,
-                .loss = (*loss_fn)(result, target),
+                .loss = loss_fn(result, target),
             };
           });
     }
@@ -246,7 +246,7 @@ class GradientDescent {
     float loss = 0;
     for (const auto& [input, target] : validation_data_set_) {
       auto result = (*model_)(input, parameters_);
-      float l = (*loss_fn_)(result, target);
+      float l = loss_fn_(result, target);
       loss += l;
     }
     return loss / validation_data_set_.size();
@@ -254,9 +254,8 @@ class GradientDescent {
 
  private:
   Model* model_;
-  LF* loss_fn_;
-  std::vector<
-      std::pair<typename Model::input_t, typename TargetType<LF>::target_t>>
+  LF loss_fn_;
+  std::vector<std::pair<typename Model::input_t, typename LF::target_t>>
       validation_data_set_;
   std::vector<std::vector<internal::Backpropagator>> processors_;
   ModelParameters<Model> parameters_;

@@ -30,9 +30,8 @@ using ::uchen::testing::EqValarray;
 
 TEST(GradTest, Grad) {
   auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;  // y = 2x + 1
-  SquaredLoss loss_fn;
   ModelParameters parameters(&model, {1, 1});
-  GradientDescent gd(&model, &loss_fn, {{{2}, {5}}}, {{{2}, {5}}}, 1);
+  GradientDescent gd(&model, {{{2}, {5}}}, {{{2}, {5}}}, 1);
   gd.set_parameters({&model, {1, 1}});
   EXPECT_FLOAT_EQ(gd.Step(0.1), 0);
   EXPECT_THAT(gd.parameters().array(),
@@ -48,7 +47,7 @@ TEST(GradTest, GradientCalculator) {
   Model m = layers::SimpleInput<_Float16, 2> | layers::Linear<3>;
   ModelParameters parameters(&m, 1);
   EXPECT_THAT(m({.5, 1.5}, parameters), ::testing::ElementsAre(3, 3, 3));
-  SquaredLoss loss_fn;
+  SquaredLoss<_Float16, 3> loss_fn;
   ModelGradientCalculator evaluator{&m};
   auto [result, backpass] = evaluator.ForwardPass({.5f, 1.5f}, parameters);
   EXPECT_THAT(result, ::testing::ElementsAre(3, 3, 3));

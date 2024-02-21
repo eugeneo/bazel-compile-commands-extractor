@@ -11,6 +11,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <valarray>
 #include <vector>
@@ -51,9 +52,8 @@ TEST(GradientDescentTest, LinearRegression) {
   std::random_device rd;
   std::default_random_engine re(rd());
   std::uniform_real_distribution<float> dist(-10, 10);
-  SquaredLoss loss_fn;
-  GradientDescent gd(&model, &loss_fn, inputs, {inputs.front(), inputs.back()},
-                     1);
+  std::vector validation = {inputs.front(), inputs.back()};
+  GradientDescent gd(&model, inputs, validation, 1);
   gd.set_parameters({&model, {-5, 0, 5, 0, 0, 0, 0}});
   while (gd.Step(0.0001) > 0.0001) {
     ASSERT_FALSE(std::isnan(gd.loss()));
@@ -66,9 +66,7 @@ TEST(GradientDescentTest, LinearRegression) {
 
 TEST(GradientDescentTest, TwoXPlusOneStochastic) {
   auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;
-  SquaredLoss loss_fn;
-  GradientDescent gd(&model, &loss_fn, {{{-2}, {-3}}, {{2}, {5}}},
-                     {{{5}, {11}}}, 2);
+  GradientDescent gd(&model, {{{-2}, {-3}}, {{2}, {5}}}, {{{5}, {11}}}, 2);
   gd.set_parameters({&model, {1, -1}});
   while (gd.Step(0.01) > 0.0001) {
     ASSERT_LT(gd.generation(), 500) << " loss is " << gd.loss();
@@ -82,9 +80,8 @@ TEST(GradientDescentTest, TwoXPlusOneStochastic) {
 TEST(GradientDescentTest, TwentyMinus5x) {
   auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;
   std::valarray<float> parameter_store = {-10, 10};
-  SquaredLoss loss_fn;
   GradientDescent gd(
-      &model, &loss_fn,
+      &model,
       {{{-20}, {120}}, {{-10}, {70}}, {{2}, {10}}, {{0}, {20}}, {{10}, {-30}}},
       {{{3}, {5}}}, 1);
   gd.set_parameters({&model, {-10, 10}});
@@ -105,14 +102,13 @@ TEST(GradientDescentTest, Categories) {
                 layers::Relu |
                 layers::Categories(std::array{kNegative, kPositive});
 
-  CrossEntropy<std::string_view> loss_fn;
   std::vector<std::pair<decltype(model)::input_t, std::string_view>>
       training_data = {
           {{-2}, kNegative},   {{2}, kPositive},   {{-5}, kNegative},
           {{5}, kPositive},    {{-10}, kNegative}, {{10}, kPositive},
           {{-0.7}, kNegative}, {{0.7}, kPositive},
       };
-  GradientDescent gd(&model, &loss_fn, training_data,
+  GradientDescent gd(&model, training_data,
                      {{{-2}, kNegative},
                       {{5}, kPositive},
                       {{-25}, kNegative},
