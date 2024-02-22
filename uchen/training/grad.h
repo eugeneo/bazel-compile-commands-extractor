@@ -134,8 +134,8 @@ struct LossFunction<Vector<V, C>> {
   using fn_t = SquaredLoss<V, C>;
 };
 
-template <typename V, typename C, size_t S>
-struct LossFunction<CategoricalResult<V, C, S>> {
+template <typename C, size_t S>
+struct LossFunction<CategoricalResult<C, S>> {
   using fn_t = CrossEntropy<C>;
 };
 

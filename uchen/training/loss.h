@@ -48,26 +48,26 @@ template <typename C>
 struct CrossEntropy {
   using target_t = C;
 
-  template <typename V, size_t S>
-  float operator()(const CategoricalResult<V, C, S>& y, const C& y_hat) const {
+  template <size_t S>
+  float operator()(const CategoricalResult<C, S>& y, const C& y_hat) const {
     size_t i = -1;
     // SSE instructions for vector multiplication are cool, but brute force here
     // is more efficient.
     for (const auto& [category, weight] : y.MatchDetails()) {
       ++i;
       if (category == y_hat) {
-        V v = y.Softmax()[i];
+        double v = y.Softmax()[i];
         // Weight should never be zero. But is there truly anyone we can trust
         // in this world?
-        return -std::log(v == 0 ? std::numeric_limits<V>::min() : v);
+        return -std::log(v == 0 ? std::numeric_limits<float>::min() : v);
       }
     }
     DLOG(FATAL) << "No matching category in softmax result " << y;
     return 0.f;
   }
 
-  template <typename V, typename Cat, size_t S>
-  std::valarray<float> gradient(const CategoricalResult<V, Cat, S>& y,
+  template <typename Cat, size_t S>
+  std::valarray<float> gradient(const CategoricalResult<Cat, S>& y,
                                 const C& y_hat) {
     std::valarray<float> one_hot(0.f, S);
     one_hot[y.IndexOf(y_hat)] = 1;

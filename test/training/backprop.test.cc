@@ -89,9 +89,8 @@ TEST(Backprop, Relu) {
 }
 
 TEST(Backprop, Softmax1Cat) {
-  auto [input_gradients, parameter_gradients] =
-      ComputeGradients(Categories<float, std::string, 1>({"a"}),
-                       Parameters<0>(nullptr), {1}, {1});
+  auto [input_gradients, parameter_gradients] = ComputeGradients(
+      Categories<std::string, 1>({"a"}), Parameters<0>(nullptr), {1}, {1});
   EXPECT_THAT(
       std::vector(std::begin(input_gradients), std::end(input_gradients)),
       ::testing::ElementsAre(1));
@@ -102,7 +101,7 @@ TEST(Backprop, Softmax1Cat) {
 
 TEST(Backprop, Softmax2Cat) {
   auto [input_gradients, parameter_gradients] =
-      ComputeGradients(Categories<float, std::string, 3>({"a", "b", "c"}),
+      ComputeGradients(Categories<std::string, 3>({"a", "b", "c"}),
                        Parameters<0>(nullptr), {1, 2, 3}, {.1, .75, -.5});
   // Used PyTorch to confirm the expected values. Don't question them!
   EXPECT_THAT(

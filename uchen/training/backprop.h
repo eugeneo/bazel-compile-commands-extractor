@@ -103,10 +103,10 @@ Gradients ComputeGradients(const PassthroughLayer<V>& layer,
   return {.input_gradients = output_gradients, .parameter_gradients = {}};
 }
 
-template <typename V, typename Category, size_t S>
-Gradients ComputeGradients(const Categories<V, Category, S>& layer,
+template <typename Category, size_t S>
+Gradients ComputeGradients(const Categories<Category, S>& layer,
                            const Parameters<0>& parameters,
-                           const Vector<V, S>& inputs,
+                           const Vector<double, S>& inputs,
                            const std::valarray<float>& output_gradients) {
   return {.input_gradients = utils::ToFloatValarray(inputs.array()),
           .parameter_gradients = {}};

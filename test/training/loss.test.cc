@@ -40,8 +40,7 @@ TEST(SquaredLoss, Backward) {
 
 TEST(CrossEntropy, Case1) {
   CrossEntropy<std::string_view> loss;
-  CategoricalResult<float, std::string_view, 2> result({"a", "b"},
-                                                       {0.5f, 0.5f});
+  CategoricalResult<std::string_view, 2> result({"a", "b"}, {0.5f, 0.5f});
   EXPECT_FLOAT_EQ(loss(result, "a"), 0.693147);
   auto gradients = loss.gradient(result, "a");
   EXPECT_THAT(std::vector(std::begin(gradients), std::end(gradients)),
@@ -49,10 +48,10 @@ TEST(CrossEntropy, Case1) {
 }
 
 TEST(CrossEntropy, Case2) {
-  Categories<float, std::string, 4> cats({"a", "b", "c", "d"});
+  Categories<std::string, 4> cats({"a", "b", "c", "d"});
   CrossEntropy<std::string_view> loss;
-  CategoricalResult<float, std::string_view, 4> arg({"a", "b", "c", "d"},
-                                                    {0, 0, 1, 0});
+  CategoricalResult<std::string_view, 4> arg({"a", "b", "c", "d"},
+                                             {0, 0, 1, 0});
   EXPECT_FLOAT_EQ(loss(arg, "b"), 1.7436684);
   auto loss_gradient = loss.gradient(arg, "b");
   EXPECT_THAT(std::vector(std::begin(loss_gradient), std::end(loss_gradient)),

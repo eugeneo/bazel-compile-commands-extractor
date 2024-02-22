@@ -68,7 +68,7 @@ struct Relu {
   }
 };
 
-template <concepts::Arithmetic V, typename Category, size_t S>
+template <typename Category, size_t S>
   requires(S > 0)
 class CategoricalResult {
  public:
@@ -77,10 +77,10 @@ class CategoricalResult {
   CategoricalResult() = default;
 
   CategoricalResult(const std::array<Category, S>& categories,
-                    const Vector<V, S>& weights)
-      : categories_(categories), weights_(Fix(weights)) {
+                    const Vector<double, S>& weights)
+      : categories_(categories), weights_(weights) {
     size_t best_index = -1;
-    V best_weight = std::numeric_limits<V>::lowest();
+    double best_weight = std::numeric_limits<double>::lowest();
     for (size_t i = 0; i < S; ++i) {
       if (best_weight < weights_[i]) {
         best_weight = weights[i];
@@ -95,8 +95,8 @@ class CategoricalResult {
     return best_match() == c.best_match();
   }
 
-  std::array<std::pair<Category, V>, S> MatchDetails() const {
-    std::array<std::pair<Category, V>, S> details;
+  std::array<std::pair<Category, double>, S> MatchDetails() const {
+    std::array<std::pair<Category, double>, S> details;
     for (size_t i = 0; i < S; ++i) {
       details[i] = {categories_[i], weights_[i]};
     }
@@ -108,14 +108,11 @@ class CategoricalResult {
     return categories_[best_];
   }
 
-  Vector<V, S> raw_weights() const { return weights_; }
+  Vector<double, S> raw_weights() const { return weights_; }
 
   std::valarray<float> Softmax() const {
     // Double because the numbers can get big.
-    std::valarray<double> exps(S);
-    for (size_t i = 0; i < S; ++i) {
-      exps[i] = std::exp(static_cast<double>(weights_[i]));
-    }
+    std::valarray<double> exps = std::exp(weights_.array());
     std::valarray<double> double_result = exps / exps.sum();
     // Now the range is [0, 1], double is overkill. Typecast is fine, there will
     // be a limited number of categories.
@@ -155,23 +152,17 @@ class CategoricalResult {
   }
 
  private:
-  static Vector<V, S> Fix(Vector<V, S> vec) {
-    return vec.apply([](const V a) {
-      return std::isnan(a) ? std::numeric_limits<V>::max() : a;
-    });
-  }
-
   std::array<Category, S> categories_;
-  Vector<V, S> weights_;
+  Vector<double, S> weights_;
   size_t best_;
 };
 
-template <concepts::Arithmetic V, typename Category, size_t S>
+template <typename Category, size_t S>
   requires(S > 0)
 class Categories {
  public:
-  using input_t = Vector<V, S>;
-  using output_t = CategoricalResult<V, Category, S>;
+  using input_t = Vector<double, S>;
+  using output_t = CategoricalResult<Category, S>;
   constexpr static size_t parameter_count = 0;
 
   constexpr explicit Categories(const std::array<Category, S>& categories)
@@ -179,9 +170,9 @@ class Categories {
     DCHECK_EQ(categories_.size(), S);
   }
 
-  CategoricalResult<V, Category, S> operator()(const input_t& inputs) const {
+  CategoricalResult<Category, S> operator()(const input_t& inputs) const {
     DCHECK_EQ(inputs.size(), S);
-    return CategoricalResult<V, Category, S>({categories_, inputs});
+    return CategoricalResult<Category, S>({categories_, inputs});
   }
 
   constexpr std::span<const Category, S> categories() const {
@@ -280,10 +271,8 @@ class SoftmaxLayerDesc {
       : categories_(categories) {}
 
   template <typename Layer>
-  constexpr Categories<typename Layer::output_t::value_type, Category, S> stack(
-      const Layer& /* layer */) const {
-    return Categories<typename Layer::output_t::value_type, Category, S>(
-        categories_);
+  constexpr Categories<Category, S> stack(const Layer& /* layer */) const {
+    return Categories<Category, S>(categories_);
   }
 
  private:
