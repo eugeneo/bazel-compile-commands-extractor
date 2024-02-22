@@ -11,6 +11,7 @@
 #include <memory>
 #include <ostream>
 #include <span>
+#include <type_traits>
 #include <utility>
 #include <valarray>
 #include <vector>
@@ -111,14 +112,14 @@ class CategoricalResult {
 
   std::valarray<float> Softmax() const {
     // Double because the numbers can get big.
-    std::valarray<double> exps(0.0, S);
+    std::valarray<double> exps(S);
     for (size_t i = 0; i < S; ++i) {
       exps[i] = std::exp(static_cast<double>(weights_[i]));
     }
     std::valarray<double> double_result = exps / exps.sum();
     // Now the range is [0, 1], double is overkill. Typecast is fine, there will
     // be a limited number of categories.
-    std::valarray<float> result(0.f, S);
+    std::valarray<float> result(S);
     for (size_t i = 0; i < S; ++i) {
       result[i] = double_result[i];
     }
@@ -291,6 +292,44 @@ class SoftmaxLayerDesc {
 
 }  // namespace descriptors
 
+// Not sure these need to be exposed.
+namespace internal {
+
+struct ClampLayerDesc {
+  template <concepts::InputLayer IL>
+  constexpr auto stack(const IL& /* il */) const {
+    return ClampLayer<typename IL::output_t::value_type,
+                      LayerTraits<IL>::outputs>();
+  }
+
+  template <typename V, size_t S>
+  class ClampLayer {
+   public:
+    using input_t = Vector<V, S>;
+    using output_t = Vector<double, S>;
+    constexpr static size_t parameter_count = 0;
+
+    output_t operator()(const input_t& inputs) const {
+      output_t result;
+      const float div = mult(inputs);
+      for (size_t i = 0; i < S; ++i) {
+        result[i] = static_cast<double>(inputs[i]) / div;
+      }
+      return result;
+    }
+
+    float mult(const input_t& inputs) const {
+      static const float upper_bound =
+          std::log(std::numeric_limits<double>::max() / S);
+      return std::max(inputs.array().max() / upper_bound, 1.f);
+    }
+  };
+};
+
+constexpr Layer<ClampLayerDesc> ClampLayer;
+
+}  // namespace internal
+
 template <size_t C, typename... Ds>
 constexpr Layer<descriptors::MappedLayerDesc<C, Ds...>> Mapped(
     Layer<Ds...> model) {
@@ -308,8 +347,9 @@ constexpr Layer<descriptors::ReluLayerDesc> Relu;
 
 template <typename Category, size_t S>
 constexpr auto Categories(const std::array<Category, S>& categories) {
-  return layers::Linear<S> | Layer<descriptors::SoftmaxLayerDesc<Category, S>>(
-                                 descriptors::SoftmaxLayerDesc(categories));
+  return layers::Linear<S> | internal::ClampLayer |
+         Layer<descriptors::SoftmaxLayerDesc<Category, S>>(
+             descriptors::SoftmaxLayerDesc(categories));
 }
 
 }  // namespace layers

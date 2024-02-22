@@ -13,6 +13,7 @@
 #include "uchen/input/text.h"
 #include "uchen/layers.h"
 #include "uchen/model.h"
+#include "uchen/utils.h"
 
 namespace uchen::training {
 
@@ -107,7 +108,8 @@ Gradients ComputeGradients(const Categories<V, Category, S>& layer,
                            const Parameters<0>& parameters,
                            const Vector<V, S>& inputs,
                            const std::valarray<float>& output_gradients) {
-  return {.input_gradients = inputs.array(), .parameter_gradients = {}};
+  return {.input_gradients = utils::ToFloatValarray(inputs.array()),
+          .parameter_gradients = {}};
 }
 
 template <typename CharacterProcessor>
@@ -125,6 +127,15 @@ Gradients ComputeGradients(
     const typename input::Encoder<IL, TE>::input_t& inputs,
     const std::valarray<float>& output_gradients) {
   return {.input_gradients = output_gradients, .parameter_gradients = {}};
+}
+
+template <typename V, size_t Is>
+Gradients ComputeGradients(
+    const layers::internal::ClampLayerDesc::ClampLayer<V, Is>& layer,
+    const Parameters<0>& parameters, const Vector<V, Is>& inputs,
+    const std::valarray<float>& output_gradients) {
+  return {.input_gradients = output_gradients / layer.mult(inputs),
+          .parameter_gradients = {}};
 }
 
 }  // namespace uchen::training

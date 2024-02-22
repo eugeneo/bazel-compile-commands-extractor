@@ -88,6 +88,20 @@ std::vector<std::vector<T>> SplitInBatches(std::vector<T> data,
   }
   return result;
 }
+
+template <typename T>
+std::valarray<float> ToFloatValarray(const std::valarray<T>& v) {
+  if constexpr (std::is_same_v<T, float>) {
+    return v;
+  } else {
+    std::valarray<float> result(v.size());
+    for (size_t i = 0; i < v.size(); ++i) {
+      result[i] = static_cast<float>(v[i]);
+    }
+    return result;
+  }
+}
+
 }  // namespace utils
 }  // namespace uchen
 

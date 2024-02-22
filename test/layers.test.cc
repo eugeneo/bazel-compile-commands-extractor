@@ -1,6 +1,7 @@
 #include "uchen/layers.h"
 
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <iterator>
 #include <numeric>
@@ -47,10 +48,8 @@ TEST(LayersTest, ReluTenElements) {
 }
 
 TEST(LayersTest, Categories) {
-  Model<InputLayer<float, 2>, Linear<float, 2, 3>,
-        Categories<float, std::string, 3>>
-      model = layers::SimpleInput<float, 2> |
-              layers::Categories<std::string, 3>({"a", "b", "c"});
+  Model model = layers::SimpleInput<float, 2> |
+                layers::Categories<std::string, 3>({"a", "b", "c"});
   auto r = model({1.f, 2.f}, {&model, {1, .5, 0, .5, .5, 0, .5, 1, 0}});
   EXPECT_EQ(r, "c");
   auto details = r.MatchDetails();

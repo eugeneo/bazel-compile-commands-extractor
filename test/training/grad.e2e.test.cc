@@ -102,7 +102,7 @@ TEST(GradientDescentTest, Categories) {
                 layers::Relu |
                 layers::Categories(std::array{kNegative, kPositive});
 
-  std::vector<std::pair<decltype(model)::input_t, std::string_view>>
+  std::vector<std::pair<typename decltype(model)::input_t, std::string_view>>
       training_data = {
           {{-2}, kNegative},   {{2}, kPositive},   {{-5}, kNegative},
           {{5}, kPositive},    {{-10}, kNegative}, {{10}, kPositive},
