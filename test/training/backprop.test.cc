@@ -122,9 +122,9 @@ TEST(Backprop, Linear2x1) {
 }
 
 TEST(Backprop, MappedLayer2x2) {
-  auto model = layers::SimpleInput<_Float16, 1> | layers::Linear<2> |
+  Model model = layers::VectorInput<_Float16, 1, 2> |
                layers::Mapped<2>(layers::Linear<1> | layers::Relu);
-  MappedModel mapped_layer = std::get<2>(model.layers());
+  MappedModel mapped_layer = std::get<1>(model.layers());
   EXPECT_EQ(decltype(mapped_layer)::parameter_count, 2);
   auto parameters_store = MakeParametersAndValues<2>(1);
   EXPECT_THAT(mapped_layer({1, -2}, parameters_store->first),

@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <concepts>
+#include <cstddef>
 #include <initializer_list>
 #include <limits>
 #include <memory>
@@ -183,19 +184,6 @@ class Categories {
   std::array<Category, S> categories_;
 };
 
-template <typename V, size_t Elements>
-struct InputLayer {
-  using input_t = std::valarray<V>;
-  using output_t = Vector<V, Elements>;
-  constexpr static size_t parameter_count = 0;
-
-  constexpr InputLayer() {}
-
-  output_t operator()(const input_t& inputs) const {
-    return Vector<V, Elements>(inputs);
-  }
-};
-
 template <size_t Rs, typename Model>
 class MappedModel {
  public:
@@ -326,9 +314,6 @@ constexpr Layer<descriptors::MappedLayerDesc<C, Ds...>> Mapped(
       descriptors::MappedLayerDesc<C, Ds...>(model));
 }
 
-template <typename V, size_t Elements>
-constexpr Model SimpleInput{std::make_tuple(InputLayer<V, Elements>())};
-
 template <size_t Outputs>
 constexpr Layer<descriptors::LinearLayerDesc<Outputs>> Linear;
 
@@ -340,6 +325,9 @@ constexpr auto Categories(const std::array<Category, S>& categories) {
          Layer<descriptors::SoftmaxLayerDesc<Category, S>>(
              descriptors::SoftmaxLayerDesc(categories));
 }
+
+template <typename V, size_t Inputs, size_t Outputs>
+constexpr Model<::uchen::Linear<V, Inputs, Outputs>> VectorInput;
 
 }  // namespace layers
 

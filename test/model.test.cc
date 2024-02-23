@@ -104,11 +104,11 @@ TEST(ModelTest, PipingLayers) {
 }
 
 TEST(ModelTest, Linear) {
-  auto m1 = layers::SimpleInput<float, 2> | layers::Linear<2>;
+  Model m1 = layers::VectorInput<float, 2, 2>;
   EXPECT_THAT(m1({1, 2}, ModelParameters(&m1, {1, 2, 3, 4, 5, 6})),
               ::testing::ElementsAre(8, 20));
 
-  auto m3 = layers::SimpleInput<float, 2> | layers::Linear<2> | layers::Relu;
+  Model m3 = layers::VectorInput<float, 2, 2> | layers::Relu;
   EXPECT_THAT(m3({1, 2}, ModelParameters(&m3, {-1, -2, -3, 4, 5, 6})),
               ::testing::ElementsAre(0, 20));
 }

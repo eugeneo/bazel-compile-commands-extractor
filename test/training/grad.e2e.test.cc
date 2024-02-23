@@ -34,7 +34,7 @@ namespace {
 
 template <typename T>
 auto GenerateLinearSeq(T start, T end, T step, T k, T b) {
-  std::vector<std::pair<std::valarray<T>, Vector<T, 1>>> result;
+  std::vector<std::pair<Vector<T, 1>, Vector<T, 1>>> result;
   for (T i = start; i < end; i++) {
     auto y = k * (i * step) + b;
     result.emplace_back(std::valarray<T>{i}, Vector<T, 1>{y});
@@ -43,8 +43,8 @@ auto GenerateLinearSeq(T start, T end, T step, T k, T b) {
 }
 
 TEST(GradientDescentTest, LinearRegression) {
-  auto model = layers::SimpleInput<float, 1> | layers::Linear<2> |
-               layers::Relu | layers::Linear<1>;
+  auto model =
+      layers::VectorInput<float, 1, 2> | layers::Relu | layers::Linear<1>;
   auto inputs = GenerateLinearSeq<float>(-10, 0, 1, -0.5, 0);
   auto second_half = GenerateLinearSeq<float>(0, 10, 1, 1.5, 0);
   std::copy(second_half.begin(), second_half.end(), std::back_inserter(inputs));
@@ -65,7 +65,7 @@ TEST(GradientDescentTest, LinearRegression) {
 }
 
 TEST(GradientDescentTest, TwoXPlusOneStochastic) {
-  auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;
+  Model model = layers::VectorInput<float, 1, 1>;
   GradientDescent gd(&model, {{{-2}, {-3}}, {{2}, {5}}}, {{{5}, {11}}}, 2);
   gd.set_parameters({&model, {1, -1}});
   while (gd.Step(0.01) > 0.0001) {
@@ -78,7 +78,7 @@ TEST(GradientDescentTest, TwoXPlusOneStochastic) {
 }
 
 TEST(GradientDescentTest, TwentyMinus5x) {
-  auto model = layers::SimpleInput<float, 1> | layers::Linear<1>;
+  Model model = layers::VectorInput<float, 1, 1>;
   std::valarray<float> parameter_store = {-10, 10};
   GradientDescent gd(
       &model,
@@ -98,7 +98,7 @@ TEST(GradientDescentTest, Categories) {
   constexpr std::string_view kPositive = "positive";
   std::string_view kNegative = "negative";
   using std::string_view_literals::operator""sv;
-  Model model = layers::SimpleInput<float, 1> | layers::Linear<5> |
+  Model model = layers::VectorInput<float, 1, 5> |
                 layers::Relu |
                 layers::Categories(std::array{kNegative, kPositive});
 

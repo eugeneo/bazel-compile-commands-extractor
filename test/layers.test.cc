@@ -25,6 +25,22 @@
 namespace uchen::testing {
 namespace {
 
+template <typename V, size_t Elements>
+struct InputLayer {
+  using input_t = std::valarray<V>;
+  using output_t = Vector<V, Elements>;
+  constexpr static size_t parameter_count = 0;
+
+  constexpr InputLayer() {}
+
+  output_t operator()(const input_t& inputs) const {
+    return Vector<V, Elements>(inputs);
+  }
+};
+
+template <typename V, size_t Elements>
+constexpr Model<InputLayer<V, Elements>> SimpleInput;
+
 TEST(LayersTest, LinearThreeInputsOneOutput) {
   Linear<float, 3, 1> model;
   EXPECT_THAT(
@@ -48,7 +64,7 @@ TEST(LayersTest, ReluTenElements) {
 }
 
 TEST(LayersTest, Categories) {
-  Model model = layers::SimpleInput<float, 2> |
+  Model model = SimpleInput<float, 2> |
                 layers::Categories<std::string, 3>({"a", "b", "c"});
   auto r = model({1.f, 2.f}, {&model, {1, .5, 0, .5, .5, 0, .5, 1, 0}});
   EXPECT_EQ(r, "c");
@@ -60,7 +76,7 @@ TEST(LayersTest, Categories) {
 }
 
 TEST(LayersTest, MappedLayerSimple) {
-  auto m = ::uchen::layers::SimpleInput<float, 1> |
+  auto m = SimpleInput<float, 1> |
            layers::Mapped<1>(::uchen::layers::Linear<1>) |
            ::uchen::layers::Relu | ::uchen::layers::Linear<1>;
   EXPECT_EQ(m.all_parameters_count(), 4);
@@ -68,7 +84,7 @@ TEST(LayersTest, MappedLayerSimple) {
 }
 
 TEST(LayersTest, MappedLayer3Elements) {
-  auto m = ::uchen::layers::SimpleInput<float, 3> |
+  auto m = SimpleInput<float, 3> |
            layers::Mapped<3>(::uchen::layers::Linear<2>);
   EXPECT_EQ(m.all_parameters_count(), 4);
   EXPECT_THAT(m({2, 3, 4}, {&m, {1, -2, 3, -4}}),
@@ -76,7 +92,7 @@ TEST(LayersTest, MappedLayer3Elements) {
 }
 
 TEST(LayersTest, MappedLayer2Inputs) {
-  auto m = ::uchen::layers::SimpleInput<float, 4> |
+  auto m = SimpleInput<float, 4> |
            layers::Mapped<2>(::uchen::layers::Linear<3>);
   EXPECT_EQ(m.all_parameters_count(), 9);
   EXPECT_THAT(m({2, -3, .4, -.5}, {&m, {1, -2, 3, -4, 5, -6, 7, -8, 9}}),

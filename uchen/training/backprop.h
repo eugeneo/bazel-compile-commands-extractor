@@ -88,14 +88,6 @@ Gradients ComputeGradients(const Relu<V, S>& layer,
           .parameter_gradients = {}};
 }
 
-template <typename V, size_t Count>
-Gradients ComputeGradients(const InputLayer<V, Count>& layer,
-                           const Parameters<0>& parameters,
-                           const std::valarray<V>& inputs,
-                           const std::valarray<float>& output_gradients) {
-  return {.input_gradients = output_gradients, .parameter_gradients = {}};
-}
-
 template <typename V>
 Gradients ComputeGradients(const PassthroughLayer<V>& layer,
                            const Parameters<0>& parameters, const V& inputs,
