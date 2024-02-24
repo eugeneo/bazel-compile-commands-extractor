@@ -23,11 +23,8 @@ static void BM_SoftmaxFloat(benchmark::State& state) {
 
 static void BM_SoftmaxDouble(benchmark::State& state) {
   float v = 700;
-  static const double max = std::log(std::numeric_limits<double>::max() / 100);
-  uchen::CategoricalResult<float, std::string_view, 5> result(
+  uchen::CategoricalResult<std::string_view, 5> result(
       {"a", "b", "c", "d", "e"}, {v, v, v, v, v});
-  std::cout << std::exp(max) * 100 << " "
-            << std::log(std::numeric_limits<float>::max()) << std::endl;
   for (auto _ : state) {
     benchmark::DoNotOptimize(result.Softmax());
   }
