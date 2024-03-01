@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <utility>
+#include <valarray>
 #include <vector>
 
 #include "uchen/core.h"
@@ -12,13 +13,13 @@ namespace internal {
 
 Gradients BackPass(
     std::valarray<float> output_gradients, size_t parameter_count,
-    std::span<absl::AnyInvocable<Gradients(const std::valarray<float>&)>>
+    std::span<absl::AnyInvocable<Gradients(std::valarray<float>&&)>>
         backward_passes) {
   size_t last = parameter_count;
   std::valarray<float> parameter_gradients(0.f, parameter_count);
   for (auto it = backward_passes.rbegin(); it != backward_passes.rend(); ++it) {
-    Gradients gradients = (*it)(output_gradients);
-    output_gradients = gradients.input_gradients;
+    Gradients gradients = (*it)(std::move(output_gradients));
+    output_gradients = std::move(gradients.input_gradients);
     last -= gradients.parameter_gradients.size();
     parameter_gradients[std::slice{last, gradients.parameter_gradients.size(),
                                    1}] = gradients.parameter_gradients;

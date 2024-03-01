@@ -43,10 +43,8 @@ class LayerGradient<MappedModel<Rs, NM>> {
     typename layer_t::output_t result;
     std::vector outputs = result.template split<Rs>();
     for (size_t i = 0; i < Rs; ++i) {
-      auto [output, gradient_fn] = calc.ForwardPass(
+      std::tie(outputs[i], backpasses_[i]) = calc.ForwardPass(
           input_[i], ModelParameters(&layer_->model(), parameters.array()));
-      outputs[i] = std::move(output);
-      backpasses_[i] = std::move(gradient_fn);
     }
     return result;
   }
@@ -91,8 +89,7 @@ std::valarray<float> DoGeneration(
 
 Gradients BackPass(
     std::valarray<float> output_gradients, size_t parameter_count,
-    std::span<
-        absl::AnyInvocable<Gradients(const std::valarray<float>& gradients)>>
+    std::span<absl::AnyInvocable<Gradients(std::valarray<float>&& gradients)>>
         backward_passes);
 
 template <typename T>
@@ -114,20 +111,19 @@ template <typename Model>
 class ModelGradientCalculator {
  public:
   using calculator_t =
-      absl::AnyInvocable<Gradients(const std::valarray<float>& gradients)>;
+      absl::AnyInvocable<Gradients(std::valarray<float>&& gradients)>;
 
   explicit ModelGradientCalculator(const Model* model) : model_(model) {}
 
   std::pair<typename Model::output_t, calculator_t> ForwardPass(
       typename Model::input_t input, const ModelParameters<Model>& parameters) {
-    std::array<
-        absl::AnyInvocable<Gradients(const std::valarray<float>& gradients)>,
-        Model::kLayers>
+    std::array<absl::AnyInvocable<Gradients(std::valarray<float> && gradients)>,
+               Model::kLayers>
         backpasses;
     auto result = EvaluateLayer<0>(std::move(input), parameters, &backpasses);
     return std::make_pair(result,
                           [bp = std::move(backpasses)](
-                              const std::valarray<float>& gradients) mutable {
+                              std::valarray<float>&& gradients) mutable {
                             return internal::BackPass(
                                 gradients, Model::all_parameters_count(), bp);
                           });
@@ -139,7 +135,7 @@ class ModelGradientCalculator {
       typename Model::template L<LI>::input_t&& input,
       const ModelParameters<Model>& parameters,
       std::array<
-          absl::AnyInvocable<Gradients(const std::valarray<float>& gradients)>,
+          absl::AnyInvocable<Gradients(std::valarray<float>&& gradients)>,
           Model::kLayers>* out_backpasses) {
     using L = typename Model::template L<LI>;
     LayerGradient<L> gradient(&std::get<LI>(model_->layers()),
@@ -154,15 +150,14 @@ class ModelGradientCalculator {
     }
     // This branch gives pretty big performance gains.
     if constexpr (L::parameter_count == 0) {
-      (*out_backpasses)[LI] =
-          ([layer = std::move(gradient)](
-               const std::valarray<float>& gradients) mutable {
-            return layer.Backward(gradients);
-          });
+      (*out_backpasses)[LI] = ([layer = std::move(gradient)](
+                                   std::valarray<float>&& gradients) mutable {
+        return layer.Backward(gradients);
+      });
     } else {
       (*out_backpasses)[LI] =
           ([layer = std::move(gradient),
-            parameters](const std::valarray<float>& gradients) mutable {
+            parameters](std::valarray<float>&& gradients) mutable {
             return layer.Backward(parameters.template layer_parameters<LI>(),
                                   gradients);
           });
@@ -195,8 +190,8 @@ class GradientDescent {
             ModelGradientCalculator<Model> evaluator(model);
             auto [result, gradient_fn] = evaluator.ForwardPass(
                 input, ModelParameters(model, parameters));
-            auto loss_gradient = loss_fn.gradient(result, target);
-            return gradient_fn(loss_gradient).parameter_gradients;
+            return gradient_fn(loss_fn.gradient(result, target))
+                .parameter_gradients;
           });
     }
     processors_ = utils::SplitInBatches(std::move(processors), batch_size);
