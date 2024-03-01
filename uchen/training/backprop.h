@@ -22,58 +22,6 @@ struct Gradients {
   std::valarray<float> parameter_gradients;
 };
 
-template <typename V, size_t Inputs, size_t Outputs>
-std::valarray<float> LinearParameterGradients(
-    const Vector<V, Inputs>& inputs, const std::valarray<float>& gradients) {
-  DCHECK_EQ(gradients.size(), Outputs) << gradients;
-  std::valarray<float> parameter_gradients((Inputs + 1) * Outputs);
-  // Biases
-  parameter_gradients[std::slice(Inputs, Outputs, Inputs + 1)] = gradients;
-  for (size_t output = 0; output < Outputs; ++output) {
-    parameter_gradients[output * (Inputs + 1) + Inputs] =
-        gradients[std::slice(output, gradients.size() / Outputs, Outputs)]
-            .sum();
-    for (size_t input = 0; input < Inputs; ++input) {
-      std::valarray<float> g =
-          gradients[std::slice(output, gradients.size() / Outputs, Outputs)];
-      std::valarray<V> is =
-          inputs[std::slice(input, inputs.size() / Inputs, Inputs)];
-      parameter_gradients[input + output * (Inputs + 1)] =
-          internal::MultiplyWithFloat16Fix(g, is).sum();
-    }
-  }
-  return parameter_gradients;
-}
-
-template <size_t Inputs, size_t Outputs>
-static std::valarray<float> LinearInputGradients(
-    const Parameters<(Inputs + 1) * Outputs>& parameters,
-    const std::valarray<float>& output_gradients) {
-  DCHECK_GT(output_gradients.size(), 0);
-  DCHECK_EQ(output_gradients.size() % Outputs, 0);
-  size_t batches = output_gradients.size() / Outputs;
-  std::valarray<float> input_gradients(batches * Inputs);
-  for (size_t input = 0; input < Inputs; ++input) {
-    for (size_t output = 0; output < Outputs; ++output) {
-      input_gradients[std::slice(input, batches, Inputs)] +=
-          output_gradients[std::slice(output, batches, Outputs)] *
-          parameters[output * (Inputs + 1) + input];
-    }
-  }
-  return input_gradients;
-}
-
-template <typename V, size_t Inputs, size_t Outputs>
-Gradients ComputeGradients(const Linear<V, Inputs, Outputs>& layer,
-                           const Parameters<(Inputs + 1) * Outputs>& parameters,
-                           const Vector<V, Inputs>& inputs,
-                           const std::valarray<float>& output_gradients) {
-  return {.input_gradients = LinearInputGradients<Inputs, Outputs>(
-              parameters, output_gradients),
-          .parameter_gradients = LinearParameterGradients<V, Inputs, Outputs>(
-              inputs, output_gradients)};
-}
-
 template <typename V, size_t S>
 Gradients ComputeGradients(const Relu<V, S>& layer,
                            const Parameters<0>& /* parameters */,
@@ -129,6 +77,94 @@ Gradients ComputeGradients(
   return {.input_gradients = output_gradients / layer.mult(inputs),
           .parameter_gradients = {}};
 }
+
+template <typename Layer>
+class LayerGradient {
+ public:
+  static constexpr size_t parameter_count = Layer::parameter_count;
+
+  explicit LayerGradient(const Layer* layer) : layer_(layer) {}
+
+  typename Layer::output_t Forward(
+      const typename Layer::input_t& input,
+      const Parameters<Layer::parameter_count>& parameters) const {
+    if constexpr (Layer::parameter_count == 0) {
+      return (*layer_)(input);
+    } else {
+      return (*layer_)(input, parameters);
+    }
+  }
+
+  Gradients Backward(const typename Layer::input_t& input,
+                     const Parameters<Layer::parameter_count>& parameters,
+                     const std::valarray<float>& gradients) const {
+    return ComputeGradients(*layer_, parameters, input, gradients);
+  }
+
+ private:
+  const Layer* layer_;
+};
+
+template <typename V, size_t Is, size_t Os>
+class LayerGradient<Linear<V, Is, Os>> {
+ public:
+  using L = Linear<V, Is, Os>;
+
+  explicit LayerGradient(const L* layer) : layer_(layer) {}
+
+  typename L::output_t Forward(
+      const Vector<V, Is>& input,
+      const Parameters<Is * Os + Os>& parameters) const {
+    return (*layer_)(input, parameters);
+  }
+
+  Gradients Backward(const Vector<V, Is>& input,
+                     const Parameters<Is * Os + Os>& parameters,
+                     const std::valarray<float>& gradients) const {
+    return {.input_gradients = LinearInputGradients(parameters, gradients),
+            .parameter_gradients = LinearParameterGradients(input, gradients)};
+  }
+
+ private:
+  std::valarray<float> LinearParameterGradients(
+      const Vector<V, Is>& inputs,
+      const std::valarray<float>& gradients) const {
+    DCHECK_EQ(gradients.size(), Os) << gradients;
+    std::valarray<float> parameter_gradients((Is + 1) * Os);
+    // Biases
+    parameter_gradients[std::slice(Is, Os, Is + 1)] = gradients;
+    for (size_t output = 0; output < Os; ++output) {
+      parameter_gradients[output * (Is + 1) + Is] =
+          gradients[std::slice(output, gradients.size() / Os, Os)].sum();
+      for (size_t input = 0; input < Is; ++input) {
+        std::valarray<float> g =
+            gradients[std::slice(output, gradients.size() / Os, Os)];
+        std::valarray<V> is = inputs[std::slice(input, inputs.size() / Is, Is)];
+        parameter_gradients[input + output * (Is + 1)] =
+            internal::MultiplyWithFloat16Fix(g, is).sum();
+      }
+    }
+    return parameter_gradients;
+  }
+
+  std::valarray<float> LinearInputGradients(
+      const Parameters<(Is + 1) * Os>& parameters,
+      const std::valarray<float>& output_gradients) const {
+    DCHECK_GT(output_gradients.size(), 0);
+    DCHECK_EQ(output_gradients.size() % Os, 0);
+    size_t batches = output_gradients.size() / Os;
+    std::valarray<float> input_gradients(batches * Is);
+    for (size_t input = 0; input < Is; ++input) {
+      for (size_t output = 0; output < Os; ++output) {
+        input_gradients[std::slice(input, batches, Is)] +=
+            output_gradients[std::slice(output, batches, Os)] *
+            parameters[output * (Is + 1) + input];
+      }
+    }
+    return input_gradients;
+  }
+  const L* layer_;
+};
 
 }  // namespace uchen::training
 

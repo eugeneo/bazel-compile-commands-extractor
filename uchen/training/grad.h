@@ -24,33 +24,6 @@
 
 namespace uchen::training {
 
-template <typename Layer>
-class LayerGradient {
- public:
-  static constexpr size_t parameter_count = Layer::parameter_count;
-
-  explicit LayerGradient(const Layer* layer) : layer_(layer) {}
-
-  typename Layer::output_t Forward(
-      const typename Layer::input_t& input,
-      const Parameters<Layer::parameter_count>& parameters) const {
-    if constexpr (Layer::parameter_count == 0) {
-      return (*layer_)(input);
-    } else {
-      return (*layer_)(input, parameters);
-    }
-  }
-
-  Gradients Backward(const typename Layer::input_t& input,
-                     const Parameters<Layer::parameter_count>& parameters,
-                     const std::valarray<float>& gradients) const {
-    return ComputeGradients(*layer_, parameters, input, gradients);
-  }
-
- private:
-  const Layer* layer_;
-};
-
 template <typename Model>
 class ModelGradientCalculator;
 
