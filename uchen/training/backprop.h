@@ -51,8 +51,7 @@ class LayerGradient : public LayerGradientBase<Layer> {
   explicit LayerGradient(const Layer* layer, typename Layer::input_t&& input)
       : LayerGradientBase<Layer>(layer, std::move(input)) {}
 
-  Gradients Backward(const Parameters<Layer::parameter_count>& parameters,
-                     const std::valarray<float>& gradients) const {
+  Gradients Backward(const std::valarray<float>& gradients) const {
     return {.input_gradients = gradients, .parameter_gradients = {}};
   }
 };
@@ -121,8 +120,7 @@ class LayerGradient<Relu<V, S>> : public LayerGradientBase<Relu<V, S>> {
                          typename Relu<V, S>::input_t&& input)
       : LayerGradientBase<Relu<V, S>>(layer, std::move(input)) {}
 
-  Gradients Backward(const Parameters<0>& /* parameters */,
-                     std::valarray<float> gradients) const {
+  Gradients Backward(std::valarray<float> gradients) const {
     for (size_t i = 0; i < S; ++i) {
       if (LayerGradientBase<Relu<V, S>>::input_[i] <= 0) {
         gradients[i] = 0;
@@ -146,11 +144,10 @@ class LayerGradient<layers::internal::ClampLayerDesc::ClampLayer<V, Is>>
           input)
       : Base(layer, std::move(input)) {}
 
-      Gradients Backward(const Parameters<0>& /* parameters */,
-                         const std::valarray<float>& gradients) const {
+  Gradients Backward(const std::valarray<float>& gradients) const {
     return {.input_gradients = gradients / Base::layer_->mult(Base::input_),
             .parameter_gradients = {}};
-      }
+  }
 };
 
 template <typename Category, size_t S>
@@ -161,8 +158,7 @@ class LayerGradient<Categories<Category, S>>
                          typename Categories<Category, S>::input_t&& input)
       : LayerGradientBase<Categories<Category, S>>(layer, std::move(input)) {}
 
-  Gradients Backward(const Parameters<0>& /* parameters */,
-                     const std::valarray<float>& gradients) const {
+  Gradients Backward(const std::valarray<float>& gradients) const {
     return {.input_gradients = utils::ToFloatValarray(
                 LayerGradientBase<Categories<Category, S>>::input_.array()),
             .parameter_gradients = {}};

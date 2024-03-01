@@ -80,8 +80,8 @@ TEST(Backprop, LinearInputs) {
 TEST(Backprop, Relu) {
   Relu<float, 10> layer;
   LayerGradient gradient(&layer, {-1, 2, -3, 4, -5, 6, -7, 8, -9, 10});
-  auto [input_gradients, parameter_gradients] = gradient.Backward(
-      Parameters<0>(nullptr), {0, 2, 0, 4, 0, 6, 0, 8, 0, 10});
+  auto [input_gradients, parameter_gradients] =
+      gradient.Backward({0, 2, 0, 4, 0, 6, 0, 8, 0, 10});
   EXPECT_THAT(
       std::vector(std::begin(input_gradients), std::end(input_gradients)),
       ::testing::ElementsAre(0, 2, 0, 4, 0, 6, 0, 8, 0, 10));
@@ -93,7 +93,7 @@ TEST(Backprop, Relu) {
 TEST(Backprop, Softmax1Cat) {
   Categories<std::string, 1> layer({"a"});
   auto [input_gradients, parameter_gradients] =
-      LayerGradient(&layer, {1}).Backward(Parameters<0>(nullptr), {1});
+      LayerGradient(&layer, {1}).Backward({1});
   EXPECT_THAT(
       std::vector(std::begin(input_gradients), std::end(input_gradients)),
       ::testing::ElementsAre(1));
@@ -105,8 +105,7 @@ TEST(Backprop, Softmax1Cat) {
 TEST(Backprop, Softmax2Cat) {
   Categories<std::string, 3> layer({"a", "b", "c"});
   auto [input_gradients, parameter_gradients] =
-      LayerGradient(&layer, {1, 2, 3})
-          .Backward(Parameters<0>(nullptr), {1, 2, 3});
+      LayerGradient(&layer, {1, 2, 3}).Backward({1, 2, 3});
   // Used PyTorch to confirm the expected values. Don't question them!
   EXPECT_THAT(
       std::vector(std::begin(input_gradients), std::end(input_gradients)),

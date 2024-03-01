@@ -152,12 +152,21 @@ class ModelGradientCalculator {
           gradient.Forward(parameters.template layer_parameters<LI>()),
           parameters, out_backpasses);
     }
-    (*out_backpasses)[LI] =
-        ([layer = std::move(gradient), parameters,
-          input](const std::valarray<float>& gradients) mutable {
-          return layer.Backward(parameters.template layer_parameters<LI>(),
-                                gradients);
-        });
+    // This branch gives pretty big performance gains.
+    if constexpr (L::parameter_count == 0) {
+      (*out_backpasses)[LI] =
+          ([layer = std::move(gradient)](
+               const std::valarray<float>& gradients) mutable {
+            return layer.Backward(gradients);
+          });
+    } else {
+      (*out_backpasses)[LI] =
+          ([layer = std::move(gradient),
+            parameters](const std::valarray<float>& gradients) mutable {
+            return layer.Backward(parameters.template layer_parameters<LI>(),
+                                  gradients);
+          });
+    }
     return output;
   }
 
