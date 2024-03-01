@@ -19,3 +19,18 @@ Benchmark           Time             CPU   Iterations
 -----------------------------------------------------
 BM_Train        55810 ns        55809 ns        12537
 ```
+
+### M3 Macbook
+
+```
+Run on (10 X 24 MHz CPU s)
+CPU Caches:
+  L1 Data 64 KiB
+  L1 Instruction 128 KiB
+  L2 Unified 4096 KiB (x10)
+Load Average: 2.64, 3.00, 4.09
+-----------------------------------------------------
+Benchmark           Time             CPU   Iterations
+-----------------------------------------------------
+BM_Train       141776 ns       139497 ns         4922
+```
