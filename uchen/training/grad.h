@@ -32,18 +32,19 @@ class LayerGradient<MappedModel<Rs, NM>> {
  public:
   using layer_t = MappedModel<Rs, NM>;
 
-  explicit LayerGradient(const layer_t* layer) : layer_(layer) {}
+  explicit LayerGradient(const layer_t* layer,
+                         typename layer_t::input_t&& input)
+      : layer_(layer), input_(input) {}
 
   typename layer_t::output_t Forward(
-      const typename layer_t::input_t& input,
       const Parameters<NM::all_parameters_count()>& parameters) {
     ModelGradientCalculator calc(&layer_->model());
-    std::vector inputs = input.template split<Rs>();
+    std::vector inputs = input_.template split<Rs>();
     typename layer_t::output_t result;
     std::vector outputs = result.template split<Rs>();
     for (size_t i = 0; i < Rs; ++i) {
       auto [output, gradient_fn] = calc.ForwardPass(
-          inputs[i], ModelParameters(&layer_->model(), parameters.array()));
+          input_[i], ModelParameters(&layer_->model(), parameters.array()));
       outputs[i] = std::move(output);
       backpasses_[i] = std::move(gradient_fn);
     }
@@ -77,6 +78,7 @@ class LayerGradient<MappedModel<Rs, NM>> {
       typename ModelGradientCalculator<typename layer_t::model_t>::calculator_t,
       Rs>
       backpasses_;
+  typename layer_t::input_t input_;
 };
 
 namespace internal {
@@ -117,13 +119,12 @@ class ModelGradientCalculator {
   explicit ModelGradientCalculator(const Model* model) : model_(model) {}
 
   std::pair<typename Model::output_t, calculator_t> ForwardPass(
-      const typename Model::input_t& input,
-      const ModelParameters<Model>& parameters) {
+      typename Model::input_t input, const ModelParameters<Model>& parameters) {
     std::array<
         absl::AnyInvocable<Gradients(const std::valarray<float>& gradients)>,
         Model::kLayers>
         backpasses;
-    auto result = EvaluateLayer<0>(input, parameters, &backpasses);
+    auto result = EvaluateLayer<0>(std::move(input), parameters, &backpasses);
     return std::make_pair(result,
                           [bp = std::move(backpasses)](
                               const std::valarray<float>& gradients) mutable {
@@ -135,27 +136,27 @@ class ModelGradientCalculator {
  private:
   template <size_t LI>
   typename Model::output_t EvaluateLayer(
-      const typename Model::template L<LI>::input_t& input,
+      typename Model::template L<LI>::input_t&& input,
       const ModelParameters<Model>& parameters,
       std::array<
           absl::AnyInvocable<Gradients(const std::valarray<float>& gradients)>,
           Model::kLayers>* out_backpasses) {
     using L = typename Model::template L<LI>;
-    LayerGradient<L> gradient(&std::get<LI>(model_->layers()));
+    LayerGradient<L> gradient(&std::get<LI>(model_->layers()),
+                              std::move(input));
     typename Model::output_t output;
     if constexpr (LI == Model::kLayers - 1) {
-      output =
-          gradient.Forward(input, parameters.template layer_parameters<LI>());
+      output = gradient.Forward(parameters.template layer_parameters<LI>());
     } else {
       output = EvaluateLayer<LI + 1>(
-          gradient.Forward(input, parameters.template layer_parameters<LI>()),
+          gradient.Forward(parameters.template layer_parameters<LI>()),
           parameters, out_backpasses);
     }
     (*out_backpasses)[LI] =
         ([layer = std::move(gradient), parameters,
           input](const std::valarray<float>& gradients) mutable {
-          return layer.Backward(
-              input, parameters.template layer_parameters<LI>(), gradients);
+          return layer.Backward(parameters.template layer_parameters<LI>(),
+                                gradients);
         });
     return output;
   }
