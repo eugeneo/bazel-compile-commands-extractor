@@ -108,14 +108,8 @@ class LayerGradient<MappedModel<Rs, NM>> {
 
 namespace internal {
 
-struct BackpropagationResult {
-  std::valarray<float> gradients;
-  float loss;
-};
-
 using Backpropagator =
-    absl::AnyInvocable<BackpropagationResult(const std::valarray<float>&)>;
-
+    absl::AnyInvocable<std::valarray<float>(const std::valarray<float>&)>;
 std::valarray<float> DoGeneration(
     std::span<std::vector<Backpropagator>> processors,
     std::valarray<float> parameters, float learning_rate);
@@ -219,17 +213,15 @@ class GradientDescent {
             auto [result, gradient_fn] = evaluator.ForwardPass(
                 input, ModelParameters(model, parameters));
             auto loss_gradient = loss_fn.gradient(result, target);
-            return internal::BackpropagationResult{
-                .gradients = gradient_fn(loss_gradient).parameter_gradients,
-                .loss = loss_fn(result, target),
-            };
+            return gradient_fn(loss_gradient).parameter_gradients;
           });
     }
     processors_ = utils::SplitInBatches(std::move(processors), batch_size);
   }
 
   float Step(float learning_rate) {
-    parameters_ = DoGeneration(processors_, parameters_.array(), learning_rate);
+    parameters_ =
+        internal::DoGeneration(processors_, parameters_.array(), learning_rate);
     generation_++;
     return loss();
   }
