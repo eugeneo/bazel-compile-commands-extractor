@@ -34,7 +34,7 @@ namespace {
 using ::uchen::testing::MakeParametersAndValues;
 
 TEST(Backprop, LinearParameter) {
-  Model<Linear<float, 2, 3>> model;
+  Model<Linear<Vector<float, 2>, 3>> model;
   LayerGradient gradient(&model.layer<0>(), {3, -2});
   std::valarray result =
       gradient.Backward(MakeParametersAndValues<9>(0)->first, {2.f, 2.5f, 3.f})
@@ -45,7 +45,7 @@ TEST(Backprop, LinearParameter) {
 }
 
 TEST(Backprop, LinearSimpleParameters) {
-  Model<Linear<float, 1, 1>> model;
+  Model<Linear<Vector<float, 1>, 1>> model;
   LayerGradient gradient(&model.layer<0>(), {5});
   std::valarray result =
       gradient.Backward(MakeParametersAndValues<2>(0)->first, {5})
@@ -55,7 +55,7 @@ TEST(Backprop, LinearSimpleParameters) {
 }
 
 TEST(Backprop, LinearSimpleInputs) {
-  Model<Linear<float, 1, 1>> model;
+  Model<Linear<Vector<float, 1>, 1>> model;
   LayerGradient gradient(&model.layer<0>(), {3});
   std::valarray result =
       gradient.Backward(MakeParametersAndValues<2>(5)->first, {5})
@@ -65,7 +65,7 @@ TEST(Backprop, LinearSimpleInputs) {
 }
 
 TEST(Backprop, LinearInputs) {
-  Model<Linear<float, 2, 3>> model;
+  Model<Linear<Vector<float, 2>, 3>> model;
   LayerGradient gradient(&model.layer<0>(), {});
   std::valarray result =
       gradient
@@ -78,7 +78,7 @@ TEST(Backprop, LinearInputs) {
 }
 
 TEST(Backprop, Relu) {
-  Relu<float, 10> layer;
+  Relu<Vector<float, 10>> layer;
   LayerGradient gradient(&layer, {-1, 2, -3, 4, -5, 6, -7, 8, -9, 10});
   auto [input_gradients, parameter_gradients] =
       gradient.Backward({0, 2, 0, 4, 0, 6, 0, 8, 0, 10});
@@ -114,7 +114,7 @@ TEST(Backprop, Softmax2Cat) {
 }
 
 TEST(Backprop, Linear2x1) {
-  Model<Linear<float, 2, 1>> model;
+  Model<Linear<Vector<float, 2>, 1>> model;
   LayerGradient gradient(&model.layer<0>(), {.5, .5});
   auto gradients =
       gradient.Backward(MakeParametersAndValues<3>({1, .5, 1})->first, {2});
@@ -125,9 +125,9 @@ TEST(Backprop, Linear2x1) {
 }
 
 TEST(Backprop, MappedLayer2x2) {
-  Model model = layers::VectorInput<_Float16, 1, 2> |
-               layers::Mapped<2>(layers::Linear<1> | layers::Relu);
-  MappedModel mapped_layer = std::get<1>(model.layers());
+  Model model = layers::Input<Vector<_Float16, 1>> | layers::Linear<2> |
+                layers::Mapped<2>(layers::Linear<1> | layers::Relu);
+  MappedModel mapped_layer = std::get<2>(model.layers());
   EXPECT_EQ(decltype(mapped_layer)::parameter_count, 2);
   auto parameters_store = MakeParametersAndValues<2>(1);
   EXPECT_THAT(mapped_layer({1, -2}, parameters_store->first),

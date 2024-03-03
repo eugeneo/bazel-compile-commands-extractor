@@ -29,7 +29,8 @@ namespace {
 using ::uchen::testing::EqValarray;
 
 TEST(GradTest, Grad) {
-  auto model = layers::VectorInput<float, 1, 1>;  // y = 2x + 1
+  auto model =
+      layers::Input<Vector<float, 1>> | layers::Linear<1>;  // y = 2x + 1
   ModelParameters parameters(&model, {1, 1});
   GradientDescent gd(&model, {{{2}, {5}}}, {{{2}, {5}}}, 1);
   gd.set_parameters({&model, {1, 1}});
@@ -44,7 +45,7 @@ TEST(GradTest, Grad) {
 }
 
 TEST(GradTest, GradientCalculator) {
-  Model m = layers::VectorInput<_Float16, 2, 3>;
+  Model m = layers::Input<Vector<_Float16, 2>> | layers::Linear<3>;
   ModelParameters parameters(&m, 1);
   EXPECT_THAT(m({.5, 1.5}, parameters), ::testing::ElementsAre(3, 3, 3));
   SquaredLoss<_Float16, 3> loss_fn;
@@ -62,7 +63,7 @@ TEST(GradTest, GradientCalculator) {
 TEST(GradTest, EntropyLossFromVideo) {
   using std::string_view_literals::operator""sv;
   Model model =
-      layers::VectorInput<float, 2, 2> | layers::Relu |
+      layers::Input<Vector<float, 2>> | layers::Linear<2> | layers::Relu |
       layers::Categories(std::array{"Setosa"sv, "Versicolor"sv, "Virginica"sv});
   ModelParameters parameters(&model, {-2.5, 0.6, 1.6, -1.5, 0.4, 0.7, -0.1, 1.5,
                                       -2, 2.4, -5.2, 0, -2.2, 3.7, 1});

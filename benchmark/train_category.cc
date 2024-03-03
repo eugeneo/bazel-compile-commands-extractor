@@ -1,3 +1,4 @@
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -10,8 +11,9 @@
 constexpr std::string_view kPositive = "positive";
 constexpr std::string_view kNegative = "negative";
 
-uchen::Model model =
-    uchen::layers::VectorInput<float, 1, 5> | uchen::layers::Relu |
+constexpr uchen::Model model =
+    uchen::layers::Input<uchen::Vector<float, 1>> | uchen::layers::Linear<5> |
+    uchen::layers::Relu |
     uchen::layers::Categories(std::array{kNegative, kPositive});
 
 static void BM_Train(benchmark::State& state) {

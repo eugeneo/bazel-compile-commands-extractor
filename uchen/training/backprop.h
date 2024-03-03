@@ -56,16 +56,15 @@ class LayerGradient : public LayerGradientBase<Layer> {
   }
 };
 
-template <typename V, size_t Is, size_t Os>
-class LayerGradient<Linear<V, Is, Os>>
-    : public LayerGradientBase<Linear<V, Is, Os>> {
+template <typename V, size_t Os>
+class LayerGradient<Linear<V, Os>> : public LayerGradientBase<Linear<V, Os>> {
  public:
-  using L = Linear<V, Is, Os>;
+  using L = Linear<V, Os>;
 
   explicit LayerGradient(const L* layer, typename L::input_t&& input)
-      : LayerGradientBase<Linear<V, Is, Os>>(layer, std::move(input)) {}
+      : LayerGradientBase<Linear<V, Os>>(layer, std::move(input)) {}
 
-  Gradients Backward(const Parameters<Is * Os + Os>& parameters,
+  Gradients Backward(const Parameters<V::elements * Os + Os>& parameters,
                      const std::valarray<float>& gradients) const {
     return {.input_gradients = LinearInputGradients(parameters, gradients),
             .parameter_gradients = LinearParameterGradients(gradients)};
@@ -75,6 +74,7 @@ class LayerGradient<Linear<V, Is, Os>>
   std::valarray<float> LinearParameterGradients(
       const std::valarray<float>& gradients) const {
     DCHECK_EQ(gradients.size(), Os) << gradients;
+    constexpr size_t Is = V::elements;
     std::valarray<float> parameter_gradients((Is + 1) * Os);
     // Biases
     parameter_gradients[std::slice(Is, Os, Is + 1)] = gradients;
@@ -84,10 +84,8 @@ class LayerGradient<Linear<V, Is, Os>>
       for (size_t input = 0; input < Is; ++input) {
         std::valarray<float> g =
             gradients[std::slice(output, gradients.size() / Os, Os)];
-        std::valarray<V> is =
-            LayerGradientBase<Linear<V, Is, Os>>::input_[std::slice(
-                input, LayerGradientBase<Linear<V, Is, Os>>::input_.size() / Is,
-                Is)];
+        std::valarray is = LayerGradientBase<Linear<V, Os>>::input_[std::slice(
+            input, LayerGradientBase<Linear<V, Os>>::input_.size() / Is, Is)];
         parameter_gradients[input + output * (Is + 1)] =
             internal::MultiplyWithFloat16Fix(g, is).sum();
       }
@@ -96,10 +94,11 @@ class LayerGradient<Linear<V, Is, Os>>
   }
 
   std::valarray<float> LinearInputGradients(
-      const Parameters<(Is + 1) * Os>& parameters,
+      const Parameters<(V::elements + 1) * Os>& parameters,
       const std::valarray<float>& output_gradients) const {
     DCHECK_GT(output_gradients.size(), 0);
     DCHECK_EQ(output_gradients.size() % Os, 0);
+    constexpr size_t Is = V::elements;
     size_t batches = output_gradients.size() / Os;
     std::valarray<float> input_gradients(batches * Is);
     for (size_t input = 0; input < Is; ++input) {
@@ -113,16 +112,15 @@ class LayerGradient<Linear<V, Is, Os>>
   }
 };
 
-template <typename V, size_t S>
-class LayerGradient<Relu<V, S>> : public LayerGradientBase<Relu<V, S>> {
+template <typename V>
+class LayerGradient<Relu<V>> : public LayerGradientBase<Relu<V>> {
  public:
-  explicit LayerGradient(const Relu<V, S>* layer,
-                         typename Relu<V, S>::input_t&& input)
-      : LayerGradientBase<Relu<V, S>>(layer, std::move(input)) {}
+  explicit LayerGradient(const Relu<V>* layer, V&& input)
+      : LayerGradientBase<Relu<V>>(layer, std::move(input)) {}
 
   Gradients Backward(std::valarray<float> gradients) const {
-    for (size_t i = 0; i < S; ++i) {
-      if (LayerGradientBase<Relu<V, S>>::input_[i] <= 0) {
+    for (size_t i = 0; i < V::elements; ++i) {
+      if (LayerGradientBase<Relu<V>>::input_[i] <= 0) {
         gradients[i] = 0;
       }
     }
@@ -130,18 +128,15 @@ class LayerGradient<Relu<V, S>> : public LayerGradientBase<Relu<V, S>> {
   }
 };
 
-template <typename V, size_t Is>
-class LayerGradient<layers::internal::ClampLayerDesc::ClampLayer<V, Is>>
-    : public LayerGradientBase<
-          layers::internal::ClampLayerDesc::ClampLayer<V, Is>> {
+template <typename V>
+class LayerGradient<internal::ClampLayerDesc::ClampLayer<V>>
+    : public LayerGradientBase<internal::ClampLayerDesc::ClampLayer<V>> {
  public:
-  using Base =
-      LayerGradientBase<layers::internal::ClampLayerDesc::ClampLayer<V, Is>>;
+  using Base = LayerGradientBase<internal::ClampLayerDesc::ClampLayer<V>>;
 
   explicit LayerGradient(
-      const layers::internal::ClampLayerDesc::ClampLayer<V, Is>* layer,
-      typename layers::internal::ClampLayerDesc::ClampLayer<V, Is>::input_t&&
-          input)
+      const internal::ClampLayerDesc::ClampLayer<V>* layer,
+      typename internal::ClampLayerDesc::ClampLayer<V>::input_t&& input)
       : Base(layer, std::move(input)) {}
 
   Gradients Backward(const std::valarray<float>& gradients) const {

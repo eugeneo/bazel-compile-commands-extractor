@@ -28,11 +28,6 @@ concept InputLayer = requires(M m) {
 
 }  // namespace concepts
 
-template <typename Layer>
-struct LayerTraits {
-  static constexpr size_t outputs = Layer::output_t::elements;
-};
-
 template <typename... Ls>
 class Layer {
  public:
@@ -51,7 +46,7 @@ class Layer {
     return Layer<Ls..., Ls2...>(std::tuple_cat(descriptors_, layers.layers()));
   }
 
-  constexpr auto layers() const { return descriptors_; }
+  constexpr const std::tuple<Ls...>& layers() const { return descriptors_; }
 
  private:
   std::tuple<Ls...> descriptors_;
@@ -94,12 +89,19 @@ class Model {
     return infer_layer<0>(input, parameters);
   }
 
-  template <typename... Ls2>
-  constexpr auto operator|(Layer<Ls2...> layers) const {
-    auto new_layers = StackLayers<0>(
-        std::get<std::tuple_size_v<decltype(layers_)> - 1>(layers_),
+  template <typename L, typename... Ls2>
+  constexpr auto operator|(const Layer<L, Ls2...>& layers) const {
+    return std::apply(
+        [this](const L& layer, const Ls2&... layers) {
+          auto new_layer = std::make_tuple(layer.stack(*this));
+          if constexpr (sizeof...(Ls2) == 0) {
+            return MakeModel(std::tuple_cat(layers_, std::move(new_layer)));
+          } else {
+            return MakeModel(std::tuple_cat(layers_, std::move(new_layer))) |
+                   Layer<Ls2...>(std::make_tuple(layers...));
+          }
+        },
         layers.layers());
-    return MakeModel(std::tuple_cat(layers_, new_layers));
   }
 
   constexpr const std::tuple<Ls...>& layers() const { return layers_; }
@@ -120,18 +122,6 @@ class Model {
     } else {
       return call_layer<Ind>(input,
                              parameters.template layer_parameters<Ind>());
-    }
-  }
-
-  template <size_t Ind, typename... Ls2>
-  constexpr auto StackLayers(const concepts::InputLayer auto& l0,
-                             const std::tuple<Ls2...>& ls) const {
-    auto layer = std::get<Ind>(ls).stack(l0);
-    if constexpr (Ind == std::tuple_size_v<std::tuple<Ls2...>> - 1) {
-      return std::make_tuple(layer);
-    } else {
-      return std::tuple_cat(std::make_tuple(layer),
-                            StackLayers<Ind + 1>(layer, ls));
     }
   }
 

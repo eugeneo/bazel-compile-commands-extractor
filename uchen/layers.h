@@ -26,18 +26,54 @@
 
 namespace uchen {
 
-template <typename V, size_t Is, size_t Outputs>
-  requires(Is > 0 && Outputs > 0)
-class Linear {
- public:
-  using input_t = Vector<V, Is>;
-  using output_t = Vector<V, Outputs>;
-  constexpr static size_t parameter_count = (Is + 1) * Outputs;
+// Not sure these need to be exposed.
+namespace internal {
 
-  Vector<V, Outputs> operator()(
-      const Vector<V, Is>& inputs,
-      const Parameters<parameter_count>& parameters) const {
-    Vector<V, Outputs> outputs;
+struct ClampLayerDesc {
+  template <typename Model>
+  constexpr auto stack(const Model& /* il */) const {
+    return ClampLayer<typename Model::output_t>();
+  }
+
+  template <typename Input>
+  class ClampLayer {
+   public:
+    using input_t = Input;
+    using output_t = Vector<double, Input::elements>;
+    constexpr static size_t parameter_count = 0;
+
+    output_t operator()(const input_t& inputs) const {
+      output_t result;
+      const float div = mult(inputs);
+      for (size_t i = 0; i < input_t::elements; ++i) {
+        result[i] = static_cast<double>(inputs[i]) / div;
+      }
+      return result;
+    }
+
+    float mult(const input_t& inputs) const {
+      static const float upper_bound =
+          std::log(std::numeric_limits<double>::max() / input_t::elements);
+      return std::max(inputs.array().max() / upper_bound, 1.f);
+    }
+  };
+};
+
+constexpr Layer<ClampLayerDesc> ClampLayer;
+
+}  // namespace internal
+
+template <typename Input, size_t Outputs>
+  requires(Outputs > 0)
+struct Linear {
+  using input_t = Input;
+  using output_t = Vector<typename Input::value_type, Outputs>;
+  constexpr static size_t parameter_count = (Input::elements + 1) * Outputs;
+
+  output_t operator()(const input_t& inputs,
+                      const Parameters<parameter_count>& parameters) const {
+    output_t outputs;
+    constexpr size_t Is = input_t::elements;
     for (size_t output = 0; output < Outputs; ++output) {
       outputs[output] =
           parameters[output * (Is + 1) + Is] +
@@ -50,7 +86,7 @@ class Linear {
 };
 
 template <typename V>
-struct PassthroughLayer {
+struct InputLayer {
   using input_t = V;
   using output_t = V;
   constexpr static size_t parameter_count = 0;
@@ -58,14 +94,14 @@ struct PassthroughLayer {
   V operator()(const V& inputs) const { return inputs; }
 };
 
-template <typename V, size_t S>
+template <typename V>
 struct Relu {
-  using input_t = Vector<V, S>;
+  using input_t = V;
   using output_t = input_t;
   constexpr static size_t parameter_count = 0;
 
   output_t operator()(const input_t& inputs) const {
-    return inputs.apply([](V x) { return x > 0 ? x : 0; });
+    return inputs.apply([](typename V::value_type x) { return x > 0 ? x : 0; });
   }
 };
 
@@ -214,9 +250,6 @@ class MappedModel {
 
 namespace layers {
 
-template <typename V>
-constexpr Model<PassthroughLayer<V>> Passthrough;
-
 namespace descriptors {
 
 template <size_t C, typename... Ds>
@@ -228,7 +261,8 @@ class MappedLayerDesc {
   template <typename IL>
   constexpr auto stack(const IL& il) const {
     auto nested =
-        Passthrough<typename IL::output_t::template split_t<C>> | model_;
+        Model<InputLayer<typename IL::output_t::template split_t<C>>>() |
+        model_;
     return MappedModel<C, decltype(nested)>(std::move(nested));
   }
 
@@ -238,17 +272,16 @@ class MappedLayerDesc {
 
 template <size_t Outputs>
 struct LinearLayerDesc {
-  template <concepts::InputLayer IL>
-  constexpr auto stack(const IL& /* il */) const {
-    return Linear<typename IL::output_t::value_type, LayerTraits<IL>::outputs,
-                  Outputs>();
+  template <typename Model>
+  constexpr auto stack(const Model& /* il */) const {
+    return Linear<typename Model::output_t, Outputs>();
   }
 };
 
 struct ReluLayerDesc {
-  template <concepts::InputLayer IL>
-  constexpr auto stack(const IL& /* il */) const {
-    return Relu<typename IL::output_t::value_type, LayerTraits<IL>::outputs>();
+  template <typename Model>
+  constexpr auto stack(const Model& /* il */) const {
+    return Relu<typename Model::output_t>();
   }
 };
 
@@ -269,43 +302,13 @@ class SoftmaxLayerDesc {
 
 }  // namespace descriptors
 
-// Not sure these need to be exposed.
-namespace internal {
+template <typename V>
+constexpr Model<InputLayer<V>> Input;
 
-struct ClampLayerDesc {
-  template <concepts::InputLayer IL>
-  constexpr auto stack(const IL& /* il */) const {
-    return ClampLayer<typename IL::output_t::value_type,
-                      LayerTraits<IL>::outputs>();
-  }
+template <size_t Outputs>
+constexpr Layer<descriptors::LinearLayerDesc<Outputs>> Linear;
 
-  template <typename V, size_t S>
-  class ClampLayer {
-   public:
-    using input_t = Vector<V, S>;
-    using output_t = Vector<double, S>;
-    constexpr static size_t parameter_count = 0;
-
-    output_t operator()(const input_t& inputs) const {
-      output_t result;
-      const float div = mult(inputs);
-      for (size_t i = 0; i < S; ++i) {
-        result[i] = static_cast<double>(inputs[i]) / div;
-      }
-      return result;
-    }
-
-    float mult(const input_t& inputs) const {
-      static const float upper_bound =
-          std::log(std::numeric_limits<double>::max() / S);
-      return std::max(inputs.array().max() / upper_bound, 1.f);
-    }
-  };
-};
-
-constexpr Layer<ClampLayerDesc> ClampLayer;
-
-}  // namespace internal
+constexpr Layer<descriptors::ReluLayerDesc> Relu;
 
 template <size_t C, typename... Ds>
 constexpr Layer<descriptors::MappedLayerDesc<C, Ds...>> Mapped(
@@ -314,20 +317,12 @@ constexpr Layer<descriptors::MappedLayerDesc<C, Ds...>> Mapped(
       descriptors::MappedLayerDesc<C, Ds...>(model));
 }
 
-template <size_t Outputs>
-constexpr Layer<descriptors::LinearLayerDesc<Outputs>> Linear;
-
-constexpr Layer<descriptors::ReluLayerDesc> Relu;
-
 template <typename Category, size_t S>
 constexpr auto Categories(const std::array<Category, S>& categories) {
   return layers::Linear<S> | internal::ClampLayer |
          Layer<descriptors::SoftmaxLayerDesc<Category, S>>(
              descriptors::SoftmaxLayerDesc(categories));
 }
-
-template <typename V, size_t Inputs, size_t Outputs>
-constexpr Model<::uchen::Linear<V, Inputs, Outputs>> VectorInput;
 
 }  // namespace layers
 

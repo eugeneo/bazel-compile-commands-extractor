@@ -51,9 +51,9 @@ class TestLayerDesc {
   template <concepts::InputLayer IL>
   using stack_t = TestLayer<IL::parameter_count + ParCount>;
 
-  template <concepts::InputLayer IL>
-  constexpr auto stack(const IL& /* il */) const {
-    return TestLayer<IL::parameter_count + ParCount>();
+  template <typename Model>
+  constexpr auto stack(const Model& model) const {
+    return TestLayer<Model::all_parameters_count() + ParCount>();
   }
 };
 
@@ -87,28 +87,30 @@ TEST(ModelTest, FourLayers) {
 TEST(ModelTest, Piping) {
   auto model = kTestModel | kTestLayer<3> | kTestLayer<2> | kTestLayer<4>;
   EXPECT_EQ(model.kLayers, 4);
-  EXPECT_EQ(model.all_parameters_count(), 17);
-  EXPECT_EQ(model(5, ModelParameters(&model, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-                                              12, 13, 14, 15, 16, 17})),
-            163);
+  EXPECT_EQ(model.all_parameters_count(), 20);
+  EXPECT_EQ(model(5, ModelParameters(&model,
+                                     {1,  2,  3,  4,  5,  6,  7,  8,  9,  10,
+                                      11, 12, 13, 14, 15, 16, 17, 18, 19, 20})),
+            220);
 }
 
 TEST(ModelTest, PipingLayers) {
   auto layers = kTestLayer<1> | kTestLayer<2>;
   auto model = kTestModel | layers | layers;
   EXPECT_EQ(model.kLayers, 5);
-  EXPECT_EQ(model.all_parameters_count(), 14);
-  EXPECT_EQ(model(5, ModelParameters(&model, {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-                                              12, 13, 14})),
-            115);
+  EXPECT_EQ(model.all_parameters_count(), 20);
+  EXPECT_EQ(model(5, ModelParameters(&model,
+                                     {1,  2,  3,  4,  5,  6,  7,  8,  9,  10,
+                                      11, 12, 13, 14, 15, 16, 17, 18, 19, 20})),
+            220);
 }
 
 TEST(ModelTest, Linear) {
-  Model m1 = layers::VectorInput<float, 2, 2>;
+  Model m1 = layers::Input<Vector<float, 2>> | layers::Linear<2>;
   EXPECT_THAT(m1({1, 2}, ModelParameters(&m1, {1, 2, 3, 4, 5, 6})),
               ::testing::ElementsAre(8, 20));
 
-  Model m3 = layers::VectorInput<float, 2, 2> | layers::Relu;
+  Model m3 = layers::Input<Vector<float, 2>> | layers::Linear<2> | layers::Relu;
   EXPECT_THAT(m3({1, 2}, ModelParameters(&m3, {-1, -2, -3, 4, 5, 6})),
               ::testing::ElementsAre(0, 20));
 }

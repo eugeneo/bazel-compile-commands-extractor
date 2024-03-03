@@ -174,7 +174,7 @@ class GradientDescent {
   using LF = typename internal::LossFunction<typename Model::output_t>::fn_t;
 
   GradientDescent(
-      Model* model,
+      const Model* model,
       const std::vector<
           std::pair<typename Model::input_t, typename LF::target_t>>& data_set,
       const std::vector<std::pair<typename Model::input_t,
@@ -223,7 +223,7 @@ class GradientDescent {
   }
 
  private:
-  Model* model_;
+  const Model* model_;
   LF loss_fn_;
   std::vector<std::pair<typename Model::input_t, typename LF::target_t>>
       validation_data_set_;

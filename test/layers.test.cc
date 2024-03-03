@@ -42,14 +42,14 @@ template <typename V, size_t Elements>
 constexpr Model<InputLayer<V, Elements>> SimpleInput;
 
 TEST(LayersTest, LinearThreeInputsOneOutput) {
-  Linear<float, 3, 1> model;
+  Linear<Vector<float, 3>, 1> model;
   EXPECT_THAT(
       model({1, -2, 3}, MakeParametersAndValues<4>({-1, 2, -3, 4})->first),
       ::testing::ElementsAre(-1 - 4 - 9 + 4));
 }
 
 TEST(LayersTest, LinearTwoInputsThreeOutputs) {
-  Linear<float, 2, 3> model;
+  Linear<Vector<float, 2>, 3> model;
   EXPECT_THAT(
       model(
           {1, -2},
@@ -58,8 +58,8 @@ TEST(LayersTest, LinearTwoInputsThreeOutputs) {
 }
 
 TEST(LayersTest, ReluTenElements) {
-  auto result =
-      Relu<float, 10>()(Vector<float, 10>{-1, 2, -3, 4, -5, 6, -7, 8, -9, 10});
+  auto result = Relu<Vector<float, 10>>()(
+      Vector<float, 10>{-1, 2, -3, 4, -5, 6, -7, 8, -9, 10});
   EXPECT_THAT(result, ::testing::ElementsAre(0, 2, 0, 4, 0, 6, 0, 8, 0, 10));
 }
 
