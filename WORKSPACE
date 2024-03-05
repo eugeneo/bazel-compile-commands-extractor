@@ -8,12 +8,19 @@ http_archive(
     urls = ["https://github.com/abseil/abseil-cpp/archive/20240116.1.zip"],
 )
 
+http_archive(
+    name = "abseil-cpp",
+    sha256 = "edc6a93163af5b2a186d468717f6fe23653a5cb31a1e6932f0aba05af7d762e9",
+    strip_prefix = "abseil-cpp-20240116.1",
+    urls = ["https://github.com/abseil/abseil-cpp/archive/20240116.1.zip"],
+)
+
 # RE2 (the regular expression library used by GoogleTest)
 http_archive(
     name = "com_googlesource_code_re2",  # 2023-03-17T11:36:51Z
-    sha256 = "035effd94bb95718a8482f7ae3ff2fa0d279212e57ff4e8b8d76488dc5a0c3d7",
-    strip_prefix = "re2-d00d1e93781e6ebe415771a952689dff8f260d44",
-    urls = ["https://github.com/google/re2/archive/d00d1e93781e6ebe415771a952689dff8f260d44.zip"],
+    sha256 = "8e2e32a545b24189796a477454c57d63ae2f2aeea7d97270e3d594e6df39e6e5",
+    strip_prefix = "re2-dbf15a205c5b28fe7e8c43df2e036bbf47c9cb57",
+    urls = ["https://github.com/google/re2/archive/dbf15a205c5b28fe7e8c43df2e036bbf47c9cb57.zip"],
 )
 
 # Bazel Skylib.
