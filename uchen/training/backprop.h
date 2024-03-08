@@ -84,7 +84,7 @@ class LayerGradient<Linear<V, Os>> : public LayerGradientBase<Linear<V, Os>> {
       for (size_t input = 0; input < Is; ++input) {
         std::valarray<float> g =
             gradients[std::slice(output, gradients.size() / Os, Os)];
-        std::valarray is = LayerGradientBase<Linear<V, Os>>::input_[std::slice(
+        std::valarray<typename V::value_type> is = LayerGradientBase<Linear<V, Os>>::input_[std::slice(
             input, LayerGradientBase<Linear<V, Os>>::input_.size() / Is, Is)];
         parameter_gradients[input + output * (Is + 1)] =
             internal::MultiplyWithFloat16Fix(g, is).sum();
