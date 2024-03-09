@@ -26,6 +26,18 @@
 
 namespace uchen {
 
+template <typename V>
+struct InputLayer {
+  using input_t = V;
+  using output_t = V;
+  constexpr static size_t parameter_count = 0;
+
+  V operator()(const V& inputs) const { return inputs; }
+};
+
+template <typename V, size_t HiddenState>
+using WithHiddenState = std::pair<V, Vector<float, HiddenState>>;
+
 // Not sure these need to be exposed.
 namespace internal {
 
@@ -61,6 +73,52 @@ struct ClampLayerDesc {
 
 constexpr Layer<ClampLayerDesc> ClampLayer;
 
+template <typename Model, int HiddenState>
+  requires(HiddenState > 0)
+class RnnDesc {
+ public:
+  constexpr RnnDesc(const Model& nested) : nested_(nested) {}
+
+  template <typename M>
+  constexpr auto stack(const M& model) const {
+    using InputLayer = InputLayer<typename result_t<
+        typename M::output_t>::value_type::template resize<HiddenState>>;
+    auto m = ::uchen::Model(std::make_tuple(InputLayer())) | this->nested_;
+    return RnnImpl<typename M::output_t, decltype(m)>(m);
+  }
+
+ private:
+  template <typename Stream>
+  using result_t = std::invoke_result_t<decltype(&Stream::Next), Stream*>;
+
+  template <typename I, typename M2>
+  class RnnImpl {
+   public:
+    using input_t = I;
+    using output_t = typename M2::output_t::template resize<(-HiddenState)>;
+    static constexpr size_t parameter_count = M2::all_parameters_count();
+
+    constexpr RnnImpl(const M2& model) : model_(model) {}
+
+    output_t operator()(input_t input,
+                        const Parameters<parameter_count>& parameters) const {
+      Vector<typename M2::input_t::value_type, HiddenState> state;
+      output_t result;
+      while (auto token = input.Next()) {
+        std::tie(result, state) =
+            model_(token->Join(state), ModelParameters(&model_, parameters))
+                .template Split<output_t::elements>();
+      }
+      return result;
+    }
+
+   private:
+    const M2 model_;
+  };
+
+  const Model nested_;
+};
+
 }  // namespace internal
 
 template <typename Input, size_t Outputs>
@@ -83,15 +141,6 @@ struct Linear {
     }
     return outputs;
   }
-};
-
-template <typename V>
-struct InputLayer {
-  using input_t = V;
-  using output_t = V;
-  constexpr static size_t parameter_count = 0;
-
-  V operator()(const V& inputs) const { return inputs; }
 };
 
 template <typename V>
@@ -303,12 +352,12 @@ class SoftmaxLayerDesc {
 }  // namespace descriptors
 
 template <typename V>
-constexpr Model<InputLayer<V>> Input;
+inline constexpr Model<InputLayer<V>> Input;
 
 template <size_t Outputs>
-constexpr Layer<descriptors::LinearLayerDesc<Outputs>> Linear;
+inline constexpr Layer<descriptors::LinearLayerDesc<Outputs>> Linear;
 
-constexpr Layer<descriptors::ReluLayerDesc> Relu;
+inline constexpr Layer<descriptors::ReluLayerDesc> Relu;
 
 template <size_t C, typename... Ds>
 constexpr Layer<descriptors::MappedLayerDesc<C, Ds...>> Mapped(
@@ -322,6 +371,12 @@ constexpr auto Categories(const std::array<Category, S>& categories) {
   return layers::Linear<S> | internal::ClampLayer |
          Layer<descriptors::SoftmaxLayerDesc<Category, S>>(
              descriptors::SoftmaxLayerDesc(categories));
+}
+
+template <size_t HiddenState>
+constexpr auto Rnn(const auto& nested) {
+  using T = internal::RnnDesc<std::remove_cv_t<decltype(nested)>, HiddenState>;
+  return Layer<T>(std::make_tuple(T(nested)));
 }
 
 }  // namespace layers

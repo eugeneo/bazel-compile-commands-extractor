@@ -6,6 +6,7 @@
 #include <iterator>
 #include <numeric>
 #include <span>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <valarray>
@@ -64,11 +65,11 @@ TEST(LayersTest, ReluTenElements) {
 }
 
 TEST(LayersTest, Categories) {
-  Model model = SimpleInput<float, 2> |
-                layers::Categories<std::string, 3>({"a", "b", "c"});
+  constexpr std::array<std::string_view, 3> aa = {"a", "b", "c"};
+  constexpr Model model =
+      SimpleInput<float, 2> | layers::Categories<std::string_view, 3>(aa);
   auto r = model({1.f, 2.f}, {&model, {1, .5, 0, .5, .5, 0, .5, 1, 0}});
   EXPECT_EQ(r, "c");
-  auto details = r.MatchDetails();
   EXPECT_THAT(
       r.MatchDetails(),
       ::testing::ElementsAre(std::make_pair("a", 2), std::make_pair("b", 1.5),

@@ -35,6 +35,10 @@ class Vector {
   template <size_t T>
     requires(C % T == 0)
   using split_t = Vector<V, C / T>;
+  template <size_t S>
+  using with_size = Vector<V, S>;
+  template <int S>
+  using resize = Vector<V, C + S>;
 
   constexpr static size_t elements = C;
 
@@ -60,6 +64,19 @@ class Vector {
 
   V operator[](size_t i) const { return values_[i]; }
   V& operator[](size_t i) { return values_[i]; }
+
+  template <typename V1, size_t C1>
+  bool operator==(const Vector<V1, C1>& other) const {
+    if (C != C1) {
+      return false;
+    }
+    for (size_t i = 0; i < C; ++i) {
+      if (values_[i] != other.values_[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
 
   template <typename Fn>
   auto apply(Fn&& fn) const {
@@ -96,16 +113,47 @@ class Vector {
     return result;
   }
 
+  template <size_t D>
+    requires(D >= 0 && D < C)
+  std::pair<Vector<V, D>, Vector<V, C - D>> Split() const {
+    return std::make_pair(Vector<V, D>(values_[std::slice(0, D, 1)]),
+                          Vector<V, C - D>(values_[std::slice(D, C - D, 1)]));
+  }
+
+  template <size_t C1>
+  Vector<V, C + C1> Join(const Vector<V, C1>& other) const {
+    std::valarray<V> result(C + C1);
+    result[std::slice(0, C, 1)] = values_;
+    result[std::slice(C, C1, 1)] = other.array();
+    return Vector<V, C + C1>(std::move(result));
+  }
+
   template <typename Sink>
   friend void AbslStringify(Sink& sink, const Vector& category) {
     absl::Format(&sink, "V{");
     for (size_t i = 0; i < C; ++i) {
-      absl::Format(&sink, "%v", category[i]);
+      absl::Format(&sink, "%v", static_cast<float>(category[i]));
       if (i < C - 1) {
         absl::Format(&sink, ", ");
       }
     }
     absl::Format(&sink, "}");
+  }
+
+  static Vector OneHot(size_t index) {
+    Vector result;
+    result[index] = 1;
+    return result;
+  }
+
+  size_t ArgMax() const {
+    size_t result = 0;
+    for (size_t i = 1; i < C; ++i) {
+      if (values_[i] > values_[result]) {
+        result = i;
+      }
+    }
+    return result;
   }
 
  private:
@@ -234,6 +282,10 @@ class ModelParameters {
       : ModelParameters(
             model, std::valarray<float>(init, Model::all_parameters_count())) {}
 
+  ModelParameters(const Model* /* model */,
+                  Parameters<Model::all_parameters_count()> parameters)
+      : parameters_(parameters.array()) {}
+
   auto begin() const { return std::begin(parameters_); }
   auto end() const { return std::end(parameters_); }
 
@@ -327,6 +379,12 @@ template <size_t I, typename V, size_t C>
 struct tuple_element<I, uchen::Vector<V, C>> {
   using type = V;
 };
+
+template <typename V, size_t C>
+std::ostream& operator<<(std::ostream& os, const uchen::Vector<V, C>& vector) {
+  os << absl::StrFormat("%v", vector);
+  return os;
+}
 
 }  // namespace std
 

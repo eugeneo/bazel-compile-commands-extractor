@@ -34,6 +34,18 @@ cc_test(
     ],
 )
 
+cc_test(
+    name = "rnn_test",
+    srcs = ["rnn.test.cc"],
+    deps = [
+        ":test_lib",
+        "//uchen:runtime",
+        "@com_google_absl//absl/log",
+        "@com_google_absl//absl/log:initialize",
+        "@com_google_googletest//:gtest_main",
+    ],
+)
+
 cc_library(
     name = "test_lib",
     testonly = True,
