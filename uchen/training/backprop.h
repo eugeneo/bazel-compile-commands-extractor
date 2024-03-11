@@ -24,19 +24,13 @@ struct Gradients {
 };
 
 template <typename L>
+  requires(L::parameter_count == 0)
 class LayerGradientBase {
  public:
   explicit LayerGradientBase(const L* layer, typename L::input_t&& input)
       : layer_(layer), input_(std::move(input)) {}
 
-  typename L::output_t Forward(
-      const Parameters<L::parameter_count>& parameters) const {
-    if constexpr (L::parameter_count == 0) {
-      return (*layer_)(input_);
-    } else {
-      return (*layer_)(input_, parameters);
-    }
-  }
+  typename L::output_t Forward() const { return (*layer_)(input_); }
 
  protected:
   const L* layer_;
@@ -50,6 +44,10 @@ class LayerGradient : public LayerGradientBase<Layer> {
 
   explicit LayerGradient(const Layer* layer, typename Layer::input_t&& input)
       : LayerGradientBase<Layer>(layer, std::move(input)) {}
+  explicit LayerGradient(
+      const Layer* layer, typename Layer::input_t&& input,
+      const Parameters<Layer::parameter_count>& /* parameter */)
+      : LayerGradientBase<Layer>(layer, std::move(input)) {}
 
   Gradients Backward(const std::valarray<float>& gradients) const {
     return {.input_gradients = gradients, .parameter_gradients = {}};
@@ -57,16 +55,20 @@ class LayerGradient : public LayerGradientBase<Layer> {
 };
 
 template <typename V, size_t Os>
-class LayerGradient<Linear<V, Os>> : public LayerGradientBase<Linear<V, Os>> {
+class LayerGradient<Linear<V, Os>> {
  public:
   using L = Linear<V, Os>;
 
-  explicit LayerGradient(const L* layer, typename L::input_t&& input)
-      : LayerGradientBase<Linear<V, Os>>(layer, std::move(input)) {}
+  explicit LayerGradient(const L* layer, typename L::input_t&& input,
+                         const Parameters<L::parameter_count>& parameters)
+      : layer_(layer), input_(std::move(input)), parameters_(parameters) {}
 
-  Gradients Backward(const Parameters<V::elements * Os + Os>& parameters,
-                     const std::valarray<float>& gradients) const {
-    return {.input_gradients = LinearInputGradients(parameters, gradients),
+  typename L::output_t Forward() const {
+    return (*layer_)(input_, parameters_);
+  }
+
+  Gradients Backward(const std::valarray<float>& gradients) const {
+    return {.input_gradients = LinearInputGradients(parameters_, gradients),
             .parameter_gradients = LinearParameterGradients(gradients)};
   }
 
@@ -84,8 +86,8 @@ class LayerGradient<Linear<V, Os>> : public LayerGradientBase<Linear<V, Os>> {
       for (size_t input = 0; input < Is; ++input) {
         std::valarray<float> g =
             gradients[std::slice(output, gradients.size() / Os, Os)];
-        std::valarray<typename V::value_type> is = LayerGradientBase<Linear<V, Os>>::input_[std::slice(
-            input, LayerGradientBase<Linear<V, Os>>::input_.size() / Is, Is)];
+        std::valarray<typename V::value_type> is =
+            input_[std::slice(input, input_.size() / Is, Is)];
         parameter_gradients[input + output * (Is + 1)] =
             internal::MultiplyWithFloat16Fix(g, is).sum();
       }
@@ -96,20 +98,21 @@ class LayerGradient<Linear<V, Os>> : public LayerGradientBase<Linear<V, Os>> {
   std::valarray<float> LinearInputGradients(
       const Parameters<(V::elements + 1) * Os>& parameters,
       const std::valarray<float>& output_gradients) const {
-    DCHECK_GT(output_gradients.size(), 0);
-    DCHECK_EQ(output_gradients.size() % Os, 0);
     constexpr size_t Is = V::elements;
-    size_t batches = output_gradients.size() / Os;
-    std::valarray<float> input_gradients(batches * Is);
+    DCHECK_EQ(output_gradients.size(), Os);
+    std::valarray<float> input_gradients(0.f, Is);
     for (size_t input = 0; input < Is; ++input) {
       for (size_t output = 0; output < Os; ++output) {
-        input_gradients[std::slice(input, batches, Is)] +=
-            output_gradients[std::slice(output, batches, Os)] *
-            parameters[output * (Is + 1) + input];
+        input_gradients[input] +=
+            output_gradients[output] * parameters[output * (Is + 1) + input];
       }
     }
     return input_gradients;
   }
+
+  const L* layer_;
+  typename L::input_t input_;
+  Parameters<L::parameter_count> parameters_;
 };
 
 template <typename V>

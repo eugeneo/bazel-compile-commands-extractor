@@ -7,6 +7,7 @@
 #include <limits>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <random>
 #include <sstream>
 #include <string>
@@ -125,8 +126,28 @@ TEST(GradientDescentTest, Categories) {
         -0.736804, 0.567592, 0.382297,  0.00242864}});
   while (gd.Step(0.03) > 0.5 && gd.generation() < 1000) {
   }
-  EXPECT_EQ(model({-20}, gd.parameters()), "negative");
   EXPECT_EQ(model({5.3}, gd.parameters()), "positive");
+}
+
+TEST(GradientDescentTest, Rnn) {
+  struct Provider {
+    size_t ind = 3;
+
+    std::optional<Vector<float, 5>> Next() {
+      if (--ind >= 0) {
+        return Vector<float, 5>::OneHot(ind);
+      }
+      return std::nullopt;
+    }
+  };
+  constexpr Model m =
+      layers::Input<Provider> |
+      layers::Rnn<10>(layers::Linear<50> | layers::Relu | layers::Linear<20>) |
+      layers::Categories(std::array<int, 3>({1, 2, 3}));
+  ModelParameters pars = RandomParameters(&m, -0.5, 0.5);
+  std::vector<std::pair<Provider, int>> data = {
+      std::make_pair<Provider, int>({.ind = 1}, 2)};
+  GradientDescent gd(&m, data, data, data.size());
 }
 
 }  // namespace

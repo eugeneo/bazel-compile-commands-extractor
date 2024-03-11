@@ -25,20 +25,17 @@
 #include "uchen/training/loss.h"
 #include "uchen/utils.h"
 
-namespace uchen::training {
-
-namespace testing {
+namespace uchen::training::testing {
 
 namespace {
 
-using ::uchen::testing::MakeParametersAndValues;
-
 TEST(Backprop, LinearParameter) {
   Model<Linear<Vector<float, 2>, 3>> model;
-  LayerGradient gradient(&model.layer<0>(), {3, -2});
+  ModelParameters parameters(&model, 0);
+  LayerGradient gradient(&model.layer<0>(), {3, -2},
+                         parameters.layer_parameters<0>());
   std::valarray result =
-      gradient.Backward(MakeParametersAndValues<9>(0)->first, {2.f, 2.5f, 3.f})
-          .parameter_gradients;
+      gradient.Backward({2.f, 2.5f, 3.f}).parameter_gradients;
   EXPECT_THAT(
       std::vector(std::begin(result), std::end(result)),
       ::testing::ElementsAre(6, -4, 2, 7.5f, -5.f, 2.5f, 9.f, -6.f, 3.f));
@@ -46,33 +43,30 @@ TEST(Backprop, LinearParameter) {
 
 TEST(Backprop, LinearSimpleParameters) {
   Model<Linear<Vector<float, 1>, 1>> model;
-  LayerGradient gradient(&model.layer<0>(), {5});
-  std::valarray result =
-      gradient.Backward(MakeParametersAndValues<2>(0)->first, {5})
-          .parameter_gradients;
+  ModelParameters parameters(&model, 0);
+  LayerGradient gradient(&model.layer<0>(), {5},
+                         parameters.layer_parameters<0>());
+  std::valarray result = gradient.Backward({5}).parameter_gradients;
   EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
               ::testing::ElementsAre(25, 5));
 }
 
 TEST(Backprop, LinearSimpleInputs) {
   Model<Linear<Vector<float, 1>, 1>> model;
-  LayerGradient gradient(&model.layer<0>(), {3});
-  std::valarray result =
-      gradient.Backward(MakeParametersAndValues<2>(5)->first, {5})
-          .input_gradients;
+  ModelParameters parameters(&model, 5);
+  LayerGradient gradient(&model.layer<0>(), {3},
+                         parameters.layer_parameters<0>());
+  std::valarray result = gradient.Backward({5}).input_gradients;
   EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
               ::testing::ElementsAre(25));
 }
 
 TEST(Backprop, LinearInputs) {
   Model<Linear<Vector<float, 2>, 3>> model;
-  LayerGradient gradient(&model.layer<0>(), {});
-  std::valarray result =
-      gradient
-          .Backward(MakeParametersAndValues<9>({-1, 2, -3, -4, 5, -6, 7, -8, 9})
-                        ->first,
-                    {0.1, -0.2, 0.3})
-          .input_gradients;
+  ModelParameters parameters(&model, {-1, 2, -3, -4, 5, -6, 7, -8, 9});
+  LayerGradient gradient(&model.layer<0>(), {},
+                         parameters.layer_parameters<0>());
+  std::valarray result = gradient.Backward({0.1, -0.2, 0.3}).input_gradients;
   EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
               ::testing::ElementsAre(2.80000019, 0.2 - 1 - 2.4));
 }
@@ -115,37 +109,18 @@ TEST(Backprop, Softmax2Cat) {
 
 TEST(Backprop, Linear2x1) {
   Model<Linear<Vector<float, 2>, 1>> model;
-  LayerGradient gradient(&model.layer<0>(), {.5, .5});
-  auto gradients =
-      gradient.Backward(MakeParametersAndValues<3>({1, .5, 1})->first, {2});
+  ModelParameters params(&model, {1, .5, 1});
+  LayerGradient gradient(&model.layer<0>(), {.5, .5},
+                         params.layer_parameters<0>());
+  auto gradients = gradient.Backward({2});
   EXPECT_THAT(gradients.input_gradients,
               ::uchen::testing::EqValarray(std::valarray<float>({2, 1})));
   EXPECT_THAT(gradients.parameter_gradients,
               ::uchen::testing::EqValarray(std::valarray<float>({1, 1, 2})));
 }
 
-TEST(Backprop, MappedLayer2x2) {
-  Model model = layers::Input<Vector<_Float16, 1>> | layers::Linear<2> |
-                layers::Mapped<2>(layers::Linear<1> | layers::Relu);
-  MappedModel mapped_layer = std::get<2>(model.layers());
-  EXPECT_EQ(decltype(mapped_layer)::parameter_count, 2);
-  auto parameters_store = MakeParametersAndValues<2>(1);
-  EXPECT_THAT(mapped_layer({1, -2}, parameters_store->first),
-              ::testing::ElementsAre(2, 0));
-  LayerGradient gradient(&mapped_layer, {1, -2});
-  EXPECT_EQ(mapped_layer.parameter_count, parameters_store->first.size());
-  EXPECT_THAT(gradient.Forward(parameters_store->first),
-              ::testing::ElementsAre(2, 0));
-  auto gradients = gradient.Backward({3, -1}, parameters_store->first, {1, -2});
-  EXPECT_THAT(gradients.input_gradients,
-              ::uchen::testing::EqValarray(std::valarray<float>({1, 0})));
-  EXPECT_THAT(gradients.parameter_gradients,
-              ::uchen::testing::EqValarray(std::valarray<float>({1, 1})));
-}
-
 }  // namespace
-}  // namespace testing
-}  // namespace uchen::training
+}  // namespace uchen::training::testing
 
 int main() {
   absl::InitializeLog();

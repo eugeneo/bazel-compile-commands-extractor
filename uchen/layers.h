@@ -38,6 +38,39 @@ struct InputLayer {
 template <typename V, size_t HiddenState>
 using WithHiddenState = std::pair<V, Vector<float, HiddenState>>;
 
+template <typename V>
+struct Relu {
+  using input_t = V;
+  using output_t = input_t;
+  constexpr static size_t parameter_count = 0;
+
+  output_t operator()(const input_t& inputs) const {
+    return inputs.apply([](typename V::value_type x) { return x > 0 ? x : 0; });
+  }
+};
+
+template <typename Input, size_t Outputs>
+  requires(Outputs > 0)
+struct Linear {
+  using input_t = Input;
+  using output_t = Vector<typename Input::value_type, Outputs>;
+  constexpr static size_t parameter_count = (Input::elements + 1) * Outputs;
+
+  output_t operator()(const input_t& inputs,
+                      const Parameters<parameter_count>& parameters) const {
+    output_t outputs;
+    constexpr size_t Is = input_t::elements;
+    for (size_t output = 0; output < Outputs; ++output) {
+      outputs[output] =
+          parameters[output * (Is + 1) + Is] +
+          internal::MultiplyWithFloat16Fix(
+              parameters[std::slice(output * (Is + 1), Is, 1)], inputs.array())
+              .sum();
+    }
+    return outputs;
+  }
+};
+
 // Not sure these need to be exposed.
 namespace internal {
 
@@ -73,6 +106,52 @@ struct ClampLayerDesc {
 
 constexpr Layer<ClampLayerDesc> ClampLayer;
 
+template <typename Stream>
+using result_t = std::invoke_result_t<decltype(&Stream::Next), Stream*>;
+
+template <
+    typename I, typename M, size_t HiddenState,
+    typename NonLinearity =
+        Relu<Vector<typename result_t<I>::value_type::value_type, HiddenState>>>
+class RnnLayer {
+ public:
+  using input_t = I;
+  using output_t = typename M::output_t;
+  static constexpr size_t parameter_count =
+      M::all_parameters_count() +
+      Model<Linear<typename M::output_t, HiddenState>,
+            NonLinearity>::all_parameters_count();
+
+  constexpr RnnLayer(const M& model) : model_(model) {}
+
+  output_t operator()(input_t input,
+                      const Parameters<parameter_count>& parameters) const {
+    Vector<typename M::input_t::value_type, HiddenState> state;
+    output_t result;
+    constexpr size_t par_count = M::all_parameters_count();
+    bool first = true;
+    ModelParameters mm_params(&model_,
+                              parameters.template starting<0, par_count>());
+    ModelParameters hh_params(&hh_model_,
+                              parameters.template starting<par_count>());
+    while (auto token = input.Next()) {
+      if (!first) {
+        state = hh_model_(std::move(result), hh_params);
+      }
+      first = false;
+      result = model_(token->Join(std::move(state)), mm_params);
+    }
+    return result;
+  }
+
+  const M* model() const { return &model_; }
+  const auto* hh_model() const { return &hh_model_; }
+
+ private:
+  const M model_;
+  Model<Linear<output_t, HiddenState>, NonLinearity> hh_model_;
+};
+
 template <typename Model, int HiddenState>
   requires(HiddenState > 0)
 class RnnDesc {
@@ -84,75 +163,14 @@ class RnnDesc {
     using InputLayer = InputLayer<typename result_t<
         typename M::output_t>::value_type::template resize<HiddenState>>;
     auto m = ::uchen::Model(std::make_tuple(InputLayer())) | this->nested_;
-    return RnnImpl<typename M::output_t, decltype(m)>(m);
+    return RnnLayer<typename M::output_t, decltype(m), HiddenState>(m);
   }
 
  private:
-  template <typename Stream>
-  using result_t = std::invoke_result_t<decltype(&Stream::Next), Stream*>;
-
-  template <typename I, typename M2>
-  class RnnImpl {
-   public:
-    using input_t = I;
-    using output_t = typename M2::output_t::template resize<(-HiddenState)>;
-    static constexpr size_t parameter_count = M2::all_parameters_count();
-
-    constexpr RnnImpl(const M2& model) : model_(model) {}
-
-    output_t operator()(input_t input,
-                        const Parameters<parameter_count>& parameters) const {
-      Vector<typename M2::input_t::value_type, HiddenState> state;
-      output_t result;
-      while (auto token = input.Next()) {
-        std::tie(result, state) =
-            model_(token->Join(state), ModelParameters(&model_, parameters))
-                .template Split<output_t::elements>();
-      }
-      return result;
-    }
-
-   private:
-    const M2 model_;
-  };
-
   const Model nested_;
 };
 
 }  // namespace internal
-
-template <typename Input, size_t Outputs>
-  requires(Outputs > 0)
-struct Linear {
-  using input_t = Input;
-  using output_t = Vector<typename Input::value_type, Outputs>;
-  constexpr static size_t parameter_count = (Input::elements + 1) * Outputs;
-
-  output_t operator()(const input_t& inputs,
-                      const Parameters<parameter_count>& parameters) const {
-    output_t outputs;
-    constexpr size_t Is = input_t::elements;
-    for (size_t output = 0; output < Outputs; ++output) {
-      outputs[output] =
-          parameters[output * (Is + 1) + Is] +
-          internal::MultiplyWithFloat16Fix(
-              parameters[std::slice(output * (Is + 1), Is, 1)], inputs.array())
-              .sum();
-    }
-    return outputs;
-  }
-};
-
-template <typename V>
-struct Relu {
-  using input_t = V;
-  using output_t = input_t;
-  constexpr static size_t parameter_count = 0;
-
-  output_t operator()(const input_t& inputs) const {
-    return inputs.apply([](typename V::value_type x) { return x > 0 ? x : 0; });
-  }
-};
 
 template <typename Category, size_t S>
   requires(S > 0)

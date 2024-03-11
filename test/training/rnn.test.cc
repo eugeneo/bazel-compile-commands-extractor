@@ -1,0 +1,52 @@
+#include <cstddef>
+#include <optional>
+#include <valarray>
+
+#include "absl/log/globals.h"
+#include "absl/log/initialize.h"
+
+#include "gmock/gmock.h"
+#include "gtest/gtest.h"
+#include "test/test_lib.h"
+#include "uchen/core.h"
+#include "uchen/layers.h"
+#include "uchen/training/backprop.h"
+#include "uchen/training/grad.h"
+
+namespace uchen::training ::testing {
+namespace {
+
+struct TestInput {
+  size_t ind = 2;
+
+  std::optional<Vector<float, 1>> Next() {
+    if (--ind > 0) {
+      return {ind};
+    }
+    return std::nullopt;
+  }
+};
+
+TEST(RnnTrainingTest, Basic) {
+  Model m = layers::Input<TestInput> | layers::Rnn<2>(layers::Linear<1>);
+  EXPECT_THAT(m({.ind = 3}, {&m, 1}), ::testing::ElementsAre(10));
+  ModelParameters parameters(&m, 1);
+  LayerGradient gradient(&m.layer<1>(), {.ind = 3},
+                         parameters.layer_parameters<1>());
+  EXPECT_THAT(gradient.Forward(), ::testing::ElementsAre(10));
+  Gradients grads = gradient.Backward({2.f});
+  EXPECT_THAT(grads.input_gradients, ::testing::SizeIs(0));
+  EXPECT_THAT(grads.parameter_gradients,
+              ::uchen::testing::EqValarray(
+                  std::valarray<float>({10, 8, 8, 6, 6, 2, 6, 2})));
+}
+
+}  // namespace
+}  // namespace uchen::training::testing
+
+int main() {
+  absl::InitializeLog();
+  absl::SetStderrThreshold(absl::LogSeverity::kInfo);
+  ::testing::InitGoogleTest();
+  return RUN_ALL_TESTS();
+}

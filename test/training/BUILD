@@ -46,3 +46,16 @@ cc_test(
         "@com_google_googletest//:gtest_main",
     ],
 )
+
+cc_test(
+    name = "rnn_test",
+    srcs = ["rnn.test.cc"],
+    deps = [
+        "//test:test_lib",
+        "//uchen:runtime",
+        "//uchen/training",
+        "@com_google_absl//absl/log",
+        "@com_google_absl//absl/log:initialize",
+        "@com_google_googletest//:gtest_main",
+    ],
+)
