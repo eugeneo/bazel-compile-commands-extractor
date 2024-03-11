@@ -151,25 +151,6 @@ class RnnLayer {
   const M model_;
   Model<Linear<output_t, HiddenState>, NonLinearity> hh_model_;
 };
-
-template <typename Model, int HiddenState>
-  requires(HiddenState > 0)
-class RnnDesc {
- public:
-  constexpr RnnDesc(const Model& nested) : nested_(nested) {}
-
-  template <typename M>
-  constexpr auto stack(const M& model) const {
-    using InputLayer = InputLayer<typename result_t<
-        typename M::output_t>::value_type::template resize<HiddenState>>;
-    auto m = ::uchen::Model(std::make_tuple(InputLayer())) | this->nested_;
-    return RnnLayer<typename M::output_t, decltype(m), HiddenState>(m);
-  }
-
- private:
-  const Model nested_;
-};
-
 }  // namespace internal
 
 template <typename Category, size_t S>
@@ -391,10 +372,13 @@ constexpr auto Categories(const std::array<Category, S>& categories) {
              descriptors::SoftmaxLayerDesc(categories));
 }
 
-template <size_t HiddenState>
+template <typename In, size_t HiddenState>
 constexpr auto Rnn(const auto& nested) {
-  using T = internal::RnnDesc<std::remove_cv_t<decltype(nested)>, HiddenState>;
-  return Layer<T>(std::make_tuple(T(nested)));
+  using I =
+      typename internal::result_t<In>::value_type::template resize<HiddenState>;
+  auto m = Input<I> | nested;
+  return Model<internal::RnnLayer<In, decltype(m), HiddenState>>(
+      internal::RnnLayer<In, decltype(m), HiddenState>(m));
 }
 
 }  // namespace layers

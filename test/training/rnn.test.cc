@@ -28,11 +28,11 @@ struct TestInput {
 };
 
 TEST(RnnTrainingTest, Basic) {
-  Model m = layers::Input<TestInput> | layers::Rnn<2>(layers::Linear<1>);
+  Model m = layers::Rnn<TestInput, 2>(layers::Linear<1>);
   EXPECT_THAT(m({.ind = 3}, {&m, 1}), ::testing::ElementsAre(10));
   ModelParameters parameters(&m, 1);
-  LayerGradient gradient(&m.layer<1>(), {.ind = 3},
-                         parameters.layer_parameters<1>());
+  LayerGradient gradient(&m.layer<0>(), {.ind = 3},
+                         parameters.layer_parameters<0>());
   EXPECT_THAT(gradient.Forward(), ::testing::ElementsAre(10));
   Gradients grads = gradient.Backward({2.f});
   EXPECT_THAT(grads.input_gradients, ::testing::SizeIs(0));

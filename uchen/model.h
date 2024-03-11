@@ -107,6 +107,7 @@ class Model {
   constexpr const std::tuple<Ls...>& layers() const { return layers_; }
 
   template <size_t Ind>
+    requires(Ind < sizeof...(Ls))
   constexpr auto& layer() const {
     return std::get<Ind>(layers_);
   }

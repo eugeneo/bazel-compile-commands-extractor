@@ -87,8 +87,7 @@ struct TestStream {
 };
 
 TEST(RnnTest, Model) {
-  constexpr Model m =
-      layers::Input<TestStream> | layers::Rnn<1>(layers::Linear<1>);
+  constexpr Model m = layers::Rnn<TestStream, 1>(layers::Linear<1>);
   EXPECT_EQ(m.all_parameters_count(), 5);
   auto out = m({}, ModelParameters(&m, {1, 2, 3, 1, 5}));
   EXPECT_THAT(out, ::testing::ElementsAre(2 * 1 + 10 * 2 + 3));

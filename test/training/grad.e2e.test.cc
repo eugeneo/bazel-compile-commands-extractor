@@ -141,8 +141,8 @@ TEST(GradientDescentTest, Rnn) {
     }
   };
   constexpr Model m =
-      layers::Input<Provider> |
-      layers::Rnn<10>(layers::Linear<50> | layers::Relu | layers::Linear<20>) |
+      layers::Rnn<Provider, 10>(layers::Linear<50> | layers::Relu |
+                                layers::Linear<20>) |
       layers::Categories(std::array<int, 3>({1, 2, 3}));
   ModelParameters pars = RandomParameters(&m, -0.5, 0.5);
   std::vector<std::pair<Provider, int>> data = {
