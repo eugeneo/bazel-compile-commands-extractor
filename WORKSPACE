@@ -18,9 +18,9 @@ http_archive(
 # RE2 (the regular expression library used by GoogleTest)
 http_archive(
     name = "com_googlesource_code_re2",  # 2023-03-17T11:36:51Z
-    sha256 = "55c63762fdac1a2dcc2b81d549a75131756723560d6064f0113a013f84107c8e",
-    strip_prefix = "re2-db46d1e11eee1ad501e8e08411747468d1d6a87e",
-    urls = ["https://github.com/google/re2/archive/db46d1e11eee1ad501e8e08411747468d1d6a87e.zip"],
+    sha256 = "08c375abe52357d731815fdce8567f1807b9b12c7934bb1bd15412588cbf4978",
+    strip_prefix = "re2-6598a8ecd57724c8c7d43b2fca8eb9f9969ce57c",
+    urls = ["https://github.com/google/re2/archive/6598a8ecd57724c8c7d43b2fca8eb9f9969ce57c.zip"],
 )
 
 # Bazel Skylib.
