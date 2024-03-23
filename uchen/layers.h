@@ -38,14 +38,22 @@ struct InputLayer {
 template <typename V, size_t HiddenState>
 using WithHiddenState = std::pair<V, Vector<float, HiddenState>>;
 
-template <typename V>
 struct Relu {
+  auto operator()(auto x) { return x > 0 ? x : 0; }
+};
+
+struct Sigmoid {
+  auto operator()(auto x) { return 1 / (1 + std::exp(-x)); }
+};
+
+template <typename V, typename Op>
+struct ElementWise {
   using input_t = V;
   using output_t = input_t;
   constexpr static size_t parameter_count = 0;
 
   output_t operator()(const input_t& inputs) const {
-    return inputs.apply([](typename V::value_type x) { return x > 0 ? x : 0; });
+    return inputs.apply(Op());
   }
 };
 
@@ -109,10 +117,10 @@ constexpr Layer<ClampLayerDesc> ClampLayer;
 template <typename Stream>
 using result_t = std::invoke_result_t<decltype(&Stream::Next), Stream*>;
 
-template <
-    typename I, typename M, size_t HiddenState,
-    typename NonLinearity =
-        Relu<Vector<typename result_t<I>::value_type::value_type, HiddenState>>>
+template <typename I, typename M, size_t HiddenState,
+          typename NonLinearity = ElementWise<
+              Vector<typename result_t<I>::value_type::value_type, HiddenState>,
+              Relu>>
 class RnnLayer {
  public:
   using input_t = I;
@@ -326,10 +334,11 @@ struct LinearLayerDesc {
   }
 };
 
-struct ReluLayerDesc {
+template <typename Op>
+struct ElementWiseDesc {
   template <typename Model>
   constexpr auto stack(const Model& /* il */) const {
-    return Relu<typename Model::output_t>();
+    return ElementWise<typename Model::output_t, Op>();
   }
 };
 
@@ -356,7 +365,8 @@ inline constexpr Model<InputLayer<V>> Input;
 template <size_t Outputs>
 inline constexpr Layer<descriptors::LinearLayerDesc<Outputs>> Linear;
 
-inline constexpr Layer<descriptors::ReluLayerDesc> Relu;
+inline constexpr Layer<descriptors::ElementWiseDesc<Relu>> Relu;
+inline constexpr Layer<descriptors::ElementWiseDesc<Sigmoid>> Sigmoid;
 
 template <size_t C, typename... Ds>
 constexpr Layer<descriptors::MappedLayerDesc<C, Ds...>> Mapped(

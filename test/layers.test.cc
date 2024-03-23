@@ -4,6 +4,7 @@
 #include <concepts>
 #include <cstddef>
 #include <iterator>
+#include <limits>
 #include <numeric>
 #include <span>
 #include <string_view>
@@ -59,7 +60,7 @@ TEST(LayersTest, LinearTwoInputsThreeOutputs) {
 }
 
 TEST(LayersTest, ReluTenElements) {
-  auto result = Relu<Vector<float, 10>>()(
+  auto result = ElementWise<Vector<float, 10>, Relu>()(
       Vector<float, 10>{-1, 2, -3, 4, -5, 6, -7, 8, -9, 10});
   EXPECT_THAT(result, ::testing::ElementsAre(0, 2, 0, 4, 0, 6, 0, 8, 0, 10));
 }
@@ -85,19 +86,32 @@ TEST(LayersTest, MappedLayerSimple) {
 }
 
 TEST(LayersTest, MappedLayer3Elements) {
-  auto m = SimpleInput<float, 3> |
-           layers::Mapped<3>(::uchen::layers::Linear<2>);
+  auto m =
+      SimpleInput<float, 3> | layers::Mapped<3>(::uchen::layers::Linear<2>);
   EXPECT_EQ(m.all_parameters_count(), 4);
   EXPECT_THAT(m({2, 3, 4}, {&m, {1, -2, 3, -4}}),
               ::testing::ElementsAre(0, 2, 1, 5, 2, 8));
 }
 
 TEST(LayersTest, MappedLayer2Inputs) {
-  auto m = SimpleInput<float, 4> |
-           layers::Mapped<2>(::uchen::layers::Linear<3>);
+  auto m =
+      SimpleInput<float, 4> | layers::Mapped<2>(::uchen::layers::Linear<3>);
   EXPECT_EQ(m.all_parameters_count(), 9);
   EXPECT_THAT(m({2, -3, .4, -.5}, {&m, {1, -2, 3, -4, 5, -6, 7, -8, 9}}),
               ::testing::ElementsAre(11, -29, 47, 4.4, -10.1, 15.8));
+}
+
+TEST(LayersTest, SigmoidTest) {
+  using Lim = std::numeric_limits<double>;
+
+  Vector<double, 9> v = {
+      Lim::min(),      -Lim::min(),      0, -0, Lim::max(), -Lim::max(),
+      Lim::infinity(), -Lim::infinity(), 1,
+  };
+  Model m = layers::Input<decltype(v)> | layers::Sigmoid;
+  EXPECT_THAT(m(v, ModelParameters<decltype(m)>()),
+              ::testing::ElementsAre(0.5, 0.5, 0.5, 0.5, 1, 0, 1, 0,
+                                     ::testing::DoubleNear(0.731, 0.001)));
 }
 
 }  // namespace

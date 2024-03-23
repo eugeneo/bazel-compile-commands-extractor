@@ -3,6 +3,7 @@
 
 #include <concepts>
 #include <cstddef>
+#include <limits>
 #include <ostream>
 #include <type_traits>
 #include <valarray>
@@ -115,19 +116,42 @@ class LayerGradient<Linear<V, Os>> {
   Parameters<L::parameter_count> parameters_;
 };
 
-template <typename V>
-class LayerGradient<Relu<V>> : public LayerGradientBase<Relu<V>> {
+template <typename V, size_t C>
+std::valarray<float> ElementWiseInputsGradient(Relu /* op */,
+                                               const Vector<V, C>& input) {
+  std::valarray<float> result(C);
+  for (size_t i = 0; i < C; i++) {
+    result[i] = static_cast<float>(input[i] > 0 ? 1 : 0);
+  }
+  return result;
+}
+
+template <typename V, size_t C>
+std::valarray<float> ElementWiseInputsGradient(Sigmoid /* op */,
+                                               const Vector<V, C>& input) {
+  std::valarray<float> result(C);
+  for (size_t i = 0; i < C; ++i) {
+    auto v = input[i];
+    result[i] = (v == 0 || v == 1)
+                    ? std::numeric_limits<float>::min()
+                    : static_cast<float>(input[i] * (1 - input[i]));
+  }
+  return result;
+}
+
+template <typename V, typename Op>
+class LayerGradient<ElementWise<V, Op>>
+    : public LayerGradientBase<ElementWise<V, Op>> {
  public:
-  explicit LayerGradient(const Relu<V>* layer, V&& input)
-      : LayerGradientBase<Relu<V>>(layer, std::move(input)) {}
+  using Base = LayerGradientBase<ElementWise<V, Op>>;
+
+  explicit LayerGradient(const ElementWise<V, Op>* layer, V&& input)
+      : Base(layer, std::move(input)) {}
 
   Gradients Backward(std::valarray<float> gradients) const {
-    for (size_t i = 0; i < V::elements; ++i) {
-      if (LayerGradientBase<Relu<V>>::input_[i] <= 0) {
-        gradients[i] = 0;
-      }
-    }
-    return {.input_gradients = std::move(gradients), .parameter_gradients = {}};
+    return {.input_gradients =
+                ElementWiseInputsGradient(Op(), Base::input_) * gradients,
+            .parameter_gradients = {}};
   }
 };
 

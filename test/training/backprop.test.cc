@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <iterator>
+#include <limits>
 #include <span>
 #include <string>
 #include <tuple>
@@ -72,13 +73,12 @@ TEST(Backprop, LinearInputs) {
 }
 
 TEST(Backprop, Relu) {
-  Relu<Vector<float, 10>> layer;
+  ElementWise<Vector<float, 10>, Relu> layer;
   LayerGradient gradient(&layer, {-1, 2, -3, 4, -5, 6, -7, 8, -9, 10});
   auto [input_gradients, parameter_gradients] =
-      gradient.Backward({0, 2, 0, 4, 0, 6, 0, 8, 0, 10});
-  EXPECT_THAT(
-      std::vector(std::begin(input_gradients), std::end(input_gradients)),
-      ::testing::ElementsAre(0, 2, 0, 4, 0, 6, 0, 8, 0, 10));
+      gradient.Backward({.1, .2, .5, .4, .5, 6, 0, 8, 0, 10});
+  EXPECT_THAT((Vector<float, 10>(input_gradients)),
+              ::testing::ElementsAre(0, .2, 0, .4, 0, 6, 0, 8, 0, 10));
   EXPECT_THAT(std::vector(std::begin(parameter_gradients),
                           std::end(parameter_gradients)),
               ::testing::IsEmpty());
@@ -117,6 +117,18 @@ TEST(Backprop, Linear2x1) {
               ::uchen::testing::EqValarray(std::valarray<float>({2, 1})));
   EXPECT_THAT(gradients.parameter_gradients,
               ::uchen::testing::EqValarray(std::valarray<float>({1, 1, 2})));
+}
+
+TEST(Backprop, Sigmoid) {
+  Vector<double, 4> v = {0.5, 1, 0, 0.731};
+  Model m = layers::Input<decltype(v)> | layers::Sigmoid;
+  LayerGradient gradient(&m.layer<1>(), std::move(v));
+  auto grads = gradient.Backward({1, 0.2e-10, 3, 4});
+  EXPECT_THAT(grads.parameter_gradients, ::testing::SizeIs(0));
+  EXPECT_THAT(
+      (Vector<float, 4>(grads.input_gradients)),
+      ::testing::ElementsAre(0.25, 0, std::numeric_limits<float>::min() * 3,
+                             ::testing::FloatNear(0.196639 * 4, 0.000001)));
 }
 
 }  // namespace

@@ -80,7 +80,11 @@ class Vector {
 
   template <typename Fn>
   auto apply(Fn&& fn) const {
-    return Vector(values_.apply(std::forward<Fn>(fn)));
+    Vector result;
+    for (size_t i = 0; i < C; i++) {
+      result[i] = fn(operator[](i));
+    }
+    return result;
   }
 
   V sum() const { return values_.sum(); }
