@@ -32,7 +32,10 @@ TEST(GradTest, Grad) {
   auto model =
       layers::Input<Vector<float, 1>> | layers::Linear<1>;  // y = 2x + 1
   ModelParameters parameters(&model, {1, 1});
-  GradientDescent gd(&model, {{{2}, {5}}}, {{{2}, {5}}}, 1);
+  std::vector<std::pair<const Vector<float, 1>, const Vector<float, 1>>> arr = {
+      {{2}, {5}},
+  };
+  GradientDescent gd(&model, arr, arr, 1);
   gd.set_parameters({&model, {1, 1}});
   EXPECT_FLOAT_EQ(gd.Step(0.1), 0);
   EXPECT_THAT(gd.parameters().array(),
@@ -49,8 +52,9 @@ TEST(GradTest, GradientCalculator) {
   ModelParameters parameters(&m, 1);
   EXPECT_THAT(m({.5, 1.5}, parameters), ::testing::ElementsAre(3, 3, 3));
   SquaredLoss<_Float16, 3> loss_fn;
-  ModelGradientCalculator evaluator{&m};
-  auto [result, backpass] = evaluator.ForwardPass({.5f, 1.5f}, parameters);
+  ModelGradientCalculator evaluator(&m);
+  auto [result, backpass] =
+      evaluator.ForwardPass({.5f, 1.5f}, parameters, nullptr);
   EXPECT_THAT(result, ::testing::ElementsAre(3, 3, 3));
   EXPECT_FLOAT_EQ(loss_fn(result, {2, 3, 4}), 0.66650391);
   std::valarray<float> gradients =

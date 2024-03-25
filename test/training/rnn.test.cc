@@ -1,3 +1,4 @@
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <valarray>
@@ -19,6 +20,10 @@ namespace {
 struct TestInput {
   size_t ind = 2;
 
+ public:
+  using value_type = Vector<float, 1>;
+  class Iterator {};
+
   std::optional<Vector<float, 1>> Next() {
     if (--ind > 0) {
       return {ind};
@@ -28,12 +33,13 @@ struct TestInput {
 };
 
 TEST(RnnTrainingTest, Basic) {
-  Model m = layers::Rnn<TestInput, 2>(layers::Linear<1>);
-  EXPECT_THAT(m({.ind = 3}, {&m, 1}), ::testing::ElementsAre(10));
+  Model m =
+      layers::Rnn<std::span<const Vector<float, 1>>, 2>(layers::Linear<1>);
+  std::array data = {Vector<float, 1>{2}, Vector<float, 1>{1}};
+  EXPECT_THAT(m(data, {&m, 1}), ::testing::ElementsAre(10));
   ModelParameters parameters(&m, 1);
-  LayerGradient gradient(&m.layer<0>(), {.ind = 3},
-                         parameters.layer_parameters<0>());
-  EXPECT_THAT(gradient.Forward(), ::testing::ElementsAre(10));
+  LayerGradient gradient(&m.layer<0>(), data, parameters.layer_parameters<0>());
+  EXPECT_THAT(gradient.Forward(nullptr), ::testing::ElementsAre(10));
   Gradients grads = gradient.Backward({2.f});
   EXPECT_THAT(grads.input_gradients, ::testing::SizeIs(0));
   EXPECT_THAT(grads.parameter_gradients,

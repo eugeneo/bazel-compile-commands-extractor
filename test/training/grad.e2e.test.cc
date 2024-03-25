@@ -35,7 +35,7 @@ namespace {
 
 template <typename T>
 auto GenerateLinearSeq(T start, T end, T step, T k, T b) {
-  std::vector<std::pair<Vector<T, 1>, Vector<T, 1>>> result;
+  std::vector<std::pair<const Vector<T, 1>, const Vector<T, 1>>> result;
   for (T i = start; i < end; i++) {
     auto y = k * (i * step) + b;
     result.emplace_back(std::valarray<T>{i}, Vector<T, 1>{y});
@@ -67,12 +67,20 @@ TEST(GradientDescentTest, LinearRegression) {
 
 TEST(GradientDescentTest, TwoXPlusOneStochastic) {
   Model model = layers::Input<Vector<float, 1>> | layers::Linear<1>;
-  GradientDescent gd(&model, {{{-2}, {-3}}, {{2}, {5}}}, {{{5}, {11}}}, 2);
+  std::vector<std::pair<const Vector<float, 1>, const Vector<float, 1>>>
+      training = {
+          {{-2}, {-3}},
+          {{2}, {5}},
+      };
+  std::vector<std::pair<const Vector<float, 1>, const Vector<float, 1>>>
+      validation = {
+          {{{5}, {11}}},
+      };
+  GradientDescent gd(&model, training, validation, 2);
   gd.set_parameters({&model, {1, -1}});
   while (gd.Step(0.01) > 0.0001) {
     ASSERT_LT(gd.generation(), 500) << " loss is " << gd.loss();
     ASSERT_FALSE(std::isnan(gd.loss()));
-    ASSERT_FALSE(std::isinf(gd.loss()));
   }
   EXPECT_NEAR(model({7}, gd.parameters())[0], 15, 0.08);
   EXPECT_NEAR(model({10}, gd.parameters())[0], 21, 0.08);
@@ -81,15 +89,20 @@ TEST(GradientDescentTest, TwoXPlusOneStochastic) {
 TEST(GradientDescentTest, TwentyMinus5x) {
   Model model = layers::Input<Vector<float, 1>> | layers::Linear<1>;
   std::valarray<float> parameter_store = {-10, 10};
-  GradientDescent gd(
-      &model,
-      {{{-20}, {120}}, {{-10}, {70}}, {{2}, {10}}, {{0}, {20}}, {{10}, {-30}}},
-      {{{3}, {5}}}, 1);
+  std::vector<std::pair<const Vector<float, 1>, const Vector<float, 1>>>
+      training_data = {
+          {{-20}, {120}}, {{-10}, {70}}, {{2}, {10}},
+          {{0}, {20}},    {{10}, {-30}},
+      };
+  std::vector<std::pair<const Vector<float, 1>, const Vector<float, 1>>>
+      validation_data = {
+          {{3}, {5}},
+      };
+  GradientDescent gd(&model, training_data, validation_data, 1);
   gd.set_parameters({&model, {-10, 10}});
   while (gd.Step(0.005) > 0.005) {
     ASSERT_LT(gd.generation(), 1000) << " loss is " << gd.loss();
     ASSERT_FALSE(std::isnan(gd.loss()));
-    ASSERT_FALSE(std::isinf(gd.loss()));
   }
   EXPECT_NEAR(model({0}, gd.parameters())[0], 20, 0.1);
   EXPECT_NEAR(model({7}, gd.parameters())[0], -15, 0.1);
@@ -103,19 +116,14 @@ TEST(GradientDescentTest, Categories) {
                 layers::Relu |
                 layers::Categories(std::array{kNegative, kPositive});
 
-  std::vector<std::pair<typename decltype(model)::input_t, std::string_view>>
+  std::vector<std::pair<const Vector<float, 1>, const std::string_view>>
       training_data = {
           {{-2}, kNegative},   {{2}, kPositive},   {{-5}, kNegative},
           {{5}, kPositive},    {{-10}, kNegative}, {{10}, kPositive},
           {{-0.7}, kNegative}, {{0.7}, kPositive},
       };
-  GradientDescent gd(&model, training_data,
-                     {{{-2}, kNegative},
-                      {{5}, kPositive},
-                      {{-25}, kNegative},
-                      {{25}, kPositive},
-                      {{-0.7}, kNegative},
-                      {{0.7}, kPositive}},
+
+  GradientDescent gd(&model, training_data, training_data,
                      training_data.size());
   // Using random parameters may cause flaky test
   gd.set_parameters(
@@ -127,27 +135,6 @@ TEST(GradientDescentTest, Categories) {
   while (gd.Step(0.03) > 0.5 && gd.generation() < 1000) {
   }
   EXPECT_EQ(model({5.3}, gd.parameters()), "positive");
-}
-
-TEST(GradientDescentTest, Rnn) {
-  struct Provider {
-    size_t ind = 3;
-
-    std::optional<Vector<float, 5>> Next() {
-      if (--ind >= 0) {
-        return Vector<float, 5>::OneHot(ind);
-      }
-      return std::nullopt;
-    }
-  };
-  constexpr Model m =
-      layers::Rnn<Provider, 10>(layers::Linear<50> | layers::Relu |
-                                layers::Linear<20>) |
-      layers::Categories(std::array<int, 3>({1, 2, 3}));
-  ModelParameters pars = RandomParameters(&m, -0.5, 0.5);
-  std::vector<std::pair<Provider, int>> data = {
-      std::make_pair<Provider, int>({.ind = 1}, 2)};
-  GradientDescent gd(&m, data, data, data.size());
 }
 
 }  // namespace

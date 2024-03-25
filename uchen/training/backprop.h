@@ -31,7 +31,9 @@ class LayerGradientBase {
   explicit LayerGradientBase(const L* layer, typename L::input_t&& input)
       : layer_(layer), input_(std::move(input)) {}
 
-  typename L::output_t Forward() const { return (*layer_)(input_); }
+  typename L::output_t Forward(auto /* interceptor */) const {
+    return (*layer_)(input_);
+  }
 
  protected:
   const L* layer_;
@@ -64,7 +66,7 @@ class LayerGradient<Linear<V, Os>> {
                          const Parameters<L::parameter_count>& parameters)
       : layer_(layer), input_(std::move(input)), parameters_(parameters) {}
 
-  typename L::output_t Forward() const {
+  typename L::output_t Forward(auto interceptor) const {
     return (*layer_)(input_, parameters_);
   }
 

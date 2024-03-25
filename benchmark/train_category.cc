@@ -17,8 +17,9 @@ constexpr uchen::Model model =
     uchen::layers::Categories(std::array{kNegative, kPositive});
 
 static void BM_Train(benchmark::State& state) {
-  using ModelData = std::pair<typename decltype(model)::input_t,
-                              typename decltype(model)::output_t::category_t>;
+  using ModelData =
+      std::pair<const typename decltype(model)::input_t,
+                const typename decltype(model)::output_t::category_t>;
 
   const uchen::ModelParameters init(
       &model,
@@ -27,13 +28,13 @@ static void BM_Train(benchmark::State& state) {
        -0.113698, 0.692197, -0.808566, -0.00220008, -0.474052, -0.260813,
        -0.736804, 0.567592, 0.382297,  0.00242864});
 
-  const std::vector<ModelData> training_set = {
+  std::vector<ModelData> training_set = {
       {{-2}, kNegative},   {{2}, kPositive},   {{-5}, kNegative},
       {{5}, kPositive},    {{-10}, kNegative}, {{10}, kPositive},
       {{-0.7}, kNegative}, {{0.7}, kPositive},
   };
 
-  const std::vector<ModelData> validation_set = {
+  std::vector<ModelData> validation_set = {
       {{-2}, kNegative}, {{5}, kPositive},    {{-25}, kNegative},
       {{25}, kPositive}, {{-0.7}, kNegative}, {{0.7}, kPositive}};
 

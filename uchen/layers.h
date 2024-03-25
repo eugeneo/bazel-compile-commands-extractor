@@ -114,13 +114,17 @@ struct ClampLayerDesc {
 
 constexpr Layer<ClampLayerDesc> ClampLayer;
 
+template <typename T>
+struct result_type {
+  using type = typename T::value_type;
+};
+
 template <typename Stream>
-using result_t = std::invoke_result_t<decltype(&Stream::Next), Stream*>;
+using result_t = typename result_type<Stream>::type;
 
 template <typename I, typename M, size_t HiddenState,
           typename NonLinearity = ElementWise<
-              Vector<typename result_t<I>::value_type::value_type, HiddenState>,
-              Relu>>
+              Vector<typename result_t<I>::value_type, HiddenState>, Relu>>
 class RnnLayer {
  public:
   using input_t = I;
@@ -132,7 +136,7 @@ class RnnLayer {
 
   constexpr RnnLayer(const M& model) : model_(model) {}
 
-  output_t operator()(input_t input,
+  output_t operator()(const input_t& input,
                       const Parameters<parameter_count>& parameters) const {
     Vector<typename M::input_t::value_type, HiddenState> state;
     output_t result;
@@ -142,12 +146,12 @@ class RnnLayer {
                               parameters.template starting<0, par_count>());
     ModelParameters hh_params(&hh_model_,
                               parameters.template starting<par_count>());
-    while (auto token = input.Next()) {
+    for (const auto& token : input) {
       if (!first) {
         state = hh_model_(std::move(result), hh_params);
       }
       first = false;
-      result = model_(token->Join(std::move(state)), mm_params);
+      result = model_(token.Join(std::move(state)), mm_params);
     }
     return result;
   }
@@ -229,10 +233,18 @@ class CategoricalResult {
 
   template <typename Sink>
   friend void AbslStringify(Sink& sink, const CategoricalResult& category) {
-    absl::Format(&sink, "C(%v){", category.best_match());
+    if constexpr (std::is_arithmetic_v<Category>) {
+      absl::Format(&sink, "C(%d){", category.best_match());
+    } else {
+      absl::Format(&sink, "C(%v){", category.best_match());
+    }
     std::valarray softmax = category.Softmax();
     for (size_t i = 0; i < S; ++i) {
-      absl::Format(&sink, "%v: %2.2f", category.categories_[i], softmax[i]);
+      if constexpr (std::is_arithmetic_v<Category>) {
+        absl::Format(&sink, "%d: %2.2f", category.categories_[i], softmax[i]);
+      } else {
+        absl::Format(&sink, "%v: %2.2f", category.categories_[i], softmax[i]);
+      }
       if (i < S - 1) {
         absl::Format(&sink, ", ");
       }
@@ -384,8 +396,7 @@ constexpr auto Categories(const std::array<Category, S>& categories) {
 
 template <typename In, size_t HiddenState>
 constexpr auto Rnn(const auto& nested) {
-  using I =
-      typename internal::result_t<In>::value_type::template resize<HiddenState>;
+  using I = typename internal::result_t<In>::template resize<HiddenState>;
   auto m = Input<I> | nested;
   return Model<internal::RnnLayer<In, decltype(m), HiddenState>>(
       internal::RnnLayer<In, decltype(m), HiddenState>(m));

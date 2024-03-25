@@ -5,7 +5,10 @@
 #include <iostream>
 #include <iterator>
 #include <limits>
+#include <optional>
 #include <ostream>
+#include <random>
+#include <span>
 #include <type_traits>
 #include <utility>
 #include <valarray>
@@ -241,6 +244,15 @@ class Parameters {
     return (*parameters_)[std::slice(offset_, Len, 1)];
   }
 
+  operator std::span<const float>() const {
+    if constexpr (Len == 0) {
+      return std::span<float>();
+    } else {
+      return std::span(std::begin(*parameters_) + offset_,
+                       std::begin(*parameters_) + offset_ + Len);
+    }
+  }
+
  private:
   class Iterator {
    public:
@@ -329,9 +341,9 @@ class ModelParameters {
 };
 
 template <typename M>
-ModelParameters<M> RandomParameters(M* m, float min, float max) {
-  std::random_device rd;
-  std::default_random_engine re(rd());
+ModelParameters<M> RandomParameters(const M* m, float min, float max,
+                                    auto seed = std::random_device()) {
+  std::default_random_engine re(seed);
   std::uniform_real_distribution<float> dist(min, max);
   std::valarray<float> result(M::all_parameters_count());
   for (size_t i = 0; i < M::all_parameters_count(); ++i) {

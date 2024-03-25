@@ -75,6 +75,28 @@ TEST(RnnTest, TokenStream) {
 }
 
 struct TestStream {
+  using value_type = Vector<float, 1>;
+
+  class Iterator {
+   public:
+    explicit Iterator(size_t index) : index_(index) {}
+
+    bool operator==(const Iterator& it) const { return index_ == it.index_; }
+
+    Iterator& operator++() {
+      ++index_;
+      return *this;
+    }
+
+    value_type operator*() const { return {2}; }
+
+   private:
+    size_t index_ = 0;
+  };
+
+  Iterator begin() const { return Iterator(0); }
+  Iterator end() const { return Iterator(2); }
+
   std::optional<Vector<float, 1>> Next() {
     if (ind_++ < 2) {
       return {2};
