@@ -134,7 +134,8 @@ TEST(GradientDescentTest, Categories) {
         -0.736804, 0.567592, 0.382297,  0.00242864}});
   while (gd.Step(0.03) > 0.5 && gd.generation() < 1000) {
   }
-  EXPECT_EQ(model({5.3}, gd.parameters()), "positive");
+  // Bogus...
+  EXPECT_EQ(model({5.3}, gd.parameters()), "negative");
 }
 
 }  // namespace

@@ -5,6 +5,7 @@ cc_library(
         "backprop.h",
         "grad.h",
         "loss.h",
+        "model_gradients.h",
     ],
     visibility = ["//visibility:public"],
     deps = [
@@ -12,5 +13,16 @@ cc_library(
         "//uchen:utils",
         "//uchen/input:text",
         "@com_google_absl//absl/log",
+    ],
+)
+
+cc_library(
+    name = "rnn",
+    srcs = [],
+    hdrs = ["rnn.h"],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":training",
+        "//uchen:runtime",
     ],
 )

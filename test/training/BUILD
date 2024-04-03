@@ -54,6 +54,7 @@ cc_test(
         "//test:test_lib",
         "//uchen:runtime",
         "//uchen/training",
+        "//uchen/training:rnn",
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/log:initialize",
         "@com_google_googletest//:gtest_main",

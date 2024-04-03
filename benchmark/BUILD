@@ -18,6 +18,7 @@ cc_binary(
         "//uchen:runtime",
         "//uchen/training",
         "//uchen/training/brainsurgeon:training_printer",
+        "//uchen/training:rnn",
         "@com_google_absl//absl/functional:any_invocable",
         "@com_google_absl//absl/log",
         "@com_google_absl//absl/log:check",

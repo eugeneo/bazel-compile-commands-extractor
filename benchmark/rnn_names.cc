@@ -32,6 +32,7 @@
 #include "uchen/layers.h"
 #include "uchen/training/brainsurgeon/training_printer.h"
 #include "uchen/training/grad.h"
+#include "uchen/training/rnn.h"
 
 constexpr int kNames = 100;
 
@@ -147,6 +148,38 @@ constexpr std::array<T, sizeof...(V)> MakeArray(
   return std::array<T, sizeof...(V)>({(V + 'a')...});
 }
 
+template <typename Model>
+void CheckParameters(const uchen::ModelParameters<Model>& parameters) {
+  size_t nans = 0;
+  size_t infs = 0;
+  size_t zeroes = 0;
+  for (float p : parameters) {
+    if (std::isnan(p)) {
+      ++nans;
+    } else if (std::isinf(p)) {
+      ++infs;
+    } else if (p == 0) {
+      ++zeroes;
+    }
+  }
+  std::cout << "NaNs: " << nans << ", infs: " << infs << ", zeroes: " << zeroes
+            << "\n";
+}
+
+void CheckGradients(const std::valarray<float>& gradiends) {
+  std::cout << gradiends.size() << " values:\n";
+  bool first = true;
+  for (size_t i = 0; i < std::min(gradiends.size(), static_cast<size_t>(100));
+       ++i) {
+    if (!first) {
+      std::cout << ", ";
+    }
+    std::cout << gradiends[i];
+    first = false;
+  }
+  std::cout << "\n";
+}
+
 static void BM_RnnNames(benchmark::State& state) {
   constexpr uchen::Model m =
       uchen::layers::Rnn<Input, 50>(
@@ -172,7 +205,8 @@ static void BM_RnnNames(benchmark::State& state) {
                                       training.size(), &interceptor);
   gd.set_parameters(parameters);
   for (auto _ : state) {
-    gd.Step(0.1);
+    gd.Step(0.001, CheckGradients);
+    CheckParameters(gd.parameters());
     absl::Status status = interceptor.status();
     if (!status.ok()) {
       LOG(FATAL) << status.message();

@@ -4,33 +4,12 @@
 #include <iterator>
 #include <valarray>
 
+#include "absl/status/status.h"
+#include "absl/strings/str_format.h"
+
 namespace uchen::training::brainsurgeon::internal {
 
-namespace {
-struct Stats {
-  float min;
-  float max;
-  size_t nans;
-  size_t infs;
-  size_t zeros;
-  size_t count;
-
-  template <typename Sink>
-  friend void AbslStringify(Sink& sink, const Stats& stats) {
-    if (stats.count == 0) {
-      sink.Append("empty");
-    } else if (stats.nans > 0 | stats.infs > 0) {
-      sink.Append(absl::StrFormat("%ld items, %ld nans, %ld infs", stats.count,
-                                  stats.nans, stats.infs));
-    } else {
-      sink.Append(
-          absl::StrFormat("len: %ld, min: %2.2f, max: %2.2f, zeroes: %ld",
-                          stats.count, stats.min, stats.max, stats.zeros));
-    }
-  }
-};
-
-Stats ComputeStats(const std::valarray<float>& gradients) {
+Stats GradientStats(const std::valarray<float>& gradients) {
   if (gradients.size() == 0) {
     return {.count = 0};
   }
@@ -53,10 +32,17 @@ Stats ComputeStats(const std::valarray<float>& gradients) {
   return stats;
 }
 
-}  // namespace
-
-std::string GradientStats(const std::valarray<float>& gradients) {
-  return absl::StrCat(ComputeStats(gradients));
+absl::Status ValidateGradients(absl::string_view label, const Stats& stats) {
+  if (stats.nans > 0) {
+    return absl::Status(
+        absl::StatusCode::kOutOfRange,
+        absl::StrFormat("%s: gradient collapse, %ld nans", label, stats.nans));
+  } else if (stats.infs > 0) {
+    return absl::Status(
+        absl::StatusCode::kOutOfRange,
+        absl::StrFormat("%s: gradient explosion, %ld infs", label, stats.infs));
+  }
+  return absl::OkStatus();
 }
 
 }  // namespace uchen::training::brainsurgeon::internal

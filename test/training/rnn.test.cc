@@ -1,3 +1,5 @@
+#include "uchen/training/rnn.h"
+
 #include <array>
 #include <cstddef>
 #include <optional>

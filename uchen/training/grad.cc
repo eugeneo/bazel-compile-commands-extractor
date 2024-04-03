@@ -30,15 +30,19 @@ Gradients BackPass(
 
 std::valarray<float> DoGeneration(
     std::span<std::vector<Backpropagator>> processors,
-    std::valarray<float> parameters, float learning_rate) {
+    std::valarray<float> parameters, float learning_rate,
+    absl::AnyInvocable<void(const std::valarray<float>&)> on_gradient) {
   DCHECK_EQ(processors.empty(), false);
+  std::valarray<float> parameter_gradients(0.f, parameters.size());
   for (auto& batch : processors) {
     std::valarray<float> batch_gradients(0.f, parameters.size());
     for (auto& pass : batch) {
       batch_gradients += pass(parameters);
     }
-    parameters -= batch_gradients / batch.size() * learning_rate;
+    parameter_gradients += batch_gradients / batch.size() * learning_rate;
   }
+  on_gradient(parameter_gradients);
+  parameters -= parameter_gradients;
   return parameters;
 }
 

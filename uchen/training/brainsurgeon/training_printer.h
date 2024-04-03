@@ -23,7 +23,32 @@ namespace uchen::training::brainsurgeon {
 
 namespace internal {
 
-std::string GradientStats(const std::valarray<float>& gradients);
+struct Stats {
+  float min;
+  float max;
+  size_t nans;
+  size_t infs;
+  size_t zeros;
+  size_t count;
+
+  template <typename Sink>
+  friend void AbslStringify(Sink& sink, const Stats& stats) {
+    if (stats.count == 0) {
+      sink.Append("empty");
+    } else if (stats.nans > 0 | stats.infs > 0) {
+      sink.Append(absl::StrFormat("%ld items, %ld nans, %ld infs", stats.count,
+                                  stats.nans, stats.infs));
+    } else {
+      sink.Append(
+          absl::StrFormat("len: %ld, min: %2.2f, max: %2.2f, zeroes: %ld",
+                          stats.count, stats.min, stats.max, stats.zeros));
+    }
+  }
+};
+
+Stats GradientStats(const std::valarray<float>& gradients);
+
+absl::Status ValidateGradients(absl::string_view label, const Stats& stats);
 
 template <typename V>
 std::string LayerLabel(
@@ -148,7 +173,39 @@ std::string ValueString(auto /*l*/, const V& v) {
 
 }  // namespace internal
 
-class RootInterceptor;
+template <typename Model>
+class ModelLogger;
+
+class RootInterceptor {
+ public:
+  explicit RootInterceptor(std::string_view label) : label_(label) {}
+
+  template <typename Model>
+  ModelLogger<Model>* ForNestedModel(const Model* model) {
+    auto logger = new ModelLogger<Model>(
+        model, absl::StrFormat("%d@top", next_run_id_), this);
+    next_run_id_ += 1;
+    pass_loggers_.emplace_back(std::unique_ptr<internal::Deletable>(logger));
+    return logger;
+  }
+
+  void ReportError(const absl::Status& status) {
+    if (status_.ok()) {
+      status_ = status;
+    } else {
+      status_ = absl::Status(status.code(), absl::StrCat(status.message(), "\n",
+                                                         status_.message()));
+    }
+  }
+
+  absl::Status status() const { return status_; }
+
+ private:
+  std::string label_;
+  std::atomic_int next_run_id_ = 1;
+  std::vector<std::unique_ptr<internal::Deletable>> pass_loggers_;
+  absl::Status status_ = absl::OkStatus();
+};
 
 template <typename Model>
 class ModelLogger : public internal::Deletable {
@@ -162,32 +219,51 @@ class ModelLogger : public internal::Deletable {
   void OnForwardPassDone(const auto* loss_fn, const auto& actual,
                          const auto& expected,
                          const std::valarray<float>& loss_gradient) {
+    auto stats = internal::GradientStats(loss_gradient);
+    auto status = internal::ValidateGradients("Loss", stats);
+    if (!status.ok()) {
+      root_->ReportError(status);
+    }
     std::cout << Label() << "Forward pass done, actual: "
               << internal::ValueString(nullptr, actual)
               << " expected: " << internal::ValueString(nullptr, expected)
               << ", loss: " << (*loss_fn)(actual, expected) << "\n";
-    std::cout << Label()
-              << "Loss gradients: " << internal::GradientStats(loss_gradient)
-              << "\n";
+    std::cout << Label() << "Loss gradients: " << absl::StrCat(stats) << "\n";
   }
 
   void OnBackwardPassDone(const Gradients& gradients,
                           const std::valarray<float>& loss) const {
     // std::cout << Label()
-    // << " done, parameter gradients: " <<
-    // gradients.parameter_gradients
-    // << "done\n";
+    //           << " done, parameter gradients: " <<
+    //           gradients.parameter_gradients
+    //           << "done\n";
   }
 
   void OnLayerForwardPass(size_t layer, std::span<const float> params,
                           const auto& ret) const {
-    std::cout << Label(layer, ">>") << params.size() << "\n";
+    // std::cout << Label(layer, ">>") << params.size() << "\n";
   }
 
   void OnLayerBackwardPass(size_t layer, const Gradients& gradients) const {
-    std::cout << Label(layer, "<<") << "Gradients: I "
-              << internal::GradientStats(gradients.input_gradients) << ", P "
-              << internal::GradientStats(gradients.parameter_gradients) << "\n";
+    std::string label =
+        layer >= layer_labels_.size()
+            ? absl::StrFormat("%ld of %ld ?", layer, layer_labels_.size())
+            : absl::StrCat(layer, " ", layer_labels_[layer]);
+    auto status = internal::ValidateGradients(
+        label, internal::GradientStats(gradients.input_gradients));
+    // absl::StrCat(layer_labels_[layer], ":inputs"), i);
+    if (!status.ok()) {
+      root_->ReportError(status);
+    }
+    status = internal::ValidateGradients(
+        label, internal::GradientStats(gradients.parameter_gradients));
+    if (!status.ok()) {
+      root_->ReportError(status);
+    }
+    // auto stats = internal::GradientStats(gradients.parameter_gradients);
+    std::cout << absl::StrCat(
+        Label(layer, "<<"), internal::GradientStats(gradients.input_gradients),
+        "\n");
   }
 
   template <typename M1>
@@ -228,28 +304,6 @@ class ModelLogger : public internal::Deletable {
   std::vector<std::unique_ptr<internal::Deletable>> nested_;
   std::array<std::string, Model::kLayers> layer_labels_;
   RootInterceptor* root_;
-};
-
-class RootInterceptor {
- public:
-  explicit RootInterceptor(std::string_view label) : label_(label) {}
-
-  template <typename Model>
-  ModelLogger<Model>* ForNestedModel(const Model* model) {
-    auto logger = new ModelLogger<Model>(
-        model, absl::StrFormat("%d@top", next_run_id_), this);
-    next_run_id_ += 1;
-    pass_loggers_.emplace_back(std::unique_ptr<internal::Deletable>(logger));
-    return logger;
-  }
-
-  absl::Status status() const { return status_; }
-
- private:
-  std::string label_;
-  std::atomic_int next_run_id_ = 1;
-  std::vector<std::unique_ptr<internal::Deletable>> pass_loggers_;
-  absl::Status status_ = absl::OkStatus();
 };
 
 }  // namespace uchen::training::brainsurgeon
