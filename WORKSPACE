@@ -33,10 +33,13 @@ http_archive(
 
 http_archive(
     name = "com_google_googletest",
-    sha256 = "177b644821e94338574112bc6f064a5df6f5c07600713a63bbd86452df0be40a",
-    strip_prefix = "googletest-9d43b27f7a873596496a2ea70721b3f9eb82df01",
-    urls = ["https://github.com/google/googletest/archive/9d43b27f7a873596496a2ea70721b3f9eb82df01.zip"],
+    sha256 = "9e4d3cf86e1048a765a1dbf9a32ba2743cb953971bf511fcec0c16e3085f1093",
+    strip_prefix = "googletest-c4fec74514a59e4501540a77703606910cb0ee60",
+    urls = ["https://github.com/google/googletest/archive/c4fec74514a59e4501540a77703606910cb0ee60.zip"],
 )
+
+load ("@com_google_googletest//:fake_fuchsia_sdk.bzl", "fake_fuchsia_sdk");
+fake_fuchsia_sdk(name = "fuchsia_sdk")
 
 http_archive(
     name = "com_google_benchmark",
