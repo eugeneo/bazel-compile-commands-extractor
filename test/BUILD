@@ -4,9 +4,9 @@ cc_test(
     deps = [
         ":test_lib",
         "//uchen:runtime",
-        "@com_google_absl//absl/log",
-        "@com_google_absl//absl/log:initialize",
-        "@com_google_googletest//:gtest_main",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest_main",
     ],
 )
 
@@ -16,9 +16,9 @@ cc_test(
     deps = [
         ":test_lib",
         "//uchen:runtime",
-        "@com_google_absl//absl/log",
-        "@com_google_absl//absl/log:initialize",
-        "@com_google_googletest//:gtest_main",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest_main",
     ],
 )
 
@@ -28,9 +28,9 @@ cc_test(
     deps = [
         ":test_lib",
         "//uchen:runtime",
-        "@com_google_absl//absl/log",
-        "@com_google_absl//absl/log:initialize",
-        "@com_google_googletest//:gtest_main",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest_main",
     ],
 )
 
@@ -40,9 +40,9 @@ cc_test(
     deps = [
         ":test_lib",
         "//uchen:runtime",
-        "@com_google_absl//absl/log",
-        "@com_google_absl//absl/log:initialize",
-        "@com_google_googletest//:gtest_main",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest_main",
     ],
 )
 
@@ -53,7 +53,7 @@ cc_library(
     hdrs = ["test_lib.h"],
     visibility = ["//visibility:public"],
     deps = [
-        "@com_google_googletest//:gtest",
+        "@googletest//:gtest",
     ],
 )
 
@@ -62,8 +62,8 @@ cc_test(
     srcs = ["utils.test.cc"],
     deps = [
         "//uchen:utils",
-        "@com_google_absl//absl/log",
-        "@com_google_absl//absl/log:initialize",
-        "@com_google_googletest//:gtest_main",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest_main",
     ],
 )

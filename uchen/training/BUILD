@@ -12,7 +12,7 @@ cc_library(
         "//uchen:runtime",
         "//uchen:utils",
         "//uchen/input:text",
-        "@com_google_absl//absl/log",
+        "@abseil-cpp//absl/log",
     ],
 )
 

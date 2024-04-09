@@ -5,9 +5,9 @@ cc_test(
         "//test:test_lib",
         "//uchen:runtime",
         "//uchen/training",
-        "@com_google_absl//absl/log",
-        "@com_google_absl//absl/log:initialize",
-        "@com_google_googletest//:gtest_main",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest_main",
     ],
 )
 
@@ -17,9 +17,9 @@ cc_test(
     deps = [
         "//test:test_lib",
         "//uchen/training",
-        "@com_google_absl//absl/log",
-        "@com_google_absl//absl/log:initialize",
-        "@com_google_googletest//:gtest_main",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest_main",
     ],
 )
 
@@ -28,9 +28,9 @@ cc_test(
     srcs = ["grad.e2e.test.cc"],
     deps = [
         "//uchen/training",
-        "@com_google_absl//absl/log",
-        "@com_google_absl//absl/log:initialize",
-        "@com_google_googletest//:gtest_main",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest_main",
     ],
 )
 
@@ -41,9 +41,9 @@ cc_test(
         "//test:test_lib",
         "//uchen:runtime",
         "//uchen/training",
-        "@com_google_absl//absl/log",
-        "@com_google_absl//absl/log:initialize",
-        "@com_google_googletest//:gtest_main",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest_main",
     ],
 )
 
@@ -55,8 +55,8 @@ cc_test(
         "//uchen:runtime",
         "//uchen/training",
         "//uchen/training:rnn",
-        "@com_google_absl//absl/log",
-        "@com_google_absl//absl/log:initialize",
-        "@com_google_googletest//:gtest_main",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest_main",
     ],
 )

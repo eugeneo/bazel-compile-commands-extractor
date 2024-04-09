@@ -4,9 +4,9 @@ cc_test(
     deps = [
         "//uchen/input:text",
         "//uchen:runtime",
-        "@com_google_absl//absl/log",
-        "@com_google_absl//absl/log:initialize",
-        "@com_google_googletest//:gtest_main",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest_main",
     ],
 )
 
@@ -16,9 +16,9 @@ cc_test(
     data = ["data/test.cc"],
     deps = [
         "//uchen/input:text",
-        "@com_google_absl//absl/log",
-        "@com_google_absl//absl/log:check",
-        "@com_google_googletest//:gtest_main",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:check",
+        "@googletest//:gtest_main",
     ],
 )
 
@@ -27,9 +27,9 @@ cc_test(
     srcs = ["text_e2e.test.cc"],
     deps = [
         "//uchen/input:text",
-        "@com_google_absl//absl/log",
-        "@com_google_absl//absl/log:check",
-        "@com_google_absl//absl/log:initialize",
-        "@com_google_googletest//:gtest_main",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:check",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest_main",
     ],
 )

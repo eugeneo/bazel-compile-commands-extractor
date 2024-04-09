@@ -5,6 +5,6 @@ cc_library(
     visibility = ["//visibility:public"],
     deps = [
         "//uchen:runtime",
-        "@com_google_absl//absl/log",
+        "@abseil-cpp//absl/log",
     ],
 )
