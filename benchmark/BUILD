@@ -13,8 +13,8 @@ cc_binary(
 cc_binary(
     name = "rnn_names",
     srcs = ["rnn_names.cc"],
-    data = ["NationalNames.csv"],
     deps = [
+        "//datasets/names",
         "//experimental:rnn_names",
         "//uchen:runtime",
         "//uchen/training",

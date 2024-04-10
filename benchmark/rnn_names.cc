@@ -10,6 +10,7 @@
 #include "absl/log/initialize.h"
 #include "absl/status/status.h"
 
+#include "datasets/names/names.h"
 #include "uchen/core.h"
 #include "uchen/layers.h"
 #include "uchen/training/brainsurgeon/training_printer.h"
@@ -78,7 +79,7 @@ int main(int argc, char** argv) {
   absl::SetStderrThreshold(absl::LogSeverity::kInfo);
   auto data_file =
       std::filesystem::current_path() / "benchmark/NationalNames.csv";
-  names = uchen::experimental::ReadNamesDb(data_file);
+  names = uchen::datasets::ReadNamesDb();
   ::benchmark::Initialize(&argc, argv);
   ::benchmark::RunSpecifiedBenchmarks();
 }

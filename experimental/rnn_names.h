@@ -88,8 +88,6 @@ constexpr uchen::Model kNameRnn =
 std::vector<std::pair<const internal::Input, const char>>
 PrepareTrainingDataSet(std::span<const std::string> names);
 
-std::vector<std::string> ReadNamesDb(const std::filesystem::path& path);
-
 }  // namespace uchen::experimental
 
 namespace std {
