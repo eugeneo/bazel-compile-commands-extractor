@@ -15,10 +15,11 @@ cc_binary(
     srcs = ["rnn_names.cc"],
     data = ["NationalNames.csv"],
     deps = [
+        "//experimental:rnn_names",
         "//uchen:runtime",
         "//uchen/training",
-        "//uchen/training/brainsurgeon:training_printer",
         "//uchen/training:rnn",
+        "//uchen/training/brainsurgeon:training_printer",
         "@abseil-cpp//absl/functional:any_invocable",
         "@abseil-cpp//absl/log",
         "@abseil-cpp//absl/log:check",
