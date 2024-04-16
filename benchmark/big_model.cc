@@ -6,12 +6,12 @@ CPU Caches:
   L1 Instruction 32 KiB (x8)
   L2 Unified 256 KiB (x8)
   L3 Unified 16384 KiB (x1)
-Load Average: 0.85, 0.88, 0.63
+Load Average: 0.73, 0.29, 0.11
 --------------------------------------------------------
 Benchmark              Time             CPU   Iterations
 --------------------------------------------------------
-BM_Evaluation  365484953 ns    365485450 ns            2
-BM_Grad       1.5537e+10 ns   1.5536e+10 ns            1
+BM_Evaluation  352640390 ns    352638500 ns            2
+BM_Grad       1.4846e+10 ns   1.4845e+10 ns            1
 
 */
 
@@ -36,7 +36,8 @@ constexpr auto BuildModel(auto m) {
   if constexpr (S == 0) {
     return m;
   } else {
-    return BuildModel<S - 1>(m | uchen::layers::Linear<100 * 100>);
+    return BuildModel<S - 1>(m | uchen::layers::Linear<95 * 103>) |
+           uchen::layers::Relu;
   }
 }
 
