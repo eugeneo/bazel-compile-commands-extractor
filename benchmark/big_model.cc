@@ -6,12 +6,12 @@ CPU Caches:
   L1 Instruction 32 KiB (x8)
   L2 Unified 256 KiB (x8)
   L3 Unified 16384 KiB (x1)
-Load Average: 0.64, 0.48, 0.52
+Load Average: 0.85, 0.88, 0.63
 --------------------------------------------------------
 Benchmark              Time             CPU   Iterations
 --------------------------------------------------------
-BM_Evaluation  375365615 ns    375364150 ns            2
-BM_Grad       1.4939e+10 ns   1.4938e+10 ns            1
+BM_Evaluation  365484953 ns    365485450 ns            2
+BM_Grad       1.5537e+10 ns   1.5536e+10 ns            1
 
 */
 

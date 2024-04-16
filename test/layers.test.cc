@@ -45,18 +45,15 @@ constexpr Model<InputLayer<V, Elements>> SimpleInput;
 
 TEST(LayersTest, LinearThreeInputsOneOutput) {
   Linear<Vector<float, 3>, 1> model;
-  EXPECT_THAT(
-      model({1, -2, 3}, MakeParametersAndValues<4>({-1, 2, -3, 4})->first),
-      ::testing::ElementsAre(-1 - 4 - 9 + 4));
+  EXPECT_THAT(model({1, -2, 3}, MakeParametersAndValues<4>({-1, 2, -3, 4})),
+              ::testing::ElementsAre(-1 - 4 - 9 + 4));
 }
 
 TEST(LayersTest, LinearTwoInputsThreeOutputs) {
   Linear<Vector<float, 2>, 3> model;
-  EXPECT_THAT(
-      model(
-          {1, -2},
-          MakeParametersAndValues<9>({-1, 2, -3, -4, 5, -6, 7, -8, 9})->first),
-      ::testing::ElementsAre(-1 - 4 - 3, -4 - 10 - 6, 7 + 16 + 9));
+  EXPECT_THAT(model({1, -2}, MakeParametersAndValues<9>(
+                                 {-1, 2, -3, -4, 5, -6, 7, -8, 9})),
+              ::testing::ElementsAre(-1 - 4 - 3, -4 - 10 - 6, 7 + 16 + 9));
 }
 
 TEST(LayersTest, ReluTenElements) {

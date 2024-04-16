@@ -49,16 +49,12 @@ MATCHER_P(EqValarray, expected, "") {
 // to create parameters for use in tests. It is pertinent not to let Parameters
 // outlive the valarray.
 template <size_t L>
-auto MakeParametersAndValues(const std::valarray<float>& values) {
-  using Par = Parameters<L>;
-  auto result = std::make_unique<std::pair<Par, typename Par::store_t>>(
-      std::make_pair(Par(nullptr), values));
-  result->first = Parameters<L>(&result->second);
-  return result;
+Parameters<L> MakeParametersAndValues(const std::valarray<float>& values) {
+  return Parameters<L>(std::make_shared<std::valarray<float>>(values));
 }
 
 template <size_t L>
-auto MakeParametersAndValues(float value) {
+Parameters<L> MakeParametersAndValues(float value) {
   return MakeParametersAndValues<L>(std::valarray<float>(value, L));
 }
 

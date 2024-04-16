@@ -5,6 +5,7 @@
 #include <iostream>
 #include <iterator>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <ostream>
 #include <random>
@@ -201,10 +202,10 @@ template <size_t Len>
   requires(Len >= 0)
 class Parameters {
  public:
-  using store_t = std::valarray<float>;
-  using value_type = typename store_t::value_type;
+  using store_t = std::shared_ptr<const std::valarray<float>>;
+  using value_type = typename store_t::element_type::value_type;
 
-  constexpr explicit Parameters(const store_t* parameters, size_t offset = 0)
+  explicit Parameters(store_t parameters, size_t offset = 0)
       : parameters_(parameters), offset_(offset) {
     DCHECK_GE(parameters == nullptr ? std::numeric_limits<size_t>::max()
                                     : parameters->size(),
@@ -276,7 +277,7 @@ class Parameters {
     size_t offset_;
   };
 
-  const store_t* parameters_;
+  store_t parameters_;
   size_t offset_ = 0;
 };
 
@@ -285,13 +286,15 @@ class ModelParameters {
  public:
   using value_type = float;
 
-  explicit ModelParameters() : parameters_(Model::all_parameters_count()) {}
+  explicit ModelParameters()
+      : parameters_(std::make_shared<std::valarray<float>>(
+            Model::all_parameters_count())) {}
 
   // model parameter is for inference only, makes the code less crazy
   ModelParameters(const Model* /* model */,
                   const std::valarray<float>& parameters)
-      : parameters_(parameters) {
-    DCHECK_EQ(parameters_.size(), Model::all_parameters_count());
+      : parameters_(std::make_shared<std::valarray<float>>(parameters)) {
+    DCHECK_EQ(parameters_->size(), Model::all_parameters_count());
   }
 
   ModelParameters(const Model* model, float init)
@@ -300,13 +303,14 @@ class ModelParameters {
 
   ModelParameters(const Model* /* model */,
                   Parameters<Model::all_parameters_count()> parameters)
-      : parameters_(parameters.array()) {}
+      : parameters_(
+            std::make_shared<std::valarray<float>>(parameters.array())) {}
 
-  auto begin() const { return std::begin(parameters_); }
-  auto end() const { return std::end(parameters_); }
+  auto begin() const { return std::begin(*parameters_); }
+  auto end() const { return std::end(*parameters_); }
 
-  const std::valarray<float>& array() const { return parameters_; }
-  std::valarray<float>& array() { return parameters_; }
+  const std::valarray<float>& array() const { return *parameters_; }
+  std::valarray<float>& array() { return *parameters_; }
 
   template <size_t LI>
     requires(LI < Model::kLayers)
@@ -314,14 +318,14 @@ class ModelParameters {
     if constexpr (Model::template L<LI>::parameter_count == 0) {
       return Parameters<0>(nullptr);
     } else {
-      return Parameters<Model::all_parameters_count()>(&parameters_)
+      return Parameters<Model::all_parameters_count()>(parameters_)
           .template starting<ParameterCountUpto<LI>::value,
                              Model::template L<LI>::parameter_count>();
     }
   }
 
   ModelParameters& operator=(const std::valarray<float>& parameters) {
-    parameters_ = parameters;
+    *parameters_ = parameters;
     return *this;
   }
 
@@ -337,7 +341,7 @@ class ModelParameters {
     static constexpr size_t value = 0;
   };
 
-  std::valarray<float> parameters_;
+  std::shared_ptr<std::valarray<float>> parameters_;
 };
 
 template <typename M>
