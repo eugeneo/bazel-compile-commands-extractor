@@ -1,4 +1,19 @@
 cc_binary(
+    name = "big_model",
+    srcs = ["big_model.cc"],
+    deps = [
+        "//uchen:runtime",
+        "//uchen/training",
+        "@abseil-cpp//absl/functional:any_invocable",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:check",
+        "@abseil-cpp//absl/log:initialize",
+        "@google_benchmark//:benchmark_main",
+    ],
+)
+
+
+cc_binary(
     name = "delegation",
     srcs = ["delegation.cc"],
     deps = [

@@ -1,6 +1,6 @@
 {
   "lockFileVersion": 6,
-  "moduleFileHash": "b2162f83cca3b373644db0f172c45333ad7fb7c149c76b26e5701507265437f8",
+  "moduleFileHash": "99fbf78b0a181849c22fd73e61f021f54482de5b044da7668ebd6af3d649572d",
   "flags": {
     "cmdRegistries": [
       "https://bcr.bazel.build/"

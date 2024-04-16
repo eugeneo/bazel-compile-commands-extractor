@@ -1,0 +1,68 @@
+/*
+
+Intel:
+Run on (16 X 3792.01 MHz CPU s)
+CPU Caches:
+  L1 Data 32 KiB (x8)
+  L1 Instruction 32 KiB (x8)
+  L2 Unified 256 KiB (x8)
+  L3 Unified 16384 KiB (x1)
+Load Average: 0.81, 0.95, 0.75
+------------------------------------------------------
+Benchmark            Time             CPU   Iterations
+------------------------------------------------------
+BM_BigModel  368422627 ns    368423250 ns            2
+
+*/
+
+#include <array>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+#include <benchmark/benchmark.h>
+
+#include "absl/log/check.h"
+#include "absl/log/globals.h"
+#include "absl/log/initialize.h"
+
+#include "uchen/core.h"
+#include "uchen/layers.h"
+#include "uchen/training/grad.h"
+
+template <size_t S>
+constexpr auto BuildModel(auto m) {
+  if constexpr (S == 0) {
+    return m;
+  } else {
+    return BuildModel<S - 1>(m | uchen::layers::Linear<100 * 100>);
+  }
+}
+
+constexpr auto m =
+    BuildModel<5>(uchen::layers::Input<uchen::Vector<float, 1>>) |
+    uchen::layers::Categories(std::array{1, 2, 3, 4, 5, 6, 7, 8, 9, 0});
+
+using Model = std::remove_cv_t<decltype(m)>;
+
+uchen::ModelParameters<Model>* params;
+
+static void BM_BigModel(benchmark::State& state) {
+  for (auto _ : state) {
+    benchmark::DoNotOptimize(m({1}, *params));
+  }
+}
+
+BENCHMARK(BM_BigModel);
+
+int main(int argc, char** argv) {
+  absl::InitializeLog();
+  absl::SetStderrThreshold(absl::LogSeverity::kInfo);
+  LOG(INFO) << m.all_parameters_count() << " parameters";
+  params =
+      new uchen::ModelParameters<Model>(uchen::RandomParameters(&m, 5, 5, 42));
+  ::benchmark::Initialize(&argc, argv);
+  ::benchmark::RunSpecifiedBenchmarks();
+  delete params;
+}
