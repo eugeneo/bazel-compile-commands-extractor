@@ -86,7 +86,7 @@ namespace internal {
 
 using Backpropagator =
     absl::AnyInvocable<std::valarray<float>(const std::span<const float>&)>;
-std::valarray<float> DoGeneration(
+std::shared_ptr<const std::vector<float>> DoGeneration(
     std::span<std::vector<Backpropagator>> processors,
     std::span<const float> parameters, float learning_rate,
     absl::AnyInvocable<void(const std::valarray<float>& gradiends)>);
@@ -154,8 +154,9 @@ class GradientDescent {
       float learning_rate,
       absl::AnyInvocable<void(const std::valarray<float>&)> on_gradient =
           [](const auto& /* ignored */) {}) {
-    parameters_ = internal::DoGeneration(processors_, parameters_.data(),
-                                         learning_rate, std::move(on_gradient));
+    parameters_ = ModelParameters(
+        model_, internal::DoGeneration(processors_, parameters_.data(),
+                                       learning_rate, std::move(on_gradient)));
     ++generation_;
     float loss_ = 0;
     for (const auto& [input, target] : validation_data_set_) {

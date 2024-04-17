@@ -1,7 +1,9 @@
 #ifndef UCHEN_CORE_H_
 #define UCHEN_CORE_H_
 
+#include <algorithm>
 #include <cstddef>
+#include <execution>
 #include <iostream>
 #include <iterator>
 #include <limits>
@@ -10,12 +12,14 @@
 #include <ostream>
 #include <random>
 #include <span>
+#include <thread>
 #include <type_traits>
 #include <utility>
 #include <valarray>
 #include <vector>
 
 #include "absl/log/check.h"
+#include "absl/log/log.h"
 #include "absl/strings/str_format.h"
 
 #include "uchen/utils.h"
@@ -313,6 +317,13 @@ class ModelParameters {
     DCHECK_EQ(parameters_->size(), P);
   }
 
+  ModelParameters(const Model* /* model */,
+                  std::shared_ptr<const std::vector<float>> parameters)
+      : parameters_(std::move(parameters)) {
+    DCHECK_NE(parameters_, nullptr);
+    DCHECK_EQ(parameters_->size(), Model::all_parameters_count());
+  }
+
   auto begin() const { return std::begin(*parameters_); }
   auto end() const { return std::end(*parameters_); }
 
@@ -334,13 +345,6 @@ class ModelParameters {
     }
   }
 
-  ModelParameters& operator=(const std::valarray<float>& parameters) {
-    DCHECK_EQ(parameters.size(), Model::all_parameters_count());
-    parameters_ = std::make_shared<std::vector<float>>(std::begin(parameters),
-                                                       std::end(parameters));
-    return *this;
-  }
-
  private:
   template <size_t LI>
   struct ParameterCountUpto {
@@ -358,14 +362,38 @@ class ModelParameters {
 
 template <typename M>
 ModelParameters<M> RandomParameters(const M* m, float min, float max,
-                                    auto seed = std::random_device()) {
-  std::default_random_engine re(seed);
-  std::uniform_real_distribution<float> dist(min, max);
-  std::valarray<float> result(M::all_parameters_count());
-  for (size_t i = 0; i < M::all_parameters_count(); ++i) {
-    result[i] = dist(re);
+                                    int seed) {
+  int concurrency = std::max(std::thread::hardware_concurrency(), 4u);
+  std::vector<std::vector<float>> data;
+  data.reserve(concurrency);
+  std::vector<std::thread> threads;
+  for (size_t i = 0; i < concurrency; ++i) {
+    data.emplace_back();
+    threads.emplace_back(
+        [](std::vector<float>* data, int seed, auto concurrency, auto min,
+           auto max) {
+          std::default_random_engine re(seed);
+          std::uniform_real_distribution<float> dist(min, max);
+          size_t count =
+              ((M::all_parameters_count() + concurrency - 1) / concurrency);
+          data->reserve(count);
+          for (size_t i = 0; i < count; ++i) {
+            data->emplace_back(dist(re));
+          }
+        },
+        &data.back(), seed, concurrency, min, max);
   }
-  return {m, result};
+  for (auto& t : threads) {
+    t.join();
+  }
+  auto result = std::make_shared<std::vector<float>>();
+  result->reserve(data[0].size() * concurrency);
+  for (const auto& d : data) {
+    std::copy(d.begin(), d.end(), std::back_inserter(*result));
+  }
+  CHECK_GE(result->size(), M::all_parameters_count());
+  result->resize(M::all_parameters_count());
+  return ModelParameters(m, result);
 }
 
 }  // namespace uchen

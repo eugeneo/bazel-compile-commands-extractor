@@ -6,12 +6,13 @@ CPU Caches:
   L1 Instruction 32 KiB (x8)
   L2 Unified 256 KiB (x8)
   L3 Unified 16384 KiB (x1)
-Load Average: 0.73, 0.29, 0.11
---------------------------------------------------------
-Benchmark              Time             CPU   Iterations
---------------------------------------------------------
-BM_Evaluation  359650493 ns    359650850 ns            2
-BM_Grad       1.4629e+10 ns   1.4628e+10 ns            1
+Load Average: 0.88, 0.56, 0.51
+------------------------------------------------------------
+Benchmark                  Time             CPU   Iterations
+------------------------------------------------------------
+BM_Evaluation       89123338 ns     89123087 ns            8
+BM_Grad           3027051687 ns   3023262100 ns            1
+BM_InitParameters  748024368 ns    162044780 ns            5
 
 */
 
@@ -36,7 +37,7 @@ constexpr auto BuildModel(auto m) {
   if constexpr (S == 0) {
     return m;
   } else {
-    return BuildModel<S - 1>(m | uchen::layers::Linear<95 * 103>) |
+    return BuildModel<S - 1>(m | uchen::layers::Linear<95 * 51>) |
            uchen::layers::Relu;
   }
 }
@@ -65,15 +66,22 @@ static void BM_Grad(benchmark::State& state) {
   }
 }
 
+static void BM_InitParameters(benchmark::State& state) {
+  for (auto _ : state) {
+    benchmark::DoNotOptimize(uchen::RandomParameters(&m, -5, 5, 42));
+  }
+}
+
 BENCHMARK(BM_Evaluation);
 BENCHMARK(BM_Grad);
+BENCHMARK(BM_InitParameters);
 
 int main(int argc, char** argv) {
   absl::InitializeLog();
   absl::SetStderrThreshold(absl::LogSeverity::kInfo);
   LOG(INFO) << m.all_parameters_count() << " parameters";
   params =
-      new uchen::ModelParameters<Model>(uchen::RandomParameters(&m, 5, 5, 42));
+      new uchen::ModelParameters<Model>(uchen::RandomParameters(&m, -5, 5, 42));
   ::benchmark::Initialize(&argc, argv);
   ::benchmark::RunSpecifiedBenchmarks();
   delete params;

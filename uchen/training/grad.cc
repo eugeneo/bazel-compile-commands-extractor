@@ -1,6 +1,7 @@
 #include "uchen/training/grad.h"
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 #include <valarray>
 #include <vector>
@@ -28,7 +29,7 @@ Gradients BackPass(
           .parameter_gradients = parameter_gradients};
 }
 
-std::valarray<float> DoGeneration(
+std::shared_ptr<const std::vector<float>> DoGeneration(
     std::span<std::vector<Backpropagator>> processors,
     std::span<const float> parameters, float learning_rate,
     absl::AnyInvocable<void(const std::valarray<float>&)> on_gradient) {
@@ -42,8 +43,12 @@ std::valarray<float> DoGeneration(
     parameter_gradients += batch_gradients / batch.size() * learning_rate;
   }
   on_gradient(parameter_gradients);
-  std::valarray<float> result(parameters.data(), parameters.size());
-  result -= parameter_gradients;
+  std::shared_ptr<std::vector<float>> result =
+      std::make_shared<std::vector<float>>();
+  result->reserve(parameters.size());
+  for (size_t i = 0; i < parameters.size(); ++i) {
+    result->emplace_back(parameters[i] - parameter_gradients[i]);
+  }
   return result;
 }
 
