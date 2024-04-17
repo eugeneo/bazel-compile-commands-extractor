@@ -38,7 +38,7 @@ TEST(RnnTrainingTest, Basic) {
   Model m =
       layers::Rnn<std::span<const Vector<float, 1>>, 2>(layers::Linear<1>);
   std::array data = {Vector<float, 1>{2}, Vector<float, 1>{1}};
-  EXPECT_THAT(m(data, {&m, 1}), ::testing::ElementsAre(10));
+  EXPECT_THAT(m(data, ModelParameters(&m, 1)), ::testing::ElementsAre(10));
   ModelParameters parameters(&m, 1);
   LayerGradient gradient(&m.layer<0>(), data, parameters.layer_parameters<0>());
   EXPECT_THAT(gradient.Forward(nullptr), ::testing::ElementsAre(10));

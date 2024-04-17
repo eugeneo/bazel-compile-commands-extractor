@@ -69,11 +69,11 @@ struct Linear {
     output_t outputs;
     constexpr size_t Is = input_t::elements;
     for (size_t output = 0; output < Outputs; ++output) {
-      outputs[output] =
-          parameters[output * (Is + 1) + Is] +
-          internal::MultiplyWithFloat16Fix(
-              parameters[std::slice(output * (Is + 1), Is, 1)], inputs.array())
-              .sum();
+      outputs[output] = parameters[output * (Is + 1) + Is];
+      for (size_t input = 0; input < Is; ++input) {
+        outputs[output] +=
+            inputs[input] * parameters[output * (Is + 1) + input];
+      }
     }
     return outputs;
   }
@@ -142,10 +142,10 @@ class RnnLayer {
     output_t result;
     constexpr size_t par_count = M::all_parameters_count();
     bool first = true;
-    ModelParameters mm_params(&model_,
-                              parameters.template starting<0, par_count>());
+    ModelParameters mm_params(
+        &model_, parameters.template starting<0, par_count>().data());
     ModelParameters hh_params(&hh_model_,
-                              parameters.template starting<par_count>());
+                              parameters.template starting<par_count>().data());
     for (const auto& token : input) {
       if (!first) {
         state = hh_model_(std::move(result), hh_params);
@@ -305,7 +305,7 @@ class MappedModel {
     auto split_outputs = outputs.template split<Rs>();
     for (size_t i = 0; i < Rs; ++i) {
       split_outputs[i] =
-          model_(std::move(split_inputs[i]), {&model_, parameters.array()});
+          model_(std::move(split_inputs[i]), {&model_, parameters});
     }
     return outputs;
   }

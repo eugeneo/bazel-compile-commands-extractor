@@ -13,6 +13,7 @@
 #include <type_traits>
 #include <utility>
 #include <valarray>
+#include <vector>
 
 #include "absl/log/check.h"
 #include "absl/strings/str_format.h"
@@ -198,134 +199,145 @@ class VectorSlice {
   std::slice_array<V> values_;
 };
 
+namespace internal {
+template <typename V, size_t S>
+constexpr std::span<const float, S> MakeSpan(std::shared_ptr<V> store,
+                                             size_t offset) {
+  if constexpr (S == 0) {
+    DCHECK_EQ(store, nullptr);
+    return {};
+  } else {
+    DCHECK_NE(store, nullptr);
+    DCHECK_GE(store->size(), offset + S);
+    return std::span<const float, S>(std::begin(*store) + offset, S);
+  }
+}
+
+}  // namespace internal
+
+class Deletable {
+ public:
+  virtual ~Deletable() = default;
+  virtual std::unique_ptr<Deletable> Clone() const = 0;
+};
+
+template <typename V>
+class DeletableHolder : public Deletable {
+ public:
+  explicit DeletableHolder(V v) : v_(std::forward<V>(v)) {}
+
+  std::unique_ptr<Deletable> Clone() const override {
+    return std::unique_ptr<Deletable>(new DeletableHolder(v_));
+  }
+
+ private:
+  V v_;
+};
+
 template <size_t Len>
   requires(Len >= 0)
 class Parameters {
  public:
-  using store_t = std::shared_ptr<const std::valarray<float>>;
-  using value_type = typename store_t::element_type::value_type;
+  using value_type = float;
 
-  explicit Parameters(store_t parameters, size_t offset = 0)
-      : parameters_(parameters), offset_(offset) {
-    DCHECK_GE(parameters == nullptr ? std::numeric_limits<size_t>::max()
-                                    : parameters->size(),
-              Len + offset);
-  }
+  template <typename Store>
+  explicit Parameters(Store parameters)
+      : Parameters(std::span<const float, Len>(std::begin(*parameters), Len),
+                   std::unique_ptr<Deletable>(
+                       new DeletableHolder(std::move(parameters)))) {}
+  Parameters(std::nullptr_t /* null */,
+             std::span<const float, 0> /* nothing */) {}
+  Parameters(auto parameters, std::span<const float, Len> data)
+      : Parameters(data, std::unique_ptr<Deletable>(
+                             new DeletableHolder(std::move(parameters)))) {}
+  Parameters(std::span<const float, Len> data,
+             std::unique_ptr<Deletable> data_ref)
+      : data_(data), ref_(std::move(data_ref)) {}
+  Parameters(const Parameters& other)
+      : data_(other.data_), ref_(Len == 0 ? nullptr : other.ref_->Clone()) {}
 
   constexpr size_t size() const { return Len; }
 
-  auto begin() const { return Iterator(this, 0); }
-  auto end() const { return Iterator(this, Len); }
+  auto begin() const { return data_.begin(); }
+  auto end() const { return data_.end(); }
 
   float operator[](size_t i) const {
-    DCHECK_NE(parameters_, nullptr);
-    DCHECK_LT(i + offset_, parameters_->size());
-    return (*parameters_)[offset_ + i];
-  }
-
-  auto operator[](std::slice i) const {
-    DCHECK_LT(i.start() + (i.size() * i.stride()) + offset_,
-              parameters_->size());
-
-    return (
-        *parameters_)[std::slice(i.start() + offset_, i.size(), i.stride())];
+    DCHECK_LT(i, data_.size());
+    return data_[i];
   }
 
   float sum() const {
-    return (*parameters_)[std::slice(offset_, Len, 1)].sum();
+    float r = 0;
+    for (float x : data_) {
+      r += x;
+    }
+    return r;
   }
 
   template <size_t O, size_t L = Len - O>
     requires(O >= 0 && O + L <= Len)
   Parameters<L> starting() const {
-    return Parameters<L>(parameters_, O + offset_);
+    return Parameters<L>(data_.subspan(O).template first<L>(), ref_->Clone());
   }
 
-  std::valarray<float> array() const {
-    return (*parameters_)[std::slice(offset_, Len, 1)];
-  }
+  std::span<const float, Len> data() const { return data_; };
 
-  operator std::span<const float>() const {
-    if constexpr (Len == 0) {
-      return std::span<float>();
-    } else {
-      return std::span(std::begin(*parameters_) + offset_,
-                       std::begin(*parameters_) + offset_ + Len);
-    }
-  }
+  operator std::span<const float>() const { return data_; }
 
  private:
-  class Iterator {
-   public:
-    Iterator(const Parameters* parameters, size_t offset)
-        : parameters_(parameters), offset_(offset) {}
-
-    bool operator==(const Iterator& other) const {
-      DCHECK_EQ(parameters_, other.parameters_);
-      return offset_ == other.offset_;
-    }
-
-    Iterator& operator++() {
-      ++offset_;
-      return *this;
-    }
-
-    float operator*() const { return (*parameters_)[offset_]; }
-
-   private:
-    const Parameters* parameters_;
-    size_t offset_;
-  };
-
-  store_t parameters_;
-  size_t offset_ = 0;
+  std::span<const float, Len> data_;
+  // Holds a ref to the data store so the span above does not outlive it
+  std::unique_ptr<Deletable> ref_;
 };
 
 template <typename Model>
 class ModelParameters {
  public:
   using value_type = float;
-
-  explicit ModelParameters()
-      : parameters_(std::make_shared<std::valarray<float>>(
-            Model::all_parameters_count())) {}
+  static constexpr size_t P = Model::all_parameters_count();
 
   // model parameter is for inference only, makes the code less crazy
-  ModelParameters(const Model* /* model */,
-                  const std::valarray<float>& parameters)
-      : parameters_(std::make_shared<std::valarray<float>>(parameters)) {
+  ModelParameters(const Model* model, const std::valarray<float>& parameters)
+      : ModelParameters(
+            model, std::span(std::begin(parameters), std::end(parameters))) {
     DCHECK_EQ(parameters_->size(), Model::all_parameters_count());
   }
 
-  ModelParameters(const Model* model, float init)
-      : ModelParameters(
-            model, std::valarray<float>(init, Model::all_parameters_count())) {}
+  explicit ModelParameters(const Model* /* model */, float init = 0)
+      : parameters_(std::make_shared<std::vector<float>>(
+            Model::all_parameters_count(), init)) {}
 
-  ModelParameters(const Model* /* model */,
-                  Parameters<Model::all_parameters_count()> parameters)
-      : parameters_(
-            std::make_shared<std::valarray<float>>(parameters.array())) {}
+  ModelParameters(const Model* /* model */, std::span<const float> parameters)
+      : parameters_(std::make_shared<std::vector<float>>(parameters.begin(),
+                                                         parameters.end())) {
+    DCHECK_EQ(parameters_->size(), P);
+  }
 
   auto begin() const { return std::begin(*parameters_); }
   auto end() const { return std::end(*parameters_); }
 
-  const std::valarray<float>& array() const { return *parameters_; }
-  std::valarray<float>& array() { return *parameters_; }
+  std::span<const float, Model::all_parameters_count()> data() const {
+    constexpr size_t P = Model::all_parameters_count();
+    return std::span<const float, P>(std::begin(*parameters_), P);
+  }
 
   template <size_t LI>
     requires(LI < Model::kLayers)
   Parameters<Model::template L<LI>::parameter_count> layer_parameters() const {
     if constexpr (Model::template L<LI>::parameter_count == 0) {
-      return Parameters<0>(nullptr);
+      return Parameters<0>(nullptr, std::span<const float, 0>());
     } else {
-      return Parameters<Model::all_parameters_count()>(parameters_)
-          .template starting<ParameterCountUpto<LI>::value,
-                             Model::template L<LI>::parameter_count>();
+      constexpr size_t C = Model::template L<LI>::parameter_count;
+      std::span<const float, C> span(
+          std::begin(*parameters_) + ParameterCountUpto<LI>::value, C);
+      return Parameters(parameters_, span);
     }
   }
 
   ModelParameters& operator=(const std::valarray<float>& parameters) {
-    *parameters_ = parameters;
+    DCHECK_EQ(parameters.size(), Model::all_parameters_count());
+    parameters_ = std::make_shared<std::vector<float>>(std::begin(parameters),
+                                                       std::end(parameters));
     return *this;
   }
 
@@ -341,7 +353,7 @@ class ModelParameters {
     static constexpr size_t value = 0;
   };
 
-  std::shared_ptr<std::valarray<float>> parameters_;
+  std::shared_ptr<const std::vector<float>> parameters_;
 };
 
 template <typename M>

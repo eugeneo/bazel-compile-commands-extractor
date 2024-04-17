@@ -106,7 +106,7 @@ TEST(LayersTest, SigmoidTest) {
       Lim::infinity(), -Lim::infinity(), 1,
   };
   Model m = layers::Input<decltype(v)> | layers::Sigmoid;
-  EXPECT_THAT(m(v, ModelParameters<decltype(m)>()),
+  EXPECT_THAT(m(v, ModelParameters<decltype(m)>(&m)),
               ::testing::ElementsAre(0.5, 0.5, 0.5, 0.5, 1, 0, 1, 0,
                                      ::testing::DoubleNear(0.731, 0.001)));
 }

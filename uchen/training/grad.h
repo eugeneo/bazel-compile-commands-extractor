@@ -85,10 +85,10 @@ class LayerGradient<MappedModel<Rs, NM>> {
 namespace internal {
 
 using Backpropagator =
-    absl::AnyInvocable<std::valarray<float>(const std::valarray<float>&)>;
+    absl::AnyInvocable<std::valarray<float>(const std::span<const float>&)>;
 std::valarray<float> DoGeneration(
     std::span<std::vector<Backpropagator>> processors,
-    std::valarray<float> parameters, float learning_rate,
+    std::span<const float> parameters, float learning_rate,
     absl::AnyInvocable<void(const std::valarray<float>& gradiends)>);
 
 template <typename T>
@@ -118,13 +118,14 @@ class GradientDescent {
                   auto interceptor)
       : model_(model),
         validation_data_set_(validation_data_set.begin(),
-                             validation_data_set.end()) {
+                             validation_data_set.end()),
+        parameters_(model) {
     DCHECK_EQ(data_set.empty(), false);
     std::vector<internal::Backpropagator> processors;
     for (const auto& [input, target] : data_set) {
       processors.emplace_back(
           [=, input = input, target = target,
-           loss_fn = loss_fn_](const std::valarray<float>& parameters) mutable {
+           loss_fn = loss_fn_](std::span<const float> parameters) mutable {
             auto intercept = InterceptorForNestedModel(interceptor, model);
             if constexpr (!internal::IsNoopInterceptor<decltype(intercept)>) {
               intercept->SetRunContext(input, target);
@@ -153,7 +154,7 @@ class GradientDescent {
       float learning_rate,
       absl::AnyInvocable<void(const std::valarray<float>&)> on_gradient =
           [](const auto& /* ignored */) {}) {
-    parameters_ = internal::DoGeneration(processors_, parameters_.array(),
+    parameters_ = internal::DoGeneration(processors_, parameters_.data(),
                                          learning_rate, std::move(on_gradient));
     ++generation_;
     float loss_ = 0;

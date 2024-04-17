@@ -38,13 +38,11 @@ TEST(GradTest, Grad) {
   GradientDescent gd(&model, arr, arr, 1);
   gd.set_parameters({&model, {1, 1}});
   EXPECT_FLOAT_EQ(gd.Step(0.1), 0);
-  EXPECT_THAT(gd.parameters().array(),
-              EqValarray(std::valarray<float>({1.8, 1.4})));
+  EXPECT_THAT(gd.parameters().data(), ::testing::ElementsAre(1.8, 1.4));
   EXPECT_THAT(model({2}, gd.parameters()),
               EqValarray(std::valarray<float>{5.f}));
   EXPECT_FLOAT_EQ(gd.Step(0.1), 0);
-  EXPECT_THAT(gd.parameters().array(),
-              EqValarray(std::valarray<float>({1.8, 1.4})));
+  EXPECT_THAT(gd.parameters().data(), ::testing::ElementsAre(1.8, 1.4));
 }
 
 TEST(GradTest, GradientCalculator) {

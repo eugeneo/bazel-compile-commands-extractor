@@ -25,10 +25,10 @@ class LayerGradient<
     Vector<typename layer_t::output_t::value_type, HiddenState> state;
     typename layer_t::output_t result;
     bool first = true;  // No need to go through hh model on all iterations
-    ModelParameters mm_params(layer_->model(),
-                              parameters_.template starting<0, params>());
+    ModelParameters mm_params(
+        layer_->model(), parameters_.template starting<0, params>().data());
     ModelParameters hh_params(layer_->hh_model(),
-                              parameters_.template starting<params>());
+                              parameters_.template starting<params>().data());
     for (const auto& token : input_) {
       if (!first) {
         auto interc =
