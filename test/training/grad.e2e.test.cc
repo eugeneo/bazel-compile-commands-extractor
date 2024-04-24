@@ -50,12 +50,9 @@ TEST(GradientDescentTest, LinearRegression) {
   auto second_half = GenerateLinearSeq<float>(0, 10, 1, 1.5, 0);
   std::copy(second_half.begin(), second_half.end(), std::back_inserter(inputs));
   EXPECT_EQ(model.all_parameters_count(), 7);
-  std::random_device rd;
-  std::default_random_engine re(rd());
-  std::uniform_real_distribution<float> dist(-10, 10);
   std::vector validation = {inputs.front(), inputs.back()};
   GradientDescent gd(&model, inputs, validation, 1);
-  gd.set_parameters({&model, {-5, 0, 5, 0, 0, 0, 0}});
+  gd.set_parameters({&model, {0, 0, -5, 5, 0, 0, 0}});
   while (gd.Step(0.0001) > 0.0001) {
     ASSERT_FALSE(std::isnan(gd.loss()));
     ASSERT_LT(gd.generation(), 500);

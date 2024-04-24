@@ -45,14 +45,16 @@ constexpr Model<InputLayer<V, Elements>> SimpleInput;
 
 TEST(LayersTest, LinearThreeInputsOneOutput) {
   Linear<Vector<float, 3>, 1> model;
-  EXPECT_THAT(model({1, -2, 3}, MakeParametersAndValues<4>({-1, 2, -3, 4})),
+  parameters_t<decltype(model)> params =
+      MakeParametersAndValues<4>({4, -1, 2, -3});
+  EXPECT_THAT(model({1, -2, 3}, params),
               ::testing::ElementsAre(-1 - 4 - 9 + 4));
 }
 
 TEST(LayersTest, LinearTwoInputsThreeOutputs) {
   Linear<Vector<float, 2>, 3> model;
   EXPECT_THAT(model({1, -2}, MakeParametersAndValues<9>(
-                                 {-1, 2, -3, -4, 5, -6, 7, -8, 9})),
+                                 {-3, -6, 9, -1, -4, 7, 2, 5, -8})),
               ::testing::ElementsAre(-1 - 4 - 3, -4 - 10 - 6, 7 + 16 + 9));
 }
 
@@ -66,7 +68,10 @@ TEST(LayersTest, Categories) {
   constexpr std::array<std::string_view, 3> aa = {"a", "b", "c"};
   constexpr Model model =
       SimpleInput<float, 2> | layers::Categories<std::string_view, 3>(aa);
-  auto r = model({1.f, 2.f}, {&model, {1, .5, 0, .5, .5, 0, .5, 1, 0}});
+  auto r = model(
+      {1.f, 2.f},
+      ModelParameters(&model,
+                      RearrangeLinear({{1, .5, 0}, {.5, .5, 0}, {.5, 1, 0}})));
   EXPECT_EQ(r, "c");
   EXPECT_THAT(
       r.MatchDetails(),
@@ -79,14 +84,14 @@ TEST(LayersTest, MappedLayerSimple) {
            layers::Mapped<1>(::uchen::layers::Linear<1>) |
            ::uchen::layers::Relu | ::uchen::layers::Linear<1>;
   EXPECT_EQ(m.all_parameters_count(), 4);
-  EXPECT_THAT(m({2}, {&m, {1, 2, 3, 4}}), ::testing::ElementsAre(16));
+  EXPECT_THAT(m({2}, {&m, {2, 1, 4, 3}}), ::testing::ElementsAre(16));
 }
 
 TEST(LayersTest, MappedLayer3Elements) {
   auto m =
       SimpleInput<float, 3> | layers::Mapped<3>(::uchen::layers::Linear<2>);
   EXPECT_EQ(m.all_parameters_count(), 4);
-  EXPECT_THAT(m({2, 3, 4}, {&m, {1, -2, 3, -4}}),
+  EXPECT_THAT(m({2, 3, 4}, {&m, RearrangeLinear({{1, -2}, {3, -4}})}),
               ::testing::ElementsAre(0, 2, 1, 5, 2, 8));
 }
 
@@ -94,7 +99,8 @@ TEST(LayersTest, MappedLayer2Inputs) {
   auto m =
       SimpleInput<float, 4> | layers::Mapped<2>(::uchen::layers::Linear<3>);
   EXPECT_EQ(m.all_parameters_count(), 9);
-  EXPECT_THAT(m({2, -3, .4, -.5}, {&m, {1, -2, 3, -4, 5, -6, 7, -8, 9}}),
+  EXPECT_THAT(m({2, -3, .4, -.5},
+                {&m, RearrangeLinear({{1, -2, 3}, {-4, 5, -6}, {7, -8, 9}})}),
               ::testing::ElementsAre(11, -29, 47, 4.4, -10.1, 15.8));
 }
 

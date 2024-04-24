@@ -59,6 +59,44 @@ TEST(CrossEntropy, Case2) {
                                      0.174877703));
 }
 
+// This is inspired by https://www.youtube.com/watch?v=xBEh66V9gZo&t=364s
+TEST(GradTest, EntropyLossFromVideo) {
+  using std::string_view_literals::operator""sv;
+  Model model =
+      layers::Input<Vector<float, 2>> | layers::Linear<2> | layers::Relu |
+      layers::Categories(std::array{"Setosa"sv, "Versicolor"sv, "Virginica"sv});
+  std::vector params1 =
+      ::uchen::testing::RearrangeLinear({{-2.5, 0.6, 1.6}, {-1.5, 0.4, 0.7}});
+  std::vector params2 = ::uchen::testing::RearrangeLinear(
+      {{-0.1, 1.5, -2}, {2.4, -5.2, 0}, {-2.2, 3.7, 1}});
+  params1.insert(params1.end(), params2.begin(), params2.end());
+  ModelParameters parameters(&model, params1);
+  CrossEntropy<std::string_view> loss_fn;
+
+  using ::uchen::testing::EqValarray;
+
+  CategoricalResult result = model({0.04, 0.42}, parameters);
+  EXPECT_THAT(result.Softmax(),
+              EqValarray(std::valarray<float>{0.150879, 0.39658, 0.452541}));
+  EXPECT_NEAR(loss_fn(result, "Setosa"), 1.89, 0.01f);
+  EXPECT_THAT(loss_fn.gradient(result, "Setosa"),
+              EqValarray(std::valarray<float>{-0.849, 0.396, 0.452}));
+
+  result = model({0.5, 0.37}, parameters);
+  EXPECT_THAT(result.Softmax(),
+              EqValarray(std::valarray<float>{0.040801, 0.653346, 0.305853}));
+  EXPECT_NEAR(loss_fn(result, "Versicolor"), 0.425, 0.01f);
+  EXPECT_THAT(loss_fn.gradient(result, "Versicolor"),
+              EqValarray(std::valarray<float>{0.04, -0.35, 0.305}));
+
+  result = model({1, 0.54}, parameters);
+  EXPECT_THAT(result.Softmax(),
+              EqValarray(std::valarray<float>{0.035119, 0.259496, 0.705384}));
+  EXPECT_NEAR(loss_fn(result, "Virginica"), 0.349, 0.01f);
+  EXPECT_THAT(loss_fn.gradient(result, "Virginica"),
+              EqValarray(std::valarray<float>{0.035, 0.259, -0.295}));
+}
+
 }  // namespace
 }  // namespace uchen::training::testing
 

@@ -46,7 +46,7 @@ TEST(RnnTrainingTest, Basic) {
   EXPECT_THAT(grads.input_gradients, ::testing::SizeIs(0));
   EXPECT_THAT(grads.parameter_gradients,
               ::uchen::testing::EqValarray(
-                  std::valarray<float>({10, 8, 8, 6, 6, 2, 6, 2})));
+                  std::valarray<float>({6, 10, 8, 8, 2, 2, 6, 6})));
 }
 
 }  // namespace

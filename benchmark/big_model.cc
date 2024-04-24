@@ -1,4 +1,5 @@
 /*
+-c opt --cxxopt="-march=native"
 
 Run on (16 X 3792.01 MHz CPU s)
 CPU Caches:
@@ -10,9 +11,21 @@ Load Average: 0.88, 0.56, 0.51
 ------------------------------------------------------------
 Benchmark                  Time             CPU   Iterations
 ------------------------------------------------------------
-BM_Evaluation       89123338 ns     89123087 ns            8
-BM_Grad           3027051687 ns   3023262100 ns            1
-BM_InitParameters  748024368 ns    162044780 ns            5
+BM_Evaluation       17634118 ns     17634152 ns           40
+BM_Grad            759249687 ns    759245400 ns            1
+BM_InitParameters  736315012 ns     95704025 ns            8
+
+CPU Caches:
+  L1 Data 64 KiB
+  L1 Instruction 128 KiB
+  L2 Unified 4096 KiB (x10)
+Load Average: 6.27, 3.20, 2.51
+------------------------------------------------------------
+Benchmark                  Time             CPU   Iterations
+------------------------------------------------------------
+BM_Evaluation        7199816 ns      7153021 ns           94
+BM_Grad           6298410291 ns   6138958000 ns            1
+BM_InitParameters  377541458 ns    212846667 ns            3
 
 */
 

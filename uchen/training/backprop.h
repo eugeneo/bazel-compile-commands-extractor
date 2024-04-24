@@ -47,9 +47,8 @@ class LayerGradient : public LayerGradientBase<Layer> {
 
   explicit LayerGradient(const Layer* layer, typename Layer::input_t&& input)
       : LayerGradientBase<Layer>(layer, std::move(input)) {}
-  explicit LayerGradient(
-      const Layer* layer, typename Layer::input_t&& input,
-      const Parameters<Layer::parameter_count>& /* parameter */)
+  explicit LayerGradient(const Layer* layer, typename Layer::input_t&& input,
+                         const parameters_t<Layer>& /* parameter */)
       : LayerGradientBase<Layer>(layer, std::move(input)) {}
 
   Gradients Backward(const std::valarray<float>& gradients) const {
@@ -63,7 +62,7 @@ class LayerGradient<Linear<V, Os>> {
   using L = Linear<V, Os>;
 
   explicit LayerGradient(const L* layer, typename L::input_t&& input,
-                         const Parameters<L::parameter_count>& parameters)
+                         const parameters_t<L>& parameters)
       : layer_(layer), input_(std::move(input)), parameters_(parameters) {}
 
   typename L::output_t Forward(auto interceptor) const {
@@ -82,18 +81,10 @@ class LayerGradient<Linear<V, Os>> {
     constexpr size_t Is = V::elements;
     std::valarray<float> parameter_gradients((Is + 1) * Os);
     // Biases
-    parameter_gradients[std::slice(Is, Os, Is + 1)] = gradients;
-    for (size_t output = 0; output < Os; ++output) {
-      parameter_gradients[output * (Is + 1) + Is] =
-          gradients[std::slice(output, gradients.size() / Os, Os)].sum();
-      for (size_t input = 0; input < Is; ++input) {
-        std::valarray<float> g =
-            gradients[std::slice(output, gradients.size() / Os, Os)];
-        std::valarray<typename V::value_type> is =
-            input_[std::slice(input, input_.size() / Is, Is)];
-        parameter_gradients[input + output * (Is + 1)] =
-            internal::MultiplyWithFloat16Fix(g, is).sum();
-      }
+    parameter_gradients[std::slice(0, Os, 1)] = gradients;
+    for (size_t i = 0; i < Is; ++i) {
+      parameter_gradients[std::slice(Os * (i + 1), Os, 1)] =
+          gradients * input_[i];
     }
     return parameter_gradients;
   }
@@ -107,7 +98,7 @@ class LayerGradient<Linear<V, Os>> {
     for (size_t input = 0; input < Is; ++input) {
       for (size_t output = 0; output < Os; ++output) {
         input_gradients[input] +=
-            output_gradients[output] * parameters[output * (Is + 1) + input];
+            output_gradients[output] * parameters[(input + 1) * Os + output];
       }
     }
     return input_gradients;
@@ -115,7 +106,7 @@ class LayerGradient<Linear<V, Os>> {
 
   const L* layer_;
   typename L::input_t input_;
-  Parameters<L::parameter_count> parameters_;
+  parameters_t<L> parameters_;
 };
 
 template <typename V, size_t C>

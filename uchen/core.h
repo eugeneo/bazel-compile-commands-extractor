@@ -26,6 +26,15 @@
 
 namespace uchen {
 
+namespace impl {
+template <typename Fn>
+struct ParamBased;
+
+}  // namespace impl
+
+template <typename L>
+using parameters_t = typename impl::ParamBased<decltype(&L::operator())>::type;
+
 template <typename V, size_t C>
   requires(C > 0)
 class VectorSlice;
@@ -58,6 +67,8 @@ class Vector {
   constexpr Vector(std::initializer_list<V> init) : values_(init) {
     DCHECK_EQ(init.size(), C);
   }
+
+  constexpr Vector(std::span<const V, C> init) : values_(init.data(), C) {}
 
   constexpr explicit Vector(const std::valarray<V>& values) : values_(values) {}
 
@@ -243,6 +254,7 @@ template <size_t Len>
 class Parameters {
  public:
   using value_type = float;
+  static constexpr size_t Size = Len;
 
   template <typename Store>
   explicit Parameters(Store parameters)
@@ -296,6 +308,17 @@ class Parameters {
 
 template <typename Model>
 class ModelParameters {
+ private:
+  template <size_t LI>
+  static constexpr size_t layer_parameter_offset() {
+    if constexpr (LI == 0) {
+      return 0;
+    } else {
+      return parameters_t<typename Model::template L<LI - 1>>::Size +
+             layer_parameter_offset<LI - 1>();
+    }
+  }
+
  public:
   using value_type = float;
   static constexpr size_t P = Model::all_parameters_count();
@@ -332,31 +355,25 @@ class ModelParameters {
     return std::span<const float, P>(std::begin(*parameters_), P);
   }
 
-  template <size_t LI>
+  template <size_t LI, typename L = typename Model::template L<LI>>
     requires(LI < Model::kLayers)
-  Parameters<Model::template L<LI>::parameter_count> layer_parameters() const {
-    if constexpr (Model::template L<LI>::parameter_count == 0) {
+  parameters_t<L> layer_parameters() const {
+    using P = parameters_t<L>;
+    constexpr size_t C = P::Size;
+    if constexpr (C == 0) {
       return Parameters<0>(nullptr, std::span<const float, 0>());
     } else {
-      constexpr size_t C = Model::template L<LI>::parameter_count;
-      std::span<const float, C> span(
-          std::begin(*parameters_) + ParameterCountUpto<LI>::value, C);
-      return Parameters(parameters_, span);
+      return P(parameters_,
+               std::span(*parameters_)
+                   .template subspan<layer_parameter_offset<LI>(), C>());
     }
   }
 
+  std::shared_ptr<const std::vector<float>> store() const {
+    return parameters_;
+  }
+
  private:
-  template <size_t LI>
-  struct ParameterCountUpto {
-    static constexpr size_t value = Model::template L<LI - 1>::parameter_count +
-                                    ParameterCountUpto<LI - 1>::value;
-  };
-
-  template <>
-  struct ParameterCountUpto<0> {
-    static constexpr size_t value = 0;
-  };
-
   std::shared_ptr<const std::vector<float>> parameters_;
 };
 
@@ -395,6 +412,26 @@ ModelParameters<M> RandomParameters(const M* m, float min, float max,
   result->resize(M::all_parameters_count());
   return ModelParameters(m, result);
 }
+
+namespace impl {
+
+template <typename O, typename R, typename A1, typename A2>
+struct ParamBased<R (O::*)(A1, A2) const> {
+  using type = std::remove_cvref_t<A2>;
+  static constexpr bool needs_parameters = true;
+};
+
+template <typename O, typename R, typename A1>
+struct ParamBased<R (O::*)(A1) const> {
+  using type = Parameters<0>;
+  static constexpr bool needs_parameters = false;
+};
+
+}  // namespace impl
+
+template <typename L>
+constexpr bool needs_parameters_v =
+    impl::ParamBased<decltype(&L::operator())>::needs_parameters;
 
 }  // namespace uchen
 

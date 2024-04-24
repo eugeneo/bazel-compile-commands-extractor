@@ -28,7 +28,6 @@ class TestInputLayer {
  public:
   using input_t = int;
   using output_t = float;
-  constexpr static size_t parameter_count = 0;
 
   float operator()(int input) const { return input * 2.0f; }
 };
@@ -107,11 +106,12 @@ TEST(ModelTest, PipingLayers) {
 
 TEST(ModelTest, Linear) {
   Model m1 = layers::Input<Vector<float, 2>> | layers::Linear<2>;
-  EXPECT_THAT(m1({1, 2}, ModelParameters(&m1, {1, 2, 3, 4, 5, 6})),
+  EXPECT_THAT(m1({1, 2}, ModelParameters(&m1, testing::RearrangeLinear(
+                                                  {{1, 2, 3}, {4, 5, 6}}))),
               ::testing::ElementsAre(8, 20));
-
   Model m3 = layers::Input<Vector<float, 2>> | layers::Linear<2> | layers::Relu;
-  EXPECT_THAT(m3({1, 2}, ModelParameters(&m3, {-1, -2, -3, 4, 5, 6})),
+  EXPECT_THAT(m3({1, 2}, ModelParameters(&m3, testing::RearrangeLinear(
+                                                  {{-1, -2, -3}, {4, 5, 6}}))),
               ::testing::ElementsAre(0, 20));
 }
 

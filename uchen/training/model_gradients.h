@@ -5,6 +5,7 @@
 
 #include "absl/functional/any_invocable.h"
 
+#include "uchen/core.h"
 #include "uchen/training/backprop.h"
 
 namespace uchen::training {
@@ -80,11 +81,11 @@ class ModelGradientCalculator {
   auto MakeLayerGradient(typename Model::template L<LI>::input_t&& input,
                          const ModelParameters<Model>& parameters) {
     using L = typename Model::template L<LI>;
-    if constexpr (L::parameter_count == 0) {
-      return LayerGradient(&model_->template layer<LI>(), std::move(input));
-    } else {
+    if constexpr (needs_parameters_v<L>) {
       return LayerGradient(&model_->template layer<LI>(), std::move(input),
                            parameters.template layer_parameters<LI>());
+    } else {
+      return LayerGradient(&model_->template layer<LI>(), std::move(input));
     }
   }
 

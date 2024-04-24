@@ -30,6 +30,20 @@ namespace uchen::training::testing {
 
 namespace {
 
+TEST(Backprop, LinearClear) {
+  Model<Linear<Vector<float, 2>, 2>> model;
+  ModelParameters parameters(
+      &model, ::uchen::testing::RearrangeLinear({{2, 0, 1}, {0, 1, 1}}));
+  LayerGradient lg(&model.layer<0>(), {2, 3}, parameters.layer_parameters<0>());
+  EXPECT_THAT(lg.Forward(nullptr), ::testing::ElementsAre(5, 4));
+  const auto [input_gradients, parameter_gradients] = lg.Backward({5, 6});
+  EXPECT_THAT(input_gradients,
+              ::uchen::testing::EqValarray(std::valarray<float>({10, 6})));
+  EXPECT_THAT(parameter_gradients,
+              ::uchen::testing::EqValarray(
+                  std::valarray<float>({5, 6, 10, 12, 15, 18})));
+}
+
 TEST(Backprop, LinearParameter) {
   Model<Linear<Vector<float, 2>, 3>> model;
   ModelParameters parameters(&model, 0);
@@ -37,9 +51,9 @@ TEST(Backprop, LinearParameter) {
                          parameters.layer_parameters<0>());
   std::valarray result =
       gradient.Backward({2.f, 2.5f, 3.f}).parameter_gradients;
-  EXPECT_THAT(
-      std::vector(std::begin(result), std::end(result)),
-      ::testing::ElementsAre(6, -4, 2, 7.5f, -5.f, 2.5f, 9.f, -6.f, 3.f));
+  EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
+              ::uchen::testing::EqValarray(std::valarray<float>{
+                  2, 2.5f, 3.f, 6, 7.5f, 9.f, -4, -5.f, -6.f}));
 }
 
 TEST(Backprop, LinearSimpleParameters) {
@@ -48,8 +62,8 @@ TEST(Backprop, LinearSimpleParameters) {
   LayerGradient gradient(&model.layer<0>(), {5},
                          parameters.layer_parameters<0>());
   std::valarray result = gradient.Backward({5}).parameter_gradients;
-  EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
-              ::testing::ElementsAre(25, 5));
+  EXPECT_THAT(result,
+              ::uchen::testing::EqValarray(std::valarray<float>{5, 25}));
 }
 
 TEST(Backprop, LinearSimpleInputs) {
@@ -69,7 +83,7 @@ TEST(Backprop, LinearInputs) {
                          parameters.layer_parameters<0>());
   std::valarray result = gradient.Backward({0.1, -0.2, 0.3}).input_gradients;
   EXPECT_THAT(std::vector(std::begin(result), std::end(result)),
-              ::testing::ElementsAre(2.80000019, 0.2 - 1 - 2.4));
+              ::testing::ElementsAre(-3.2, 5));
 }
 
 TEST(Backprop, Relu) {
@@ -114,9 +128,9 @@ TEST(Backprop, Linear2x1) {
                          params.layer_parameters<0>());
   auto gradients = gradient.Backward({2});
   EXPECT_THAT(gradients.input_gradients,
-              ::uchen::testing::EqValarray(std::valarray<float>({2, 1})));
+              ::uchen::testing::EqValarray(std::valarray<float>({1, 2})));
   EXPECT_THAT(gradients.parameter_gradients,
-              ::uchen::testing::EqValarray(std::valarray<float>({1, 1, 2})));
+              ::uchen::testing::EqValarray(std::valarray<float>({2, 1, 1})));
 }
 
 TEST(Backprop, Sigmoid) {

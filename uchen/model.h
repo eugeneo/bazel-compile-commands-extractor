@@ -23,7 +23,6 @@ template <typename M>
 concept InputLayer = requires(M m) {
                        typename M::input_t;
                        typename M::output_t;
-                       { M::parameter_count } -> std::convertible_to<size_t>;
                      };
 
 }  // namespace concepts
@@ -77,10 +76,11 @@ class Model {
 
   template <size_t Ind = 0>
   static constexpr size_t all_parameters_count() {
+    constexpr size_t count = parameters_t<L<Ind>>::Size;
     if constexpr (Ind == sizeof...(Ls) - 1) {
-      return L<Ind>::parameter_count;
+      return count;
     } else {
-      return L<Ind>::parameter_count + all_parameters_count<Ind + 1>();
+      return count + all_parameters_count<Ind + 1>();
     }
   }
 
@@ -126,11 +126,11 @@ class Model {
     }
   }
 
-  template <size_t Ind>
-  auto call_layer(const typename L<Ind>::input_t& input,
-                  const Parameters<L<Ind>::parameter_count>& parameters) const {
+  template <size_t Ind, typename La = L<Ind>>
+  auto call_layer(const typename La::input_t& input,
+                  const parameters_t<La>& parameters) const {
     const auto& layer = std::get<Ind>(layers_);
-    if constexpr (L<Ind>::parameter_count > 0) {
+    if constexpr (needs_parameters_v<La>) {
       return layer(input, parameters);
     } else {
       return layer(input);

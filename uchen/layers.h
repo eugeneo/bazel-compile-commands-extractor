@@ -62,17 +62,18 @@ template <typename Input, size_t Outputs>
 struct Linear {
   using input_t = Input;
   using output_t = Vector<typename Input::value_type, Outputs>;
-  constexpr static size_t parameter_count = (Input::elements + 1) * Outputs;
 
-  output_t operator()(const input_t& inputs,
-                      const Parameters<parameter_count>& parameters) const {
+  output_t operator()(
+      const input_t& inputs,
+      const Parameters<(Input::elements + 1) * Outputs>& parameters) const {
+    auto it = parameters.begin();
     output_t outputs;
-    constexpr size_t Is = input_t::elements;
-    for (size_t output = 0; output < Outputs; ++output) {
-      outputs[output] = parameters[output * (Is + 1) + Is];
-      for (size_t input = 0; input < Is; ++input) {
-        outputs[output] +=
-            inputs[input] * parameters[output * (Is + 1) + input];
+    for (size_t i = 0; i < outputs.size(); i++) {
+      outputs[i] = (*it++);
+    }
+    for (auto input : inputs) {
+      for (auto& output : outputs) {
+        output += (*it++) * input;
       }
     }
     return outputs;

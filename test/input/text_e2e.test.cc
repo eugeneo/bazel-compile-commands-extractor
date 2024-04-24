@@ -15,6 +15,7 @@
 #include "absl/log/log.h"
 
 #include "gmock/gmock.h"
+#include "test/test_lib.h"
 #include "uchen/core.h"
 #include "uchen/input/text.h"
 #include "uchen/layers.h"
@@ -27,9 +28,9 @@ namespace {
 TEST(TextE2ETest, TokenizerLayer) {
   auto model1 = layers::TextTokenizer<SourceFileTokenizer>;
   ModelParameters parameters(&model1, {});
-  EXPECT_THAT(
-      model1("int main() { return 0; }", parameters),
-      testing::ElementsAre("int", "main", "()", "{", "return", "0", ";", "}"));
+  EXPECT_THAT(model1("int main() { return 0; }", parameters),
+              ::testing::ElementsAre("int", "main", "()", "{", "return", "0",
+                                     ";", "}"));
   auto model2 =
       model1 | layers::TokenEncoder<10, SourceFileTokenEncoder<float, 5>>;
   ModelParameters parameters2(&model2, {});
@@ -50,12 +51,16 @@ TEST(TextE2ETest, TokenizerToOnehot) {
                layers::TokenEncoder<10, SourceFileTokenEncoder<float, 5>> |
                ::uchen::layers::Linear<2>;
   EXPECT_EQ(model.all_parameters_count(), 6402);
-  std::valarray<float> parameters(6402);
-  for (size_t i = 0; i < parameters.size(); ++i) {
-    parameters[i] = i;
+  std::vector<std::vector<float>> data;
+  data.resize(2);
+  for (size_t i = 0; i < data.size(); ++i) {
+    data[i].resize(3201);
+    for (size_t j = 0; j < data[i].size(); ++j) {
+      data[i][j] = static_cast<float>(data[i].size() * i + j) /
+                   model.all_parameters_count();
+    }
   }
-  parameters /= parameters.size();
-  ModelParameters model_parameters(&model, parameters);
+  ModelParameters model_parameters(&model, testing::RearrangeLinear(data));
   auto encoded = model("int main() { return 0; }", model_parameters);
   EXPECT_FLOAT_EQ(encoded[0], 7.3280225);
   EXPECT_FLOAT_EQ(encoded[1], 23.328026);
