@@ -66,17 +66,24 @@ struct Linear {
   output_t operator()(
       const input_t& inputs,
       const Parameters<(Input::elements + 1) * Outputs>& parameters) const {
-    auto it = parameters.begin();
     output_t outputs;
-    for (size_t i = 0; i < outputs.size(); i++) {
-      outputs[i] = (*it++);
+    Mul<input_t::elements>(inputs.data(), parameters.data(), outputs.data());
+    return outputs;
+  }
+
+ private:
+  template <size_t Is>
+  void Mul(const typename input_t::value_type* __restrict inputs,
+           const float* __restrict p,
+           typename input_t::value_type* __restrict outputs) const {
+    for (size_t i = 0; i < Outputs; ++i) {
+      outputs[i] = (*p++);
     }
-    for (auto input : inputs) {
-      for (auto& output : outputs) {
-        output += (*it++) * input;
+    for (size_t i = 0; i < Is; ++i) {
+      for (size_t j = 0; j < Outputs; ++j) {
+        outputs[j] += (*p++) * inputs[i];
       }
     }
-    return outputs;
   }
 };
 
@@ -143,10 +150,10 @@ class RnnLayer {
     output_t result;
     constexpr size_t par_count = M::all_parameters_count();
     bool first = true;
-    ModelParameters mm_params(
-        &model_, parameters.template starting<0, par_count>().data());
+    ModelParameters mm_params(&model_,
+                              parameters.template starting<0, par_count>());
     ModelParameters hh_params(&hh_model_,
-                              parameters.template starting<par_count>().data());
+                              parameters.template starting<par_count>());
     for (const auto& token : input) {
       if (!first) {
         state = hh_model_(std::move(result), hh_params);

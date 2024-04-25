@@ -85,6 +85,9 @@ class Vector {
   V operator[](size_t i) const { return values_[i]; }
   V& operator[](size_t i) { return values_[i]; }
 
+  V* data() { return &values_[0]; }
+  const V* data() const { return &values_[0]; }
+
   template <typename V1, size_t C1>
   bool operator==(const Vector<V1, C1>& other) const {
     if (C != C1) {
@@ -296,9 +299,9 @@ class Parameters {
     return Parameters<L>(data_.subspan(O).template first<L>(), ref_->Clone());
   }
 
-  std::span<const float, Len> data() const { return data_; };
+  const float* data() const { return data_.data(); };
 
-  operator std::span<const float>() const { return data_; }
+  operator std::span<const float, Len>() const { return data_; }
 
  private:
   std::span<const float, Len> data_;
