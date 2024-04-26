@@ -23,9 +23,9 @@ Load Average: 6.27, 3.20, 2.51
 ------------------------------------------------------------
 Benchmark                  Time             CPU   Iterations
 ------------------------------------------------------------
-BM_Evaluation        7199816 ns      7153021 ns           94
-BM_Grad           6298410291 ns   6138958000 ns            1
-BM_InitParameters  377541458 ns    212846667 ns            3
+BM_Evaluation        6957647 ns      6908722 ns           97
+BM_Grad            462414459 ns    446643000 ns            2
+BM_InitParameters  379484764 ns    209227333 ns            3
 
 */
 
