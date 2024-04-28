@@ -11,10 +11,10 @@
 
 #include "absl/log/log.h"
 
-#include "uchen/core.h"
 #include "uchen/layers.h"
 #include "uchen/model.h"
 #include "uchen/utils.h"
+#include "uchen/vector.h"
 
 namespace uchen {
 
@@ -23,24 +23,25 @@ struct SquaredLoss {
   using target_t = Vector<T, C>;
 
   float operator()(const Vector<T, C>& y, const Vector<T, C>& y_hat) const {
-    auto diff = y.array() - y_hat.array();
-    // std::pow is not defined for _Float16. This is fine.
-    return (diff * diff).sum() / y.size();
+    auto* __restrict ita = y.data();
+    auto* __restrict itt = y_hat.data();
+    double sum = 0;
+    for (size_t i = 0; i < C; ++i) {
+      double v = *ita++ - *itt++;
+      sum += v * v;
+    }
+    return sum / C;
   }
 
   std::valarray<float> gradient(const Vector<T, C>& y,
                                 const Vector<T, C>& y_hat) const {
-    auto result = (y.array() - y_hat.array()) * 2.f / C;
-    // _Float16...
-    if constexpr (!std::is_arithmetic_v<T>) {
-      std::valarray<float> output(0.f, C);
-      for (size_t i = 0; i < C; ++i) {
-        output[i] = result[i];
-      }
-      return output;
-    } else {
-      return result;
+    auto* __restrict ita = y.data();
+    auto* __restrict itt = y_hat.data();
+    std::valarray<float> result(C);
+    for (size_t i = 0; i < C; ++i) {
+      result[i] = 2 * (*ita++ - *itt++);
     }
+    return result;
   }
 };
 

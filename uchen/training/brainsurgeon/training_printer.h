@@ -13,11 +13,12 @@
 
 #include "absl/status/status.h"
 
-#include "uchen/core.h"
 #include "uchen/layers.h"
 #include "uchen/model.h"
+#include "uchen/parameters.h"
 #include "uchen/training/backprop.h"
 #include "uchen/training/grad.h"
+#include "uchen/vector.h"
 
 namespace uchen::training::brainsurgeon {
 
@@ -50,13 +51,6 @@ Stats GradientStats(const std::valarray<float>& gradients);
 
 absl::Status ValidateGradients(absl::string_view label, const Stats& stats);
 
-template <typename V>
-std::string LayerLabel(
-    const ::uchen::internal::ClampLayerDesc::ClampLayer<V>* /* layer */,
-    size_t i) {
-  return "Clamp";
-}
-
 template <typename Input, size_t Os>
 std::string LayerLabel(const uchen::Linear<Input, Os>* /* layer */, size_t i) {
   return absl::StrFormat("Lin<%ld->%ld>", Input::elements, Os);
@@ -74,15 +68,10 @@ std::string LayerLabel(const uchen::ElementWise<V, Sigmoid>* /* layer */,
   return "Sigmoid";
 }
 
-template <typename C, size_t V>
-std::string LayerLabel(const uchen::Categories<C, V>* /* layer */, size_t i) {
+template <typename C, typename V, size_t S>
+std::string LayerLabel(const uchen::Categories<C, V, S>* /* layer */,
+                       size_t i) {
   return "Categories";
-}
-
-template <typename Input>
-std::string LayerLabel(
-    size_t i, const uchen::internal::ClampLayerDesc::ClampLayer<Input>* clamp) {
-  return "Clamp";
 }
 
 template <typename V>

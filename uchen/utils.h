@@ -42,16 +42,10 @@ inline std::ostream& operator<<(std::ostream& os, _Float16 v) {
 }  // namespace std
 
 namespace uchen {
-namespace concepts {
-
-template <typename V>
-concept Arithmetic = std::is_arithmetic_v<V>;
-
-}
 
 namespace internal {
 
-template <concepts::Arithmetic V>
+template <typename V>
 auto MultiplyWithFloat16Fix(const auto& a, const std::valarray<V>& b) {
   return a * b;
 }
@@ -65,6 +59,25 @@ inline std::valarray<float> MultiplyWithFloat16Fix(
   }
   return a * b_float;
 }
+
+class Deletable {
+ public:
+  virtual ~Deletable() = default;
+  virtual std::unique_ptr<Deletable> Clone() const = 0;
+};
+
+template <typename V>
+class DeletableHolder : public Deletable {
+ public:
+  explicit DeletableHolder(V v) : v_(std::forward<V>(v)) {}
+
+  std::unique_ptr<Deletable> Clone() const override {
+    return std::unique_ptr<Deletable>(new DeletableHolder(v_));
+  }
+
+ private:
+  V v_;
+};
 
 }  // namespace internal
 

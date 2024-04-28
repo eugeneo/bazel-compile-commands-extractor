@@ -1,8 +1,10 @@
 #ifndef UCHEN_BACKPROP_H_
 #define UCHEN_BACKPROP_H_
 
+#include <algorithm>
 #include <concepts>
 #include <cstddef>
+#include <iostream>
 #include <limits>
 #include <ostream>
 #include <type_traits>
@@ -11,11 +13,11 @@
 
 #include "absl/log/log.h"
 
-#include "uchen/core.h"
 #include "uchen/input/text.h"
 #include "uchen/layers.h"
 #include "uchen/model.h"
 #include "uchen/utils.h"
+#include "uchen/vector.h"
 
 namespace uchen::training {
 
@@ -148,35 +150,23 @@ class LayerGradient<ElementWise<V, Op>>
   }
 };
 
-template <typename V>
-class LayerGradient<internal::ClampLayerDesc::ClampLayer<V>>
-    : public LayerGradientBase<internal::ClampLayerDesc::ClampLayer<V>> {
+template <typename Category, typename V, size_t S>
+class LayerGradient<Categories<Category, V, S>>
+    : public LayerGradientBase<Categories<Category, V, S>> {
  public:
-  using Base = LayerGradientBase<internal::ClampLayerDesc::ClampLayer<V>>;
-
-  explicit LayerGradient(
-      const internal::ClampLayerDesc::ClampLayer<V>* layer,
-      typename internal::ClampLayerDesc::ClampLayer<V>::input_t&& input)
-      : Base(layer, std::move(input)) {}
-
-  Gradients Backward(const std::valarray<float>& gradients) const {
-    return {.input_gradients = gradients / Base::layer_->mult(Base::input_),
-            .parameter_gradients = {}};
+  explicit LayerGradient(const Categories<Category, V, S>* layer,
+                         typename Categories<Category, V, S>::input_t&& input)
+      : LayerGradientBase<Categories<Category, V, S>>(layer, std::move(input)) {
   }
-};
-
-template <typename Category, size_t S>
-class LayerGradient<Categories<Category, S>>
-    : public LayerGradientBase<Categories<Category, S>> {
- public:
-  explicit LayerGradient(const Categories<Category, S>* layer,
-                         typename Categories<Category, S>::input_t&& input)
-      : LayerGradientBase<Categories<Category, S>>(layer, std::move(input)) {}
 
   Gradients Backward(const std::valarray<float>& gradients) const {
-    return {.input_gradients = utils::ToFloatValarray(
-                LayerGradientBase<Categories<Category, S>>::input_.array()),
-            .parameter_gradients = {}};
+    std::valarray<float> v(S);
+    float* __restrict it = std::begin(v);
+    for (const auto& v :
+         LayerGradientBase<Categories<Category, V, S>>::input_) {
+      *it++ = v;
+    }
+    return {.input_gradients = std::move(v), .parameter_gradients = {}};
   }
 };
 

@@ -6,7 +6,6 @@
 #include <valarray>
 #include <vector>
 
-#include "uchen/core.h"
 #include "uchen/training/backprop.h"
 
 namespace uchen::training {

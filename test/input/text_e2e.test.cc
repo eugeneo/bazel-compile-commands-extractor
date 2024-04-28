@@ -16,7 +16,6 @@
 
 #include "gmock/gmock.h"
 #include "test/test_lib.h"
-#include "uchen/core.h"
 #include "uchen/input/text.h"
 #include "uchen/layers.h"
 #include "uchen/model.h"

@@ -10,7 +10,6 @@ cc_library(
     visibility = ["//visibility:public"],
     deps = [
         "//uchen:runtime",
-        "//uchen:utils",
         "//uchen/input:text",
         "@abseil-cpp//absl/log",
     ],

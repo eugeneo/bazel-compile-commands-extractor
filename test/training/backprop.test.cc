@@ -19,12 +19,13 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "test/test_lib.h"
-#include "uchen/core.h"
 #include "uchen/layers.h"
 #include "uchen/model.h"
+#include "uchen/parameters.h"
 #include "uchen/training/grad.h"
 #include "uchen/training/loss.h"
 #include "uchen/utils.h"
+#include "uchen/vector.h"
 
 namespace uchen::training::testing {
 
@@ -99,7 +100,7 @@ TEST(Backprop, Relu) {
 }
 
 TEST(Backprop, Softmax1Cat) {
-  Categories<std::string, 1> layer({"a"});
+  Categories<std::string, float, 1> layer({"a"});
   auto [input_gradients, parameter_gradients] =
       LayerGradient(&layer, {1}).Backward({1});
   EXPECT_THAT(
@@ -111,7 +112,7 @@ TEST(Backprop, Softmax1Cat) {
 }
 
 TEST(Backprop, Softmax2Cat) {
-  Categories<std::string, 3> layer({"a", "b", "c"});
+  Categories<std::string, float, 3> layer({"a", "b", "c"});
   auto [input_gradients, parameter_gradients] =
       LayerGradient(&layer, {1, 2, 3}).Backward({1, 2, 3});
   // Used PyTorch to confirm the expected values. Don't question them!

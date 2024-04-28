@@ -7,7 +7,7 @@
 #include <valarray>
 
 #include "gmock/gmock.h"
-#include "uchen/core.h"
+#include "uchen/parameters.h"
 
 namespace std {
 

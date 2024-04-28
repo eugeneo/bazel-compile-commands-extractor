@@ -10,7 +10,6 @@
 
 #include "absl/log/log.h"
 
-#include "uchen/core.h"
 #include "uchen/layers.h"
 
 namespace uchen::input {

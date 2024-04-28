@@ -4,8 +4,8 @@
 
 #include <benchmark/benchmark.h>
 
-#include "uchen/core.h"
 #include "uchen/layers.h"
+#include "uchen/parameters.h"
 #include "uchen/training/grad.h"
 
 constexpr std::string_view kPositive = "positive";

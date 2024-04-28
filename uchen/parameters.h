@@ -35,223 +35,6 @@ struct ParamBased;
 template <typename L>
 using parameters_t = typename impl::ParamBased<decltype(&L::operator())>::type;
 
-template <typename V, size_t C>
-  requires(C > 0)
-class VectorSlice;
-
-template <typename V, size_t C>
-  requires(C > 0)
-class ConstVectorSlice;
-
-template <typename V, size_t C>
-  requires(C > 0)  // Might need to be dropped. I just like this check.
-class Vector {
- public:
-  using value_type = V;
-  template <size_t T>
-  using repeated_t = Vector<V, C * T>;
-  template <size_t T>
-    requires(C % T == 0)
-  using split_t = Vector<V, C / T>;
-  template <size_t S>
-  using with_size = Vector<V, S>;
-  template <int S>
-  using resize = Vector<V, C + S>;
-
-  constexpr static size_t elements = C;
-
-  constexpr Vector() : values_(V{0}, C) {}
-
-  constexpr Vector(const V& v) : values_(v, C){};
-
-  constexpr Vector(std::initializer_list<V> init) : values_(init) {
-    DCHECK_EQ(init.size(), C);
-  }
-
-  constexpr Vector(std::span<const V, C> init) : values_(init.data(), C) {}
-
-  constexpr explicit Vector(const std::valarray<V>& values) : values_(values) {}
-
-  auto begin() const { return std::begin(values_); }
-  auto end() const { return std::end(values_); }
-  auto begin() { return std::begin(values_); }
-  auto end() { return std::end(values_); }
-
-  constexpr size_t size() const { return C; }
-
-  auto operator[](std::slice i) { return values_[i]; }
-  auto operator[](std::slice i) const { return values_[i]; }
-
-  V operator[](size_t i) const { return values_[i]; }
-  V& operator[](size_t i) { return values_[i]; }
-
-  V* data() { return &values_[0]; }
-  const V* data() const { return &values_[0]; }
-
-  template <typename V1, size_t C1>
-  bool operator==(const Vector<V1, C1>& other) const {
-    if (C != C1) {
-      return false;
-    }
-    for (size_t i = 0; i < C; ++i) {
-      if (values_[i] != other.values_[i]) {
-        return false;
-      }
-    }
-    return true;
-  }
-
-  template <typename Fn>
-  auto apply(Fn&& fn) const {
-    Vector result;
-    for (size_t i = 0; i < C; i++) {
-      result[i] = fn(operator[](i));
-    }
-    return result;
-  }
-
-  V sum() const { return values_.sum(); }
-
-  const std::valarray<V>& array() const { return values_; }
-
-  template <size_t Elements>
-  void Assign(size_t pos, const Vector<V, Elements>& vector) {
-    DCHECK_LE(pos + Elements, C);
-    values_[std::slice(pos, Elements, 1)] = vector.array();
-  }
-
-  template <size_t Count>
-    requires(C % Count == 0 && Count > 0)
-  std::vector<VectorSlice<V, C / Count>> split() {
-    std::vector<VectorSlice<V, C / Count>> result;
-    for (size_t i = 0; i < Count; ++i) {
-      result.emplace_back(values_[std::slice(i * (C / Count), C / Count, 1)]);
-    }
-    return result;
-  }
-
-  template <size_t Count>
-    requires(C % Count == 0 && Count > 0)
-  std::vector<Vector<V, C / Count>> split() const {
-    std::vector<Vector<V, C / Count>> result;
-    for (size_t i = 0; i < Count; ++i) {
-      result.emplace_back(values_[std::slice(i * (C / Count), C / Count, 1)]);
-    }
-    return result;
-  }
-
-  template <size_t D>
-    requires(D >= 0 && D < C)
-  std::pair<Vector<V, D>, Vector<V, C - D>> Split() const {
-    return std::make_pair(Vector<V, D>(values_[std::slice(0, D, 1)]),
-                          Vector<V, C - D>(values_[std::slice(D, C - D, 1)]));
-  }
-
-  template <size_t C1>
-  Vector<V, C + C1> Join(const Vector<V, C1>& other) const {
-    std::valarray<V> result(C + C1);
-    result[std::slice(0, C, 1)] = values_;
-    result[std::slice(C, C1, 1)] = other.array();
-    return Vector<V, C + C1>(std::move(result));
-  }
-
-  template <typename Sink>
-  friend void AbslStringify(Sink& sink, const Vector& category) {
-    absl::Format(&sink, "V{");
-    for (size_t i = 0; i < C; ++i) {
-      absl::Format(&sink, "%v", static_cast<float>(category[i]));
-      if (i < C - 1) {
-        absl::Format(&sink, ", ");
-      }
-    }
-    absl::Format(&sink, "}");
-  }
-
-  static Vector OneHot(size_t index) {
-    Vector result;
-    result[index] = 1;
-    return result;
-  }
-
-  size_t ArgMax() const {
-    size_t result = 0;
-    for (size_t i = 1; i < C; ++i) {
-      if (values_[i] > values_[result]) {
-        result = i;
-      }
-    }
-    return result;
-  }
-
- private:
-  std::valarray<V> values_;
-};
-
-template <size_t I, uchen::concepts::Arithmetic V, size_t C>
-  requires(I < C)
-constexpr const V get(const uchen::Vector<V, C>& vector) noexcept {
-  return vector[I];
-}
-
-template <concepts::Arithmetic V, size_t C>
-Vector<V, C> pow(const Vector<V, C>& lhs, int power) {
-  return Vector<V, C>(pow(lhs.array(), power));
-}
-
-template <concepts::Arithmetic V, size_t C>
-Vector<V, C> log(const Vector<V, C>& lhs) {
-  return Vector<V, C>(log(lhs.array()));
-}
-
-template <typename V, size_t C>
-  requires(C > 0)
-class VectorSlice {
- public:
-  explicit VectorSlice(std::slice_array<V> values) : values_(values) {}
-  VectorSlice& operator=(const Vector<V, C>& other) {
-    values_ = other.array();
-    return *this;
-  }
-
- private:
-  std::slice_array<V> values_;
-};
-
-namespace internal {
-template <typename V, size_t S>
-constexpr std::span<const float, S> MakeSpan(std::shared_ptr<V> store,
-                                             size_t offset) {
-  if constexpr (S == 0) {
-    DCHECK_EQ(store, nullptr);
-    return {};
-  } else {
-    DCHECK_NE(store, nullptr);
-    DCHECK_GE(store->size(), offset + S);
-    return std::span<const float, S>(std::begin(*store) + offset, S);
-  }
-}
-
-}  // namespace internal
-
-class Deletable {
- public:
-  virtual ~Deletable() = default;
-  virtual std::unique_ptr<Deletable> Clone() const = 0;
-};
-
-template <typename V>
-class DeletableHolder : public Deletable {
- public:
-  explicit DeletableHolder(V v) : v_(std::forward<V>(v)) {}
-
-  std::unique_ptr<Deletable> Clone() const override {
-    return std::unique_ptr<Deletable>(new DeletableHolder(v_));
-  }
-
- private:
-  V v_;
-};
-
 template <size_t Len>
   requires(Len >= 0)
 class Parameters {
@@ -262,15 +45,16 @@ class Parameters {
   template <typename Store>
   explicit Parameters(Store parameters)
       : Parameters(std::span<const float, Len>(std::begin(*parameters), Len),
-                   std::unique_ptr<Deletable>(
-                       new DeletableHolder(std::move(parameters)))) {}
+                   std::unique_ptr<internal::Deletable>(
+                       new internal::DeletableHolder(std::move(parameters)))) {}
   Parameters(std::nullptr_t /* null */,
              std::span<const float, 0> /* nothing */) {}
   Parameters(auto parameters, std::span<const float, Len> data)
-      : Parameters(data, std::unique_ptr<Deletable>(
-                             new DeletableHolder(std::move(parameters)))) {}
+      : Parameters(data,
+                   std::unique_ptr<internal::Deletable>(
+                       new internal::DeletableHolder(std::move(parameters)))) {}
   Parameters(std::span<const float, Len> data,
-             std::unique_ptr<Deletable> data_ref)
+             std::unique_ptr<internal::Deletable> data_ref)
       : data_(data), ref_(std::move(data_ref)) {}
   Parameters(const Parameters& other)
       : data_(other.data_), ref_(Len == 0 ? nullptr : other.ref_->Clone()) {}
@@ -306,7 +90,7 @@ class Parameters {
  private:
   std::span<const float, Len> data_;
   // Holds a ref to the data store so the span above does not outlive it
-  std::unique_ptr<Deletable> ref_;
+  std::unique_ptr<internal::Deletable> ref_;
 };
 
 template <typename Model>
@@ -467,22 +251,6 @@ std::ostream& operator<<(std::ostream& os,
     os << p;
   }
   os << "]";
-  return os;
-}
-
-template <typename V, size_t C>
-struct tuple_size<::uchen::Vector<V, C>>
-    : public std::integral_constant<size_t, C> {};
-
-template <size_t I, typename V, size_t C>
-  requires(I < C)
-struct tuple_element<I, uchen::Vector<V, C>> {
-  using type = V;
-};
-
-template <typename V, size_t C>
-std::ostream& operator<<(std::ostream& os, const uchen::Vector<V, C>& vector) {
-  os << absl::StrFormat("%v", vector);
   return os;
 }
 

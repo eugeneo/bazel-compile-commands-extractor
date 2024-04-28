@@ -5,16 +5,18 @@
 #include <optional>
 #include <valarray>
 
+#include <gmock/gmock.h>
+#include <gtest/gtest.h>
+
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
 
-#include "gmock/gmock.h"
-#include "gtest/gtest.h"
 #include "test/test_lib.h"
-#include "uchen/core.h"
 #include "uchen/layers.h"
+#include "uchen/parameters.h"
 #include "uchen/training/backprop.h"
 #include "uchen/training/grad.h"
+#include "uchen/vector.h"
 
 namespace uchen::training ::testing {
 namespace {
@@ -28,7 +30,7 @@ struct TestInput {
 
   std::optional<Vector<float, 1>> Next() {
     if (--ind > 0) {
-      return {ind};
+      return Vector<float, 1>(ind);
     }
     return std::nullopt;
   }

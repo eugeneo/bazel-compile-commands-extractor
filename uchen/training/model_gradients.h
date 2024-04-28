@@ -5,7 +5,7 @@
 
 #include "absl/functional/any_invocable.h"
 
-#include "uchen/core.h"
+#include "uchen/parameters.h"
 #include "uchen/training/backprop.h"
 
 namespace uchen::training {

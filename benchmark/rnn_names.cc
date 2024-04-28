@@ -11,8 +11,8 @@
 #include "absl/status/status.h"
 
 #include "datasets/names/names.h"
-#include "uchen/core.h"
 #include "uchen/layers.h"
+#include "uchen/parameters.h"
 #include "uchen/training/brainsurgeon/training_printer.h"
 #include "uchen/training/grad.h"
 #include "uchen/training/rnn.h"

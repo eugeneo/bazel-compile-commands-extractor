@@ -22,8 +22,8 @@ class LayerGradient<
     ModelGradientCalculator hh_calc(layer_->hh_model());
     constexpr size_t params = std::remove_pointer_t<
         decltype(layer_->model())>::all_parameters_count();
-    Vector<typename layer_t::output_t::value_type, HiddenState> state;
-    typename layer_t::output_t result;
+    Vector<typename layer_t::output_t::value_type, HiddenState> state(0);
+    typename layer_t::output_t result(0);
     bool first = true;  // No need to go through hh model on all iterations
     ModelParameters mm_params(layer_->model(),
                               parameters_.template starting<0, params>());

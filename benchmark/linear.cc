@@ -29,9 +29,9 @@ BM_InitParameters  748024368 ns    162044780 ns            5
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
 
-#include "uchen/core.h"
 #include "uchen/layers.h"
 #include "uchen/model.h"
+#include "uchen/parameters.h"
 
 constexpr uchen::Model kModel = uchen::layers::Input<uchen::Vector<float, 1>> |
                                 uchen::layers::Linear<1000000000>;

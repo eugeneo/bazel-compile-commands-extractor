@@ -18,8 +18,9 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "test/test_lib.h"
-#include "uchen/core.h"
 #include "uchen/layers.h"
+#include "uchen/parameters.h"
+#include "uchen/vector.h"
 
 namespace uchen {
 namespace {

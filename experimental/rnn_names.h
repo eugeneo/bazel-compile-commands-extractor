@@ -3,6 +3,7 @@
 
 #include <filesystem>
 #include <string>
+#include <valarray>
 #include <vector>
 
 #include "uchen/layers.h"
@@ -11,6 +12,13 @@
 namespace uchen::experimental {
 
 namespace internal {
+
+template <typename V, size_t S>
+Vector<V, S> OneHot(size_t bit) {
+  std::valarray<V> data(V{0}, S);
+  data[bit] = 1;
+  return Vector<V, S>(data);
+}
 
 class Input {
  public:
@@ -44,16 +52,16 @@ class Input {
 
     value_type operator*() const {
       if (ind_ == 0) {
-        return value_type::OneHot(0);
+        return OneHot<float, value_type::elements>(0);
       }
       if (ind_ == data_.length() + 1) {
-        return value_type::OneHot(1);
+        return OneHot<float, value_type::elements>(1);
       }
       char c = std::tolower(data_[ind_]);
       if (c >= 'a' && c <= 'z') {
-        return value_type::OneHot(c - 'a' + 3);
+        return OneHot<float, value_type::elements>(c - 'a' + 3);
       }
-      return value_type::OneHot(2);
+      return OneHot<float, value_type::elements>(2);
     }
 
    private:

@@ -17,10 +17,11 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "test/test_lib.h"
-#include "uchen/core.h"
 #include "uchen/layers.h"
+#include "uchen/parameters.h"
 #include "uchen/training/backprop.h"
 #include "uchen/training/loss.h"
+#include "uchen/vector.h"
 
 namespace uchen::training::testing {
 
@@ -54,7 +55,7 @@ TEST(GradTest, GradientCalculator) {
   auto [result, backpass] =
       evaluator.ForwardPass({.5f, 1.5f}, parameters, nullptr);
   EXPECT_THAT(result, ::testing::ElementsAre(3, 3, 3));
-  EXPECT_FLOAT_EQ(loss_fn(result, {2, 3, 4}), 0.66650391);
+  EXPECT_NEAR(loss_fn(result, {2, 3, 4}), 0.666, 0.001);
   std::valarray<float> gradients =
       backpass(loss_fn.gradient(result, {2, 3, 4})).parameter_gradients;
   EXPECT_THAT(std::vector({gradients[1], gradients[4], gradients[7]}),

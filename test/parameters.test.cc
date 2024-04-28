@@ -1,5 +1,3 @@
-#include "uchen/core.h"
-
 #include <valarray>
 
 #include "absl/log/globals.h"
@@ -9,6 +7,7 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "test/test_lib.h"
+#include "uchen/parameters.h"
 
 namespace uchen::testing {
 

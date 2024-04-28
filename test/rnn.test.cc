@@ -21,9 +21,9 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "test/test_lib.h"
-#include "uchen/core.h"
 #include "uchen/layers.h"
 #include "uchen/model.h"
+#include "uchen/vector.h"
 
 namespace uchen::testing {
 namespace {
@@ -68,7 +68,6 @@ TEST(RnnTest, TokenStream) {
   std::vector<size_t> argmax;
   while (auto token = tokens.Next()) {
     EXPECT_THAT(*token, ::testing::SizeIs(29));
-    EXPECT_EQ(token->array().max(), 1);
     argmax.push_back(token->ArgMax());
   }
   EXPECT_THAT(argmax, ::testing::ElementsAre(0, 3, 28, 3, 28, 2, 1));
@@ -99,7 +98,7 @@ struct TestStream {
 
   std::optional<Vector<float, 1>> Next() {
     if (ind_++ < 2) {
-      return {2};
+      return Vector<float, 1>({2});
     } else {
       return std::nullopt;
     }

@@ -34,8 +34,8 @@ TEST(SquaredLoss, Forward) {
 TEST(SquaredLoss, Backward) {
   auto result =
       SquaredLoss<float, 4>().gradient({-1.5, 0, 2.5, 0}, {0.5, 1, 2, 0});
-  EXPECT_THAT(result, ::uchen::testing::EqValarray(
-                          -std::valarray<float>{1, 0.5, -0.25, 0}));
+  EXPECT_THAT(result,
+              ::uchen::testing::EqValarray(std::valarray<float>{-4, -2, 1, 0}));
 }
 
 TEST(CrossEntropy, Case1) {
@@ -48,7 +48,7 @@ TEST(CrossEntropy, Case1) {
 }
 
 TEST(CrossEntropy, Case2) {
-  Categories<std::string, 4> cats({"a", "b", "c", "d"});
+  Categories<std::string, float, 4> cats({"a", "b", "c", "d"});
   CrossEntropy<std::string_view> loss;
   CategoricalResult<std::string_view, 4> arg({"a", "b", "c", "d"},
                                              {0, 0, 1, 0});

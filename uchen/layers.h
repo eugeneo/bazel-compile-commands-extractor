@@ -20,9 +20,10 @@
 #include "absl/log/check.h"
 #include "absl/strings/str_join.h"
 
-#include "uchen/core.h"
 #include "uchen/model.h"
+#include "uchen/parameters.h"
 #include "uchen/utils.h"
+#include "uchen/vector.h"
 
 namespace uchen {
 
@@ -53,7 +54,13 @@ struct ElementWise {
   constexpr static size_t parameter_count = 0;
 
   output_t operator()(const input_t& inputs) const {
-    return inputs.apply(Op());
+    auto store = inputs.store()->NewStore(input_t::elements);
+    typename input_t::value_type* __restrict it = store->data();
+    Op op;
+    for (size_t i = 0; i < V::elements; ++i) {
+      it[i] = op(inputs[i]);
+    }
+    return output_t(std::move(store));
   }
 };
 
@@ -66,9 +73,9 @@ struct Linear {
   output_t operator()(
       const input_t& inputs,
       const Parameters<(Input::elements + 1) * Outputs>& parameters) const {
-    output_t outputs;
-    Mul<input_t::elements>(inputs.data(), parameters.data(), outputs.data());
-    return outputs;
+    auto store = inputs.store()->NewStore(Outputs);
+    Mul<input_t::elements>(inputs.data(), parameters.data(), store->data());
+    return output_t(std::move(store));
   }
 
  private:
@@ -89,38 +96,6 @@ struct Linear {
 
 // Not sure these need to be exposed.
 namespace internal {
-
-struct ClampLayerDesc {
-  template <typename Model>
-  constexpr auto stack(const Model& /* il */) const {
-    return ClampLayer<typename Model::output_t>();
-  }
-
-  template <typename Input>
-  class ClampLayer {
-   public:
-    using input_t = Input;
-    using output_t = Vector<double, Input::elements>;
-    constexpr static size_t parameter_count = 0;
-
-    output_t operator()(const input_t& inputs) const {
-      output_t result;
-      const float div = mult(inputs);
-      for (size_t i = 0; i < input_t::elements; ++i) {
-        result[i] = static_cast<double>(inputs[i]) / div;
-      }
-      return result;
-    }
-
-    float mult(const input_t& inputs) const {
-      static const float upper_bound =
-          std::log(std::numeric_limits<double>::max() / input_t::elements);
-      return std::max(inputs.array().max() / upper_bound, 1.f);
-    }
-  };
-};
-
-constexpr Layer<ClampLayerDesc> ClampLayer;
 
 template <typename T>
 struct result_type {
@@ -146,8 +121,8 @@ class RnnLayer {
 
   output_t operator()(const input_t& input,
                       const Parameters<parameter_count>& parameters) const {
-    Vector<typename M::input_t::value_type, HiddenState> state;
-    output_t result;
+    Vector<typename M::input_t::value_type, HiddenState> state(0);
+    output_t result(0);
     constexpr size_t par_count = M::all_parameters_count();
     bool first = true;
     ModelParameters mm_params(&model_,
@@ -159,7 +134,7 @@ class RnnLayer {
         state = hh_model_(std::move(result), hh_params);
       }
       first = false;
-      result = model_(token.Join(std::move(state)), mm_params);
+      result = model_(token.Join(state), mm_params);
     }
     return result;
   }
@@ -217,7 +192,8 @@ class CategoricalResult {
 
   std::valarray<float> Softmax() const {
     // Double because the numbers can get big.
-    std::valarray<double> exps = std::exp(weights_.array());
+    std::valarray<double> exps =
+        std::exp(std::valarray(weights_.data(), weights_.size()));
     std::valarray<double> double_result = exps / exps.sum();
     // Now the range is [0, 1], double is overkill. Typecast is fine, there will
     // be a limited number of categories.
@@ -270,11 +246,11 @@ class CategoricalResult {
   size_t best_;
 };
 
-template <typename Category, size_t S>
+template <typename Category, typename V, size_t S>
   requires(S > 0)
 class Categories {
  public:
-  using input_t = Vector<double, S>;
+  using input_t = Vector<V, S>;
   using output_t = CategoricalResult<Category, S>;
   constexpr static size_t parameter_count = 0;
 
@@ -285,7 +261,11 @@ class Categories {
 
   CategoricalResult<Category, S> operator()(const input_t& inputs) const {
     DCHECK_EQ(inputs.size(), S);
-    return CategoricalResult<Category, S>({categories_, inputs});
+    std::valarray<double> v(0.0, S);
+    for (size_t i = 0; i < S; ++i) {
+      v[i] = inputs[i];
+    }
+    return CategoricalResult<Category, S>(categories_, Vector<double, S>(v));
   }
 
   constexpr std::span<const Category, S> categories() const {
@@ -308,14 +288,15 @@ class MappedModel {
 
   output_t operator()(const input_t& inputs,
                       const Parameters<parameter_count>& parameters) const {
-    output_t outputs;
+    auto store = inputs.store()->NewStore(output_t::elements);
+    auto* __restrict it = store->data();
     auto split_inputs = inputs.template split<Rs>();
-    auto split_outputs = outputs.template split<Rs>();
     for (size_t i = 0; i < Rs; ++i) {
-      split_outputs[i] =
-          model_(std::move(split_inputs[i]), {&model_, parameters});
+      for (const auto& v : model_(split_inputs[i], {&model_, parameters})) {
+        *it++ = v;
+      }
     }
-    return outputs;
+    return output_t(std::move(store));
   }
 
   const Model& model() const { return model_; }
@@ -369,8 +350,10 @@ class SoftmaxLayerDesc {
       : categories_(categories) {}
 
   template <typename Layer>
-  constexpr Categories<Category, S> stack(const Layer& /* layer */) const {
-    return Categories<Category, S>(categories_);
+  constexpr Categories<Category, typename Layer::output_t::value_type, S> stack(
+      const Layer& /* layer */) const {
+    return Categories<Category, typename Layer::output_t::value_type, S>(
+        categories_);
   }
 
  private:
@@ -397,9 +380,8 @@ constexpr Layer<descriptors::MappedLayerDesc<C, Ds...>> Mapped(
 
 template <typename Category, size_t S>
 constexpr auto Categories(const std::array<Category, S>& categories) {
-  return layers::Linear<S> | internal::ClampLayer |
-         Layer<descriptors::SoftmaxLayerDesc<Category, S>>(
-             descriptors::SoftmaxLayerDesc(categories));
+  return layers::Linear<S> | Layer<descriptors::SoftmaxLayerDesc<Category, S>>(
+                                 descriptors::SoftmaxLayerDesc(categories));
 }
 
 template <typename In, size_t HiddenState>

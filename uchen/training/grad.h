@@ -18,8 +18,8 @@
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 
-#include "uchen/core.h"
 #include "uchen/model.h"
+#include "uchen/parameters.h"
 #include "uchen/training/backprop.h"
 #include "uchen/training/loss.h"
 #include "uchen/training/model_gradients.h"

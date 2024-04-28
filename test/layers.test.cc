@@ -21,8 +21,8 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "test/test_lib.h"
-#include "uchen/core.h"
 #include "uchen/model.h"
+#include "uchen/parameters.h"
 
 namespace uchen::testing {
 namespace {

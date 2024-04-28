@@ -41,7 +41,6 @@ BM_InitParameters  379484764 ns    209227333 ns            3
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
 
-#include "uchen/core.h"
 #include "uchen/layers.h"
 #include "uchen/training/grad.h"
 

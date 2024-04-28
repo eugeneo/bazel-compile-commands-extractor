@@ -11,8 +11,8 @@
 #include "absl/log/initialize.h"
 #include "absl/log/log.h"
 
-#include "uchen/core.h"
 #include "uchen/input/text.h"
+#include "uchen/vector.h"
 
 namespace uchen::input {
 namespace {
