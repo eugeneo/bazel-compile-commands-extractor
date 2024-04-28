@@ -21,31 +21,22 @@ class Store {
  public:
   virtual ~Store() = default;
   virtual V* data() = 0;
-  virtual std::unique_ptr<Store<V>> Clone() = 0;
-  virtual std::unique_ptr<Store<V>> NewStore(size_t size) = 0;
+  virtual std::shared_ptr<Store<V>> NewStore(size_t size) = 0;
 };
 
 template <typename V>
 class ValarrayStore : public Store<V> {
  public:
-  explicit ValarrayStore(const std::valarray<V>& array)
-      : array_(std::make_shared<std::valarray<V>>(array)) {}
+  explicit ValarrayStore(const std::valarray<V>& array) : array_(array) {}
 
-  explicit ValarrayStore(std::shared_ptr<std::valarray<V>> pointer)
-      : array_(std::move(pointer)) {}
+  V* data() override { return &(array_)[0]; }
 
-  V* data() override { return &(*array_)[0]; }
-
-  std::unique_ptr<Store<V>> Clone() override {
-    return std::make_unique<ValarrayStore<V>>(array_);
-  }
-
-  std::unique_ptr<Store<V>> NewStore(size_t size) override {
-    return std::make_unique<ValarrayStore<V>>(std::valarray<V>(V{0}, size));
+  std::shared_ptr<Store<V>> NewStore(size_t size) override {
+    return std::make_shared<ValarrayStore<V>>(std::valarray<V>(V{0}, size));
   }
 
  private:
-  std::shared_ptr<std::valarray<V>> array_;
+  std::valarray<V> array_;
 };
 
 }  // namespace internal
@@ -76,23 +67,13 @@ class Vector {
   }
 
   explicit Vector(const std::valarray<V>& values)
-      : Vector(std::make_unique<internal::ValarrayStore<V>>(
-            std::make_shared<std::valarray<V>>(values))) {}
+      : Vector(std::make_shared<internal::ValarrayStore<V>>(values)) {}
 
-  explicit Vector(std::unique_ptr<internal::Store<V>> store)
+  explicit Vector(std::shared_ptr<internal::Store<V>> store)
       : store_(std::move(store)), span_(store_->data(), C) {}
 
-  Vector(std::span<const V, C> span, std::unique_ptr<internal::Store<V>> store)
+  Vector(std::span<const V, C> span, std::shared_ptr<internal::Store<V>> store)
       : store_(std::move(store)), span_(span) {}
-
-  Vector(const Vector& vector)
-      : store_(vector.store_->Clone()), span_(vector.span_) {}
-
-  Vector& operator=(const Vector& vector) {
-    store_ = vector.store_->Clone();
-    span_ = vector.span_;
-    return *this;
-  }
 
   auto begin() const { return span_.begin(); }
   auto end() const { return span_.end(); }
@@ -130,8 +111,7 @@ class Vector {
     constexpr size_t L = C / Count;
     std::vector<Vector<V, L>> result;
     for (size_t i = 0; i < Count; ++i) {
-      result.emplace_back(span_.subspan(i * L, L).template first<L>(),
-                          store_->Clone());
+      result.emplace_back(span_.subspan(i * L, L).template first<L>(), store_);
     }
     return result;
   }
@@ -140,8 +120,8 @@ class Vector {
     requires(D >= 0 && D < C)
   std::pair<Vector<V, D>, Vector<V, C - D>> Split() const {
     return std::make_pair(
-        Vector<V, D>(span_.template first<D>(), store_->Clone()),
-        Vector<V, C - D>(span_.template last<C - D>(), store_->Clone()));
+        Vector<V, D>(span_.template first<D>(), store_),
+        Vector<V, C - D>(span_.template last<C - D>(), store_));
   }
 
   internal::Store<V>* store() const { return store_.get(); }
@@ -182,9 +162,9 @@ class Vector {
   }
 
   static Vector OneHot(size_t index,
-                       std::unique_ptr<internal::Store<V>> store = nullptr) {
+                       std::shared_ptr<internal::Store<V>> store = nullptr) {
     if (store == nullptr) {
-      store = std::make_unique<internal::ValarrayStore<V>>(std::valarray<V>(C));
+      store = std::make_shared<internal::ValarrayStore<V>>(std::valarray<V>(C));
     }
     auto* __restrict it = store->data();
     for (size_t i = 0; i < C; ++i) {
@@ -194,7 +174,7 @@ class Vector {
   }
 
  private:
-  std::unique_ptr<internal::Store<V>> store_;
+  std::shared_ptr<internal::Store<V>> store_;
   std::span<const V, C> span_;
 };
 
