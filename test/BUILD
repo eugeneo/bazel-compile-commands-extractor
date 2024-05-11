@@ -1,5 +1,6 @@
 cc_test(
     name = "layers_test",
+    size = "small",
     srcs = ["layers.test.cc"],
     deps = [
         ":test_lib",
@@ -12,6 +13,7 @@ cc_test(
 
 cc_test(
     name = "model_test",
+    size = "small",
     srcs = ["model.test.cc"],
     deps = [
         ":test_lib",
@@ -24,6 +26,7 @@ cc_test(
 
 cc_test(
     name = "parameters_test",
+    size = "small",
     srcs = ["parameters.test.cc"],
     deps = [
         ":test_lib",
@@ -36,6 +39,7 @@ cc_test(
 
 cc_test(
     name = "rnn_test",
+    size = "small",
     srcs = ["rnn.test.cc"],
     deps = [
         ":test_lib",
@@ -59,6 +63,7 @@ cc_library(
 
 cc_test(
     name = "utils_test",
+    size = "small",
     srcs = ["utils.test.cc"],
     deps = [
         "//uchen:runtime",

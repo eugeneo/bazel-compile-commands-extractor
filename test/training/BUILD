@@ -1,5 +1,6 @@
 cc_test(
     name = "backprop_test",
+    size = "small",
     srcs = ["backprop.test.cc"],
     deps = [
         "//test:test_lib",
@@ -13,6 +14,7 @@ cc_test(
 
 cc_test(
     name = "grad_test",
+    size = "small",
     srcs = ["grad.test.cc"],
     deps = [
         "//test:test_lib",
@@ -25,6 +27,7 @@ cc_test(
 
 cc_test(
     name = "grad_e2e_test",
+    size = "small",
     srcs = ["grad.e2e.test.cc"],
     deps = [
         "//uchen/training",
@@ -36,6 +39,7 @@ cc_test(
 
 cc_test(
     name = "loss_test",
+    size = "small",
     srcs = ["loss.test.cc"],
     deps = [
         "//test:test_lib",
@@ -49,6 +53,7 @@ cc_test(
 
 cc_test(
     name = "rnn_test",
+    size = "small",
     srcs = ["rnn.test.cc"],
     deps = [
         "//test:test_lib",
