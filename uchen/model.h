@@ -3,19 +3,71 @@
 
 #include <stddef.h>
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <tuple>
 #include <type_traits>
 #include <utility>
 #include <valarray>
+#include <vector>
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_format.h"
 
+#include "uchen/layer_traits.h"
+#include "uchen/memory.h"
 #include "uchen/parameters.h"
+#include "uchen/utils.h"
+#include "uchen/vector.h"
 
 namespace uchen {
+
+template <typename Model>
+class InferenceContext {
+ public:
+  explicit InferenceContext(Model* /* model for inference */) {}
+
+  template <size_t LI>
+  auto* LayerScratchSpace() {
+    while (buffers_.size() <= LI) {
+      buffers_.emplace_back(nullptr);
+    }
+    using Area = typename Model::template Traits<LI>::scratch_space_t;
+    if (buffers_[LI] == nullptr) {
+      buffers_[LI] = std::make_unique<memory::DeletableHolder<Area>>();
+    }
+    return static_cast<memory::DeletableHolder<Area>*>(buffers_[LI].get())
+        ->get();
+  }
+
+ private:
+  std::vector<std::unique_ptr<memory::Deletable>> buffers_;
+};
+
+namespace internal {
+
+template <typename L, typename I, typename Context, size_t LI>
+class InferenceLayerContext final
+    : public memory::LayerContext<typename LayerTraits<L, I>::scratch_space_t> {
+ public:
+  using ScratchSpace = typename LayerTraits<L, I>::scratch_space_t;
+
+  explicit InferenceLayerContext(size_t index, Context& model_context)
+      : index_(index), model_context_(model_context) {}
+
+  ScratchSpace* GetScratchSpace() override {
+    return model_context_.template LayerScratchSpace<LI>();
+  }
+
+ private:
+  size_t index_;
+  Context& model_context_;
+};
+
+}  // namespace internal
 
 namespace concepts {
 
@@ -26,6 +78,25 @@ concept InputLayer = requires(M m) {
                      };
 
 }  // namespace concepts
+
+template <typename L, typename I, size_t P>
+typename LayerTraits<L, typename L::input_t>::output_t InvokeLayer(
+    const L* layer, const I& input, const Parameters<P>& parameters,
+    typename memory::LayerContext<typename LayerTraits<L, I>::scratch_space_t>&
+        context) {
+  using Context = std::remove_reference_t<decltype(context)>;
+  if constexpr (std::is_invocable_v<L, const typename L::input_t&, Context*>) {
+    return (*layer)(input, &context);
+  } else if constexpr (std::is_invocable_v<L, const typename L::input_t&,
+                                           const Parameters<P>&, Context*>) {
+    return (*layer)(input, parameters, &context);
+  } else if constexpr (std::is_invocable_v<L, const typename L::input_t&,
+                                           const Parameters<P>&>) {
+    return (*layer)(input, parameters);
+  } else {
+    return (*layer)(input);
+  }
+}
 
 template <typename... Ls>
 class Layer {
@@ -51,15 +122,30 @@ class Layer {
   std::tuple<Ls...> descriptors_;
 };
 
-template <concepts::InputLayer... Ls>
+template <typename... Ls>
 class Model;
 
-template <concepts::InputLayer... Ls>
+template <typename... Ls>
 constexpr Model<Ls...> MakeModel(const std::tuple<Ls...>& layers) {
   return Model<Ls...>(layers);
 }
 
-template <concepts::InputLayer... Ls>
+template <typename Model, size_t LI>
+  requires(LI < Model::kLayers)
+struct LayerInput {
+  using type =
+      typename LayerTraits<typename Model::template L<LI - 1>,
+                           typename LayerInput<Model, LI - 1>::type>::output_t;
+};
+
+template <typename Model>
+struct LayerInput<Model, 0> {
+  using type = typename Model::input_t;
+};
+
+inline float Emancipate(float f) { return f; }
+
+template <typename... Ls>
 class Model {
  public:
   using layers_t = std::tuple<Ls...>;
@@ -67,7 +153,12 @@ class Model {
   using L = std::tuple_element_t<I, layers_t>;
   constexpr static size_t kLayers = sizeof...(Ls);
   using input_t = typename L<0>::input_t;
-  using output_t = typename L<sizeof...(Ls) - 1>::output_t;
+  template <size_t LI>
+  using Traits = LayerTraits<L<LI>, typename LayerInput<Model, LI>::type>;
+  using output_t = typename Model::template Traits<sizeof...(Ls) - 1>::output_t;
+
+  template <size_t LI>
+  constexpr static size_t LayerParameters = Traits<LI>::parameter_count;
 
   constexpr explicit Model() = default;
 
@@ -76,7 +167,7 @@ class Model {
 
   template <size_t Ind = 0>
   static constexpr size_t all_parameters_count() {
-    constexpr size_t count = parameters_t<L<Ind>>::Size;
+    constexpr size_t count = LayerParameters<Ind>;
     if constexpr (Ind == sizeof...(Ls) - 1) {
       return count;
     } else {
@@ -86,7 +177,15 @@ class Model {
 
   auto operator()(const typename Model::input_t& input,
                   const ModelParameters<Model>& parameters) const {
-    return infer_layer<0>(input, parameters);
+    InferenceContext context(this);
+    auto r = infer_layer<0>(input, parameters, context);
+    return Emancipate(std::move(r));
+  }
+
+  auto operator()(const typename Model::input_t& input,
+                  const ModelParameters<Model>& parameters,
+                  auto& context) const {
+    return infer_layer<0>(input, parameters, context);
   }
 
   template <typename L, typename... Ls2>
@@ -107,7 +206,6 @@ class Model {
   constexpr const std::tuple<Ls...>& layers() const { return layers_; }
 
   template <size_t Ind>
-    requires(Ind < sizeof...(Ls))
   constexpr auto& layer() const {
     return std::get<Ind>(layers_);
   }
@@ -115,25 +213,18 @@ class Model {
  private:
   template <size_t Ind>
   auto infer_layer(const typename L<Ind>::input_t& input,
-                   const ModelParameters<Model>& parameters) const {
+                   const ModelParameters<Model>& parameters,
+                   auto& context) const {
+    internal::InferenceLayerContext<L<Ind>, typename L<Ind>::input_t,
+                                    decltype(context), Ind>
+        layer_context(Ind, context);
+    auto intermediate =
+        InvokeLayer(&std::get<Ind>(layers_), input,
+                    parameters.template layer_parameters<Ind>(), layer_context);
     if constexpr (Ind < sizeof...(Ls) - 1) {
-      return infer_layer<Ind + 1>(
-          call_layer<Ind>(input, parameters.template layer_parameters<Ind>()),
-          parameters);
+      return infer_layer<Ind + 1>(std::move(intermediate), parameters, context);
     } else {
-      return call_layer<Ind>(input,
-                             parameters.template layer_parameters<Ind>());
-    }
-  }
-
-  template <size_t Ind, typename La = L<Ind>>
-  auto call_layer(const typename La::input_t& input,
-                  const parameters_t<La>& parameters) const {
-    const auto& layer = std::get<Ind>(layers_);
-    if constexpr (needs_parameters_v<La>) {
-      return layer(input, parameters);
-    } else {
-      return layer(input);
+      return intermediate;
     }
   }
 

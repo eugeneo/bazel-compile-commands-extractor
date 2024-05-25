@@ -1,20 +1,13 @@
 /*
-
-Run on (16 X 3792.01 MHz CPU s)
-CPU Caches:
-  L1 Data 32 KiB (x8)
-  L1 Instruction 32 KiB (x8)
-  L2 Unified 256 KiB (x8)
-  L3 Unified 16384 KiB (x1)
-Load Average: 0.88, 0.56, 0.51
-------------------------------------------------------------
-Benchmark                  Time             CPU   Iterations
-------------------------------------------------------------
-BM_Evaluation       89123338 ns     89123087 ns            8
-BM_Grad           3027051687 ns   3023262100 ns            1
-BM_InitParameters  748024368 ns    162044780 ns            5
-
+BM_Linear<100, 200>         1120 ns         1120 ns       543200
+BM_Linear<2500, 8>          2201 ns         2201 ns       315830
+BM_Linear<8, 2500>          1336 ns         1336 ns       497398
+BM_Linear<4000, 2000>    1509108 ns      1509111 ns          497
+BM_Linear<1000000, 8>    1583613 ns      1583617 ns          442
+BM_Linear<8, 1000000>    3726499 ns      3726505 ns          188
 */
+
+#include "uchen/linear.h"
 
 #include <array>
 #include <memory>
@@ -29,6 +22,7 @@ BM_InitParameters  748024368 ns    162044780 ns            5
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
 
+#include "uchen/layer_traits.h"
 #include "uchen/layers.h"
 #include "uchen/model.h"
 #include "uchen/parameters.h"
@@ -42,7 +36,9 @@ template <size_t Is, size_t Os, typename D = float>
 static void BM_Linear(benchmark::State& state) {
   uchen::Linear<uchen::Vector<D, Is>, Os> layer;
   uchen::Vector<D, Is> input;
-  uchen::parameters_t<decltype(layer)> parameters(params->store());
+  uchen::Parameters<
+      uchen::LayerTraits<decltype(layer), decltype(input)>::parameter_count>
+      parameters(params->store());
   for (auto _ : state) {
     benchmark::DoNotOptimize(layer(input, parameters));
   }

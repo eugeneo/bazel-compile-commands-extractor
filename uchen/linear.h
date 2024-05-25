@@ -1,0 +1,71 @@
+#ifndef UCHEN_LINEAR_H
+#define UCHEN_LINEAR_H
+
+#include <stddef.h>
+
+#include <memory>
+
+#include "model.h"
+#include "uchen/layer_traits.h"
+#include "uchen/memory.h"
+#include "uchen/parameters.h"
+#include "uchen/vector.h"
+
+namespace uchen {
+
+template <typename Input, size_t Outputs>
+  requires(Outputs > 0)
+struct Linear {
+  using input_t = Input;
+
+  Vector<typename Input::value_type, Outputs> operator()(
+      const input_t& inputs,
+      const Parameters<(Input::elements + 1) * Outputs>& parameters,
+      memory::LayerContext<
+          ContextForVector<Vector<typename Input::value_type, Outputs>>>*
+          context = nullptr) const {
+    auto store = NewVectorStore(context);
+    Mul<input_t::elements>(inputs.data(), parameters.data(),
+                           store->get()->data.data());
+    return Vector<typename Input::value_type, Outputs>(store->get()->data,
+                                                       std::move(store));
+  }
+
+ private:
+  template <size_t Is>
+  void Mul(const typename input_t::value_type* __restrict inputs,
+           const float* __restrict p,
+           typename input_t::value_type* __restrict outputs) const {
+    for (size_t i = 0; i < Outputs; ++i) {
+      outputs[i] = (*p++);
+    }
+    for (size_t i = 0; i < Is; ++i) {
+      for (size_t j = 0; j < Outputs; ++j) {
+        outputs[j] += (*p++) * inputs[i];
+      }
+    }
+  }
+};
+
+template <size_t Outputs>
+struct LinearLayerDesc {
+  template <typename Model>
+  constexpr auto stack(const Model& /* il */) const {
+    return Linear<typename Model::output_t, Outputs>();
+  }
+};
+
+namespace layers {
+template <size_t Outputs>
+inline constexpr Layer<LinearLayerDesc<Outputs>> Linear;
+
+}  // namespace layers
+
+template <typename Input, size_t Outputs>
+struct LayerTraits<Linear<Input, Outputs>, Input>
+    : public VectorOutputLayer<Vector<typename Input::value_type, Outputs>,
+                               (Input::elements + 1) * Outputs> {};
+
+}  // namespace uchen
+
+#endif  // UCHEN_LINEAR_H

@@ -30,7 +30,7 @@ struct TestInput {
 
   std::optional<Vector<float, 1>> Next() {
     if (--ind > 0) {
-      return Vector<float, 1>(ind);
+      return std::make_optional<Vector<float, 1>>(ind);
     }
     return std::nullopt;
   }

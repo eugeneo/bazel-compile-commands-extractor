@@ -57,12 +57,12 @@ static void BM_RnnNames(benchmark::State& state) {
   uchen::ModelParameters parameters =
       uchen::RandomParameters(&uchen::experimental::kNameRnn, -1, 1, 5);
   uchen::training::brainsurgeon::RootInterceptor interceptor("rnn");
-  uchen::training::GradientDescent gd(
-      &uchen::experimental::kNameRnn, std::span(dataset).subspan(0, 1),
-      std::span(dataset).subspan(split), dataset.size(), &interceptor);
+  uchen::training::GradientDescent gd(&uchen::experimental::kNameRnn,
+                                      std::span(dataset).subspan(0, 1),
+                                      dataset.size(), &interceptor);
   gd.set_parameters(parameters);
   for (auto _ : state) {
-    gd.Step(0.001, CheckGradients);
+    gd.Step(std::span(dataset).subspan(split), 0.001, CheckGradients);
     CheckParameters(gd.parameters());
     absl::Status status = interceptor.status();
     if (!status.ok()) {

@@ -5,6 +5,7 @@
 
 #include "absl/functional/any_invocable.h"
 
+#include "uchen/layer_traits.h"
 #include "uchen/parameters.h"
 #include "uchen/training/backprop.h"
 
@@ -62,7 +63,7 @@ class ModelGradientCalculator {
     auto result = EvaluateLayer<0>(std::move(input), *retained_parameters,
                                    &backpasses, interceptor);
     return std::make_pair(
-        result,
+        std::move(result),
         [bp = std::move(backpasses), pars = std::move(retained_parameters),
          interceptor](std::valarray<float>&& gradients) mutable {
           (void)interceptor;
@@ -80,8 +81,7 @@ class ModelGradientCalculator {
   template <size_t LI>
   auto MakeLayerGradient(typename Model::template L<LI>::input_t&& input,
                          const ModelParameters<Model>& parameters) {
-    using L = typename Model::template L<LI>;
-    if constexpr (needs_parameters_v<L>) {
+    if constexpr (Model::template Traits<LI>::needs_parameters) {
       return LayerGradient(&model_->template layer<LI>(), std::move(input),
                            parameters.template layer_parameters<LI>());
     } else {
@@ -101,7 +101,8 @@ class ModelGradientCalculator {
     LayerGradient<L> gradient =
         MakeLayerGradient<LI>(std::move(input), parameters);
     typename Model::output_t output;
-    typename L::output_t intermediate = gradient.Forward(interceptor);
+    typename Model::template Traits<LI>::output_t intermediate =
+        gradient.Forward(interceptor);
     if constexpr (!internal::IsNoopInterceptor<decltype(interceptor)>) {
       interceptor->OnLayerForwardPass(
           LI, parameters.template layer_parameters<LI>(), intermediate);

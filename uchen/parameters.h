@@ -22,18 +22,11 @@
 #include "absl/log/log.h"
 #include "absl/strings/str_format.h"
 
+#include "uchen/layer_traits.h"
+#include "uchen/memory.h"
 #include "uchen/utils.h"
 
 namespace uchen {
-
-namespace impl {
-template <typename Fn>
-struct ParamBased;
-
-}  // namespace impl
-
-template <typename L>
-using parameters_t = typename impl::ParamBased<decltype(&L::operator())>::type;
 
 template <size_t Len>
   requires(Len >= 0)
@@ -101,7 +94,7 @@ class ModelParameters {
     if constexpr (LI == 0) {
       return 0;
     } else {
-      return parameters_t<typename Model::template L<LI - 1>>::Size +
+      return Model::template LayerParameters<LI - 1> +
              layer_parameter_offset<LI - 1>();
     }
   }
@@ -144,8 +137,8 @@ class ModelParameters {
 
   template <size_t LI, typename L = typename Model::template L<LI>>
     requires(LI < Model::kLayers)
-  parameters_t<L> layer_parameters() const {
-    using P = parameters_t<L>;
+  Parameters<Model::template LayerParameters<LI>> layer_parameters() const {
+    using P = Parameters<Model::template LayerParameters<LI>>;
     constexpr size_t C = P::Size;
     if constexpr (C == 0) {
       return Parameters<0>(nullptr, std::span<const float, 0>());
@@ -199,26 +192,6 @@ ModelParameters<M> RandomParameters(const M* m, float min, float max,
   result->resize(M::all_parameters_count());
   return ModelParameters(m, result);
 }
-
-namespace impl {
-
-template <typename O, typename R, typename A1, typename A2>
-struct ParamBased<R (O::*)(A1, A2) const> {
-  using type = std::remove_cvref_t<A2>;
-  static constexpr bool needs_parameters = true;
-};
-
-template <typename O, typename R, typename A1>
-struct ParamBased<R (O::*)(A1) const> {
-  using type = Parameters<0>;
-  static constexpr bool needs_parameters = false;
-};
-
-}  // namespace impl
-
-template <typename L>
-constexpr bool needs_parameters_v =
-    impl::ParamBased<decltype(&L::operator())>::needs_parameters;
 
 }  // namespace uchen
 

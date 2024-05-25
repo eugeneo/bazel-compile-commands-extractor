@@ -2,23 +2,19 @@
 #define EXPERIMENTAL_RNN_NAMES_H
 
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <valarray>
 #include <vector>
 
 #include "uchen/layers.h"
 #include "uchen/model.h"
+#include "uchen/rnn.h"
+#include "uchen/softmax.h"
 
 namespace uchen::experimental {
 
 namespace internal {
-
-template <typename V, size_t S>
-Vector<V, S> OneHot(size_t bit) {
-  std::valarray<V> data(V{0}, S);
-  data[bit] = 1;
-  return Vector<V, S>(data);
-}
 
 class Input {
  public:
@@ -51,17 +47,20 @@ class Input {
     bool operator!=(const Iterator& other) const { return !(*this == other); }
 
     value_type operator*() const {
+      auto store = std::make_unique<
+          details::ArrayStore<value_type::value_type, value_type::elements>>(0);
+      std::span span = store->data();
       if (ind_ == 0) {
-        return OneHot<float, value_type::elements>(0);
+        return value_type::OneHot(0, span, std::move(store));
       }
       if (ind_ == data_.length() + 1) {
-        return OneHot<float, value_type::elements>(1);
+        return value_type::OneHot(1, span, std::move(store));
       }
       char c = std::tolower(data_[ind_]);
       if (c >= 'a' && c <= 'z') {
-        return OneHot<float, value_type::elements>(c - 'a' + 3);
+        return value_type::OneHot(c - 'a' + 3, span, std::move(store));
       }
-      return OneHot<float, value_type::elements>(2);
+      return value_type::OneHot(2, span, std::move(store));
     }
 
    private:

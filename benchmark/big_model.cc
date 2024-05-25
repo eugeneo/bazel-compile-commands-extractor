@@ -72,9 +72,9 @@ static void BM_Grad(benchmark::State& state) {
   std::array<std::pair<const uchen::Vector<float, 1>, const int>, 1> data = {
       std::make_pair<const uchen::Vector<float, 1>, const int>({1}, 1)};
   for (auto _ : state) {
-    uchen::training::GradientDescent gd(&m, data, data, 1);
+    uchen::training::GradientDescent gd(&m, data, 1);
     gd.set_parameters(*params);
-    benchmark::DoNotOptimize(gd.Step(0.01));
+    benchmark::DoNotOptimize(gd.Step(data, 0.01));
   }
 }
 

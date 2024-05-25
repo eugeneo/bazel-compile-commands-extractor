@@ -1,8 +1,11 @@
+#include "uchen/rnn.h"
+
 #include <array>
 #include <cctype>
 #include <concepts>
 #include <cstddef>
 #include <iterator>
+#include <memory>
 #include <numeric>
 #include <optional>
 #include <ranges>
@@ -37,30 +40,37 @@ class TokenStream {
 
   std::optional<result_t> Next() {
     size_t i = index_++;
+    auto store =
+        std::make_shared<details::ArrayStore<float, result_t::elements>>(
+            std::valarray<float>(result_t::elements));
+    std::span<float, result_t::elements> span(&store->data()[0],
+                                              result_t::elements);
     if (i == 0) {
       // Start token
-      return result_t::OneHot(0);
+      return result_t::OneHot(0, span, std::move(store));
     } else if (i == input_.size() + 1) {
       // End token
-      return result_t::OneHot(1);
+      return result_t::OneHot(1, span, std::move(store));
     } else if (i > input_.size() + 1) {
       // End of stream
       return std::nullopt;
     }
     char c = input_[i - 1];
     if (std::islower(c)) {
-      return result_t::OneHot(c - 'a' + 3);
+      return result_t::OneHot(c - 'a' + 3, span, std::move(store));
     }
     if (std::isupper(c)) {
-      return result_t::OneHot(c - 'A' + 3);
+      return result_t::OneHot(c - 'A' + 3, span, std::move(store));
     }
-    return result_t::OneHot(2);
+    return result_t::OneHot(2, span, std::move(store));
   }
 
  private:
   std::string_view input_;
   size_t index_ = 0;
 };
+
+TokenStream Emancipate(TokenStream&& stream) { return stream; }
 
 TEST(RnnTest, TokenStream) {
   Model<InputLayer<TokenStream>> m;

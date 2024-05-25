@@ -1,3 +1,5 @@
+#include "uchen/softmax.h"
+
 #include <cmath>
 #include <cstddef>
 #include <iostream>

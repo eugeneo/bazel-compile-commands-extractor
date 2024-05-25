@@ -16,6 +16,7 @@
 #include "uchen/layers.h"
 #include "uchen/model.h"
 #include "uchen/parameters.h"
+#include "uchen/rnn.h"
 #include "uchen/training/backprop.h"
 #include "uchen/training/grad.h"
 #include "uchen/vector.h"
@@ -80,9 +81,9 @@ std::string LayerLabel(const uchen::InputLayer<V>* /* input */, size_t i) {
 }
 
 template <typename I, typename M, size_t HiddenState>
-std::string LayerLabel(
-    const uchen::internal::RnnLayer<I, M, HiddenState>* /* layer */, size_t
-    /* ind */) {
+std::string LayerLabel(const uchen::RnnLayer<I, M, HiddenState>* /* layer */,
+                       size_t
+                       /* ind */) {
   return "RNN";
 }
 

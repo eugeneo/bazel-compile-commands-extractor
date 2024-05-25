@@ -14,8 +14,12 @@
 #include "absl/log/log.h"
 
 #include "uchen/input/text.h"
+#include "uchen/layer_traits.h"
 #include "uchen/layers.h"
+#include "uchen/linear.h"
 #include "uchen/model.h"
+#include "uchen/parameters.h"
+#include "uchen/softmax.h"
 #include "uchen/utils.h"
 #include "uchen/vector.h"
 
@@ -27,7 +31,7 @@ struct Gradients {
 };
 
 template <typename L>
-  requires(L::parameter_count == 0)
+  requires(LayerTraits<L, typename L::input_t>::parameter_count == 0)
 class LayerGradientBase {
  public:
   explicit LayerGradientBase(const L* layer, typename L::input_t&& input)
@@ -45,12 +49,12 @@ class LayerGradientBase {
 template <typename Layer>
 class LayerGradient : public LayerGradientBase<Layer> {
  public:
-  static constexpr size_t parameter_count = Layer::parameter_count;
-
   explicit LayerGradient(const Layer* layer, typename Layer::input_t&& input)
       : LayerGradientBase<Layer>(layer, std::move(input)) {}
-  explicit LayerGradient(const Layer* layer, typename Layer::input_t&& input,
-                         const parameters_t<Layer>& /* parameter */)
+  explicit LayerGradient(
+      const Layer* layer, typename Layer::input_t&& input,
+      const Parameters<LayerTraits<
+          Layer, typename Layer::input_t>::parameter_count>& /* parameter */)
       : LayerGradientBase<Layer>(layer, std::move(input)) {}
 
   Gradients Backward(const std::valarray<float>& gradients) const {
@@ -63,11 +67,13 @@ class LayerGradient<Linear<V, Os>> {
  public:
   using L = Linear<V, Os>;
 
-  explicit LayerGradient(const L* layer, typename L::input_t&& input,
-                         const parameters_t<L>& parameters)
+  explicit LayerGradient(
+      const L* layer, V&& input,
+      const Parameters<LayerTraits<L, typename L::input_t>::parameter_count>&
+          parameters)
       : layer_(layer), input_(std::move(input)), parameters_(parameters) {}
 
-  typename L::output_t Forward(auto interceptor) const {
+  typename LayerTraits<L, V>::output_t Forward(auto interceptor) const {
     return (*layer_)(input_, parameters_);
   }
 
@@ -108,7 +114,7 @@ class LayerGradient<Linear<V, Os>> {
 
   const L* layer_;
   typename L::input_t input_;
-  parameters_t<L> parameters_;
+  Parameters<LayerTraits<L, typename L::input_t>::parameter_count> parameters_;
 };
 
 template <typename V, size_t C>

@@ -114,12 +114,8 @@ class GradientDescent {
       std::pair<const typename Model::input_t, const typename LF::target_t>;
 
   GradientDescent(const Model* model, std::span<Sample> data_set,
-                  std::span<Sample> validation_data_set, size_t batch_size,
-                  auto interceptor)
-      : model_(model),
-        validation_data_set_(validation_data_set.begin(),
-                             validation_data_set.end()),
-        parameters_(model) {
+                  size_t batch_size, auto interceptor)
+      : model_(model), parameters_(model) {
     DCHECK_EQ(data_set.empty(), false);
     std::vector<internal::Backpropagator> processors;
     for (const auto& [input, target] : data_set) {
@@ -146,12 +142,11 @@ class GradientDescent {
   }
 
   GradientDescent(const Model* model, std::span<Sample> data_set,
-                  std::span<Sample> validation_data_set, size_t batch_size)
-      : GradientDescent(model, data_set, validation_data_set, batch_size,
-                        nullptr) {}
+                  size_t batch_size)
+      : GradientDescent(model, data_set, batch_size, nullptr) {}
 
   float Step(
-      float learning_rate,
+      std::span<Sample> validation_data_set, float learning_rate,
       absl::AnyInvocable<void(const std::valarray<float>&)> on_gradient =
           [](const auto& /* ignored */) {}) {
     parameters_ = ModelParameters(
@@ -159,13 +154,13 @@ class GradientDescent {
                                        learning_rate, std::move(on_gradient)));
     ++generation_;
     float loss_ = 0;
-    for (const auto& [input, target] : validation_data_set_) {
+    for (const auto& [input, target] : validation_data_set) {
       auto result = (*model_)(input, parameters_);
       float l = loss_fn_(result, target);
       loss_ += l;
     }
-    if (!validation_data_set_.empty()) {
-      loss_ = (loss_ / validation_data_set_.size());
+    if (!validation_data_set.empty()) {
+      loss_ = (loss_ / validation_data_set.size());
     }
     return loss_;
   }
@@ -185,7 +180,6 @@ class GradientDescent {
  private:
   const Model* model_;
   LF loss_fn_;
-  std::vector<Sample> validation_data_set_;
   std::vector<std::vector<internal::Backpropagator>> processors_;
   ModelParameters<Model> parameters_;
   float loss_ = std::numeric_limits<float>::infinity();

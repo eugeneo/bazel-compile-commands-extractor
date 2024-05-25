@@ -39,10 +39,10 @@ static void BM_Train(benchmark::State& state) {
       {{25}, kPositive}, {{-0.7}, kNegative}, {{0.7}, kPositive}};
 
   for (auto _ : state) {
-    uchen::training::GradientDescent gd(&model, training_set, validation_set,
+    uchen::training::GradientDescent gd(&model, training_set,
                                         training_set.size());
     gd.set_parameters(init);
-    while (gd.Step(0.03) > 0.5 && gd.generation() < 1000) {
+    while (gd.Step(validation_set, 0.03) > 0.5 && gd.generation() < 1000) {
     }
     benchmark::DoNotOptimize(model({-20}, gd.parameters()));
   }

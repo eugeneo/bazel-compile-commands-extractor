@@ -13,6 +13,7 @@
 
 #include "uchen/layers.h"
 #include "uchen/model.h"
+#include "uchen/softmax.h"
 #include "uchen/utils.h"
 #include "uchen/vector.h"
 

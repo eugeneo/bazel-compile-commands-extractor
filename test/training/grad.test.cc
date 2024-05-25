@@ -34,15 +34,15 @@ TEST(GradTest, Grad) {
       layers::Input<Vector<float, 1>> | layers::Linear<1>;  // y = 2x + 1
   ModelParameters parameters(&model, {1, 1});
   std::vector<std::pair<const Vector<float, 1>, const Vector<float, 1>>> arr = {
-      {{2}, {5}},
+      std::make_pair<Vector<float, 1>, Vector<float, 1>>({2}, {5}),
   };
-  GradientDescent gd(&model, arr, arr, 1);
+  GradientDescent gd(&model, arr, 1);
   gd.set_parameters({&model, {1, 1}});
-  EXPECT_FLOAT_EQ(gd.Step(0.1), 0);
+  EXPECT_FLOAT_EQ(gd.Step(arr, 0.1), 0);
   EXPECT_THAT(gd.parameters().data(), ::testing::ElementsAre(1.4, 1.8));
   EXPECT_THAT(model({2}, gd.parameters()),
               EqValarray(std::valarray<float>{5.f}));
-  EXPECT_FLOAT_EQ(gd.Step(0.1), 0);
+  EXPECT_FLOAT_EQ(gd.Step(arr, 0.1), 0);
   EXPECT_THAT(gd.parameters(), ::testing::ElementsAre(1.4, 1.8));
 }
 

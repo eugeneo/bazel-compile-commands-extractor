@@ -18,12 +18,13 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "test/test_lib.h"
+#include "uchen/layer_traits.h"
 #include "uchen/layers.h"
+#include "uchen/linear.h"
 #include "uchen/parameters.h"
 #include "uchen/vector.h"
 
 namespace uchen {
-namespace {
 
 class TestInputLayer {
  public:
@@ -56,6 +57,12 @@ class TestLayerDesc {
     return TestLayer<Model::all_parameters_count() + ParCount>();
   }
 };
+
+template <>
+struct LayerTraits<TestInputLayer, int> : public LayerTraitFields<float> {};
+
+template <size_t S>
+struct LayerTraits<TestLayer<S>, float> : public LayerTraitFields<float, S> {};
 
 constexpr Model<TestInputLayer> kTestModel;
 template <size_t ParCount>
@@ -116,7 +123,6 @@ TEST(ModelTest, Linear) {
               ::testing::ElementsAre(0, 20));
 }
 
-}  // namespace
 }  // namespace uchen
 
 int main() {

@@ -51,9 +51,9 @@ TEST(GradientDescentTest, LinearRegression) {
   std::copy(second_half.begin(), second_half.end(), std::back_inserter(inputs));
   EXPECT_EQ(model.all_parameters_count(), 7);
   std::vector validation = {inputs.front(), inputs.back()};
-  GradientDescent gd(&model, inputs, validation, 1);
+  GradientDescent gd(&model, inputs, 1);
   gd.set_parameters({&model, {0, 0, -5, 5, 0, 0, 0}});
-  while (gd.Step(0.0001) > 0.0001) {
+  while (gd.Step(validation, 0.0001) > 0.0001) {
     ASSERT_FALSE(std::isnan(gd.loss()));
     ASSERT_LT(gd.generation(), 500);
   }
@@ -73,9 +73,9 @@ TEST(GradientDescentTest, TwoXPlusOneStochastic) {
       validation = {
           {{{5}, {11}}},
       };
-  GradientDescent gd(&model, training, validation, 2);
+  GradientDescent gd(&model, training, 2);
   gd.set_parameters({&model, {1, -1}});
-  while (gd.Step(0.01) > 0.0001) {
+  while (gd.Step(validation, 0.01) > 0.0001) {
     ASSERT_LT(gd.generation(), 500) << " loss is " << gd.loss();
     ASSERT_FALSE(std::isnan(gd.loss()));
   }
@@ -95,9 +95,9 @@ TEST(GradientDescentTest, TwentyMinus5x) {
       validation_data = {
           {{3}, {5}},
       };
-  GradientDescent gd(&model, training_data, validation_data, 1);
+  GradientDescent gd(&model, training_data, 1);
   gd.set_parameters({&model, {-10, 10}});
-  while (gd.Step(0.005) > 0.005) {
+  while (gd.Step(validation_data, 0.005) > 0.005) {
     ASSERT_LT(gd.generation(), 1000) << " loss is " << gd.loss();
     ASSERT_FALSE(std::isnan(gd.loss()));
   }
@@ -121,8 +121,7 @@ TEST(GradientDescentTest, DISABLED_Categories) {
           {{-0.7}, kNegative}, {{0.7}, kPositive},
       };
 
-  GradientDescent gd(&model, training_data, training_data,
-                     training_data.size());
+  GradientDescent gd(&model, training_data, training_data.size());
   // Using random parameters may cause flaky test
   gd.set_parameters(
       {&model,
@@ -130,7 +129,7 @@ TEST(GradientDescentTest, DISABLED_Categories) {
         0.443869,  0.690705, 0.445741,  0.271055,    -0.520066, 0.275034,
         -0.113698, 0.692197, -0.808566, -0.00220008, -0.474052, -0.260813,
         -0.736804, 0.567592, 0.382297,  0.00242864}});
-  while (gd.Step(0.03) > 0.5 && gd.generation() < 1000) {
+  while (gd.Step(training_data, 0.03) > 0.5 && gd.generation() < 1000) {
   }
   // Bogus...
   EXPECT_EQ(model({5.3}, gd.parameters()), "negative");

@@ -1,12 +1,20 @@
+#include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
+#include <initializer_list>
 #include <iterator>
 #include <memory>
 #include <span>
+#include <type_traits>
+#include <utility>
 #include <valarray>
 
 #include "absl/log/check.h"
 #include "absl/strings/str_format.h"
 
+#include "uchen/memory.h"
+#include "uchen/parameters.h"
 #include "uchen/utils.h"
 
 #ifndef UCHEN_VECTOR_H
@@ -14,32 +22,39 @@
 
 namespace uchen {
 
-namespace internal {
+namespace details {
 
 template <typename V>
-class Store {
+struct VectorAlignOf : public std::integral_constant<size_t, alignof(V)> {};
+// 32 byte align for AVX and such
+template <>
+struct VectorAlignOf<float> : public std::integral_constant<size_t, 32> {};
+
+template <typename V, size_t C>
+class ArrayStore : public memory::Deletable {
  public:
-  virtual ~Store() = default;
-  virtual V* data() = 0;
-  virtual std::shared_ptr<Store<V>> NewStore(size_t size) = 0;
-};
-
-template <typename V>
-class ValarrayStore : public Store<V> {
- public:
-  explicit ValarrayStore(const std::valarray<V>& array) : array_(array) {}
-
-  V* data() override { return &(array_)[0]; }
-
-  std::shared_ptr<Store<V>> NewStore(size_t size) override {
-    return std::make_shared<ValarrayStore<V>>(std::valarray<V>(V{0}, size));
+  explicit ArrayStore(V value) {
+    for (auto& v : data_) {
+      v = value;
+    }
+  }
+  explicit ArrayStore(std::array<V, C> init) : data_(std::move(init)) {}
+  explicit ArrayStore(std::span<const V, C> init) {
+    std::copy(std::move_iterator(init.begin()), std::move_iterator(init.end()),
+              data_.begin());
   }
 
+  explicit ArrayStore(const std::valarray<V>& array) {
+    std::copy(std::begin(array), std::end(array), data_.begin());
+  }
+
+  std::span<V, C> data() { return data_; }
+
  private:
-  std::valarray<V> array_;
+  std::array<V, C> data_;
 };
 
-}  // namespace internal
+}  // namespace details
 
 template <typename V, size_t C>
   requires(C > 0)  // Might need to be dropped. I just like this check.
@@ -60,19 +75,27 @@ class Vector {
 
   Vector() : Vector(V{0}) {}
 
-  explicit Vector(const V& v) : Vector(std::valarray<V>(v, C)){};
+  explicit Vector(const V& v) : span_(static_cast<V*>(nullptr), C) {
+    auto store = std::make_shared<details::ArrayStore<V, C>>(v);
+    span_ = store->data();
+    store_ = std::move(store);
+  };
 
-  Vector(std::initializer_list<V> init) : Vector(std::valarray(init)) {
-    DCHECK_EQ(init.size(), C);
+  Vector(std::initializer_list<V> init) : span_(static_cast<V*>(nullptr), C) {
+    auto store = std::make_shared<details::ArrayStore<V, C>>(init);
+    span_ = store->data();
+    store_ = std::move(store);
   }
 
-  explicit Vector(const std::valarray<V>& values)
-      : Vector(std::make_shared<internal::ValarrayStore<V>>(values)) {}
+  explicit Vector(const std::valarray<V>& init)
+      : span_(static_cast<V*>(nullptr), C) {
+    auto store = std::make_shared<details::ArrayStore<V, C>>(init);
+    std::copy(std::begin(init), std::end(init), store->data().begin());
+    span_ = store->data();
+    store_ = std::move(store);
+  }
 
-  explicit Vector(std::shared_ptr<internal::Store<V>> store)
-      : store_(std::move(store)), span_(store_->data(), C) {}
-
-  Vector(std::span<const V, C> span, std::shared_ptr<internal::Store<V>> store)
+  Vector(std::span<const V, C> span, std::shared_ptr<memory::Deletable> store)
       : store_(std::move(store)), span_(span) {}
 
   auto begin() const { return span_.begin(); }
@@ -124,8 +147,6 @@ class Vector {
         Vector<V, C - D>(span_.template last<C - D>(), store_));
   }
 
-  internal::Store<V>* store() const { return store_.get(); }
-
   template <typename Sink>
   friend void AbslStringify(Sink& sink, const Vector& category) {
     absl::Format(&sink, "V{");
@@ -149,39 +170,69 @@ class Vector {
   }
 
   template <size_t C1>
-  Vector<V, C + C1> Join(const Vector<V, C1>& other) const {
-    auto s = store()->NewStore(C + C1);
-    auto* __restrict it = s->data();
+  Vector<V, C + C1> Join(const Vector<V, C1>& other,
+                         std::span<V, C + C1> buffer,
+                         std::shared_ptr<memory::Deletable> s) const {
+    auto* __restrict it = buffer.data();
     for (size_t i = 0; i < C; ++i) {
       *it++ = span_[i];
     }
     for (size_t i = 0; i < C1; ++i) {
       *it++ = other[i];
     }
-    return Vector<V, C + C1>(std::move(s));
+    return Vector<V, C + C1>(buffer, std::move(s));
   }
 
-  static Vector OneHot(size_t index,
-                       std::shared_ptr<internal::Store<V>> store = nullptr) {
-    if (store == nullptr) {
-      store = std::make_shared<internal::ValarrayStore<V>>(std::valarray<V>(C));
-    }
-    auto* __restrict it = store->data();
+  Vector Emancipate() const {
+    auto store = std::make_shared<details::ArrayStore<V, C>>(span_);
+    return Vector(store->data(), store);
+  }
+
+  static Vector OneHot(size_t index, std::span<V, C> buffer,
+                       std::shared_ptr<memory::Deletable> store) {
+    auto* __restrict it = buffer.data();
     for (size_t i = 0; i < C; ++i) {
       *it++ = index == i ? 1 : 0;
     }
-    return Vector(std::move(store));
+    return Vector(buffer, std::move(store));
   }
 
  private:
-  std::shared_ptr<internal::Store<V>> store_;
+  std::shared_ptr<memory::Deletable> store_;
   std::span<const V, C> span_;
 };
+
+template <typename V, size_t C>
+static Vector<V, C> Emancipate(const Vector<V, C>& result) {
+  return result.Emancipate();
+}
 
 template <size_t I, typename V, size_t C>
   requires(I < C)
 constexpr const V get(const uchen::Vector<V, C>& vector) noexcept {
   return vector[I];
+}
+
+template <typename V>
+struct alignas(V::elements > 4
+                   ? 32
+                   : alignof(std::array<typename V::value_type, V::elements>))
+    ContextForVector {
+  std::array<typename V::value_type, V::elements> data;
+};
+
+template <typename V, size_t PC = 0>
+struct VectorOutputLayer : public LayerTraitFields<V, PC, ContextForVector<V>> {
+};
+
+template <typename V>
+std::unique_ptr<memory::DeletableHandle<V>> NewVectorStore(
+    memory::LayerContext<V>* ctx) {
+  if (ctx != nullptr) {
+    return std::make_unique<memory::NonOwningHandle<V>>(ctx->GetScratchSpace());
+  } else {
+    return std::make_unique<memory::DeletableHolder<V>>();
+  }
 }
 
 }  // namespace uchen

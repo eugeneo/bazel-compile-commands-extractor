@@ -1,17 +1,44 @@
 #ifndef UCHEN_TRAINING_RNN_H
 #define UCHEN_TRAINING_RNN_H
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <memory>
+
+#include "uchen/memory.h"
+#include "uchen/rnn.h"
 #include "uchen/training/backprop.h"
 #include "uchen/training/model_gradients.h"
 
 namespace uchen::training {
 
-template <typename Input, typename Model, size_t HiddenState>
-class LayerGradient<
-    typename ::uchen::internal::RnnLayer<Input, Model, HiddenState>> {
+namespace impl {
+template <typename E, size_t C>
+class NonOwningStore final : public memory::DeletableHandle<std::array<E, C>> {
  public:
-  using layer_t =
-      typename ::uchen::internal::RnnLayer<Input, Model, HiddenState>;
+  explicit NonOwningStore(std::array<E, C>* array) : array_(array) {}
+  const std::array<E, C>* operator->() const { return array_; }
+  std::array<E, C>* operator->() { return array_; }
+  const std::array<E, C>& get() const { return *array_; }
+  std::array<E, C>& get() { return *array_; }
+  const std::array<E, C>& operator*() const { return *array_; }
+  std::array<E, C>& operator*() { return *array_; }
+
+ private:
+  std::array<E, C>* array_;
+};
+
+template <typename E, size_t C>
+std::unique_ptr<NonOwningStore<E, C>> CreateNonOwning(std::array<E, C>* array) {
+  return std::make_unique<NonOwningStore<E, C>>(array);
+}
+}  // namespace impl
+
+template <typename Input, typename Model, size_t HiddenState>
+class LayerGradient<typename ::uchen::RnnLayer<Input, Model, HiddenState>> {
+ public:
+  using layer_t = typename ::uchen::RnnLayer<Input, Model, HiddenState>;
 
   LayerGradient(const layer_t* layer, typename layer_t::input_t&& input,
                 Parameters<layer_t::parameter_count> parameters)
@@ -46,8 +73,14 @@ class LayerGradient<
       if constexpr (!internal::IsNoopInterceptor<decltype(interc)>) {
         interc->SetLayerContext(layer_);
       }
-      auto result_calc = nested_calc.ForwardPass(token.Join(state), mm_params,
-                                                 std::move(interc));
+      auto store = NewVectorStore<ContextForVector<Vector<
+          typename decltype(state)::value_type,
+          HiddenState +
+              std::remove_reference_t<decltype(*input_.begin())>::elements>>>(
+          nullptr);
+      auto result_calc = nested_calc.ForwardPass(
+          token.Join(state, store->get()->data, std::move(store)), mm_params,
+          std::move(interc));
       result = std::move(result_calc.first);
       mm_calcs.emplace_back(std::move(result_calc.second));
     }

@@ -1,4 +1,17 @@
 cc_test(
+    name = "arena_test",
+    size = "small",
+    srcs = ["arena.test.cc"],
+    deps = [
+        ":test_lib",
+        "//uchen:runtime",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
     name = "layers_test",
     size = "small",
     srcs = ["layers.test.cc"],

@@ -21,11 +21,14 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "test/test_lib.h"
+#include "uchen/layer_traits.h"
+#include "uchen/linear.h"
 #include "uchen/model.h"
 #include "uchen/parameters.h"
+#include "uchen/softmax.h"
 
-namespace uchen::testing {
-namespace {
+namespace uchen {
+namespace testing {
 
 template <typename V, size_t Elements>
 struct InputLayer {
@@ -40,13 +43,20 @@ struct InputLayer {
   }
 };
 
+}  // namespace testing
+
+template <typename V, size_t El>
+struct LayerTraits<testing::InputLayer<V, El>, std::valarray<V>>
+    : public LayerTraitFields<Vector<V, El>> {};
+
+namespace testing {
+
 template <typename V, size_t Elements>
 constexpr Model<InputLayer<V, Elements>> SimpleInput;
 
 TEST(LayersTest, LinearThreeInputsOneOutput) {
   Linear<Vector<float, 3>, 1> model;
-  parameters_t<decltype(model)> params =
-      MakeParametersAndValues<4>({4, -1, 2, -3});
+  Parameters<4> params = MakeParametersAndValues<4>({4, -1, 2, -3});
   EXPECT_THAT(model({1, -2, 3}, params),
               ::testing::ElementsAre(-1 - 4 - 9 + 4));
 }
@@ -117,8 +127,9 @@ TEST(LayersTest, SigmoidTest) {
                                      ::testing::DoubleNear(0.731, 0.001)));
 }
 
-}  // namespace
-}  // namespace uchen::testing
+}  // namespace testing
+
+}  // namespace uchen
 
 int main() {
   absl::InitializeLog();
