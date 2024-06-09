@@ -26,9 +26,8 @@ struct Linear {
           context = nullptr) const {
     auto store = NewVectorStore(context);
     Mul<input_t::elements>(inputs.data(), parameters.data(),
-                           store->get()->data.data());
-    return Vector<typename Input::value_type, Outputs>(store->get()->data,
-                                                       std::move(store));
+                           store->data().data());
+    return Vector<typename Input::value_type, Outputs>(std::move(store));
   }
 
  private:

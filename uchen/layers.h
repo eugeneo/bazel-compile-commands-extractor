@@ -62,13 +62,12 @@ struct ElementWise {
                       memory::LayerContext<ContextForVector<output_t>>*
                           context = nullptr) const {
     auto store = NewVectorStore(context);
-    std::span<typename V::value_type, V::elements> span = store->get()->data;
-    typename input_t::value_type* __restrict it = span.data();
+    std::span it = store->data();
     Op op;
     for (size_t i = 0; i < V::elements; ++i) {
       it[i] = op(inputs[i]);
     }
-    return output_t(span, std::move(store));
+    return output_t(std::move(store));
   }
 };
 
@@ -89,14 +88,14 @@ class MappedModel {
       const input_t& inputs, const Parameters<parameter_count>& parameters,
       memory::LayerContext<ContextForVector<output_t>>* context) const {
     auto store = NewVectorStore(context);
-    auto* __restrict it = store->get()->data.data();
+    auto* __restrict it = store->data().data();
     auto split_inputs = inputs.template split<Rs>();
     for (size_t i = 0; i < Rs; ++i) {
       for (const auto& v : model_(split_inputs[i], {&model_, parameters})) {
         *it++ = v;
       }
     }
-    return output_t(store->get()->data, std::move(store));
+    return output_t(std::move(store));
   }
 
   const Model& model() const { return model_; }

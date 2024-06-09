@@ -50,7 +50,7 @@ template <typename ScratchSpace>
 class LayerContext {
  public:
   virtual ~LayerContext() = default;
-  virtual ScratchSpace* GetScratchSpace() = 0;
+  virtual ScratchSpace* GetScratchArea() = 0;
 };
 
 struct EmptyArena {};

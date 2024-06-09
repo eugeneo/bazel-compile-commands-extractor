@@ -72,8 +72,7 @@ class RnnLayer {
       }
       first = false;
       auto store = NewVectorStore(context);
-      result = model_(token.Join(state, store->get()->data, std::move(store)),
-                      mm_params);
+      result = model_(token.Join(state, std::move(store)), mm_params);
     }
     return result;
   }

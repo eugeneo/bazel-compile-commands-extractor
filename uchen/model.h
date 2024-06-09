@@ -58,7 +58,7 @@ class InferenceLayerContext final
   explicit InferenceLayerContext(size_t index, Context& model_context)
       : index_(index), model_context_(model_context) {}
 
-  ScratchSpace* GetScratchSpace() override {
+  ScratchSpace* GetScratchArea() override {
     return model_context_.template LayerScratchSpace<LI>();
   }
 

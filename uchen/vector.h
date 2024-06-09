@@ -31,7 +31,13 @@ template <>
 struct VectorAlignOf<float> : public std::integral_constant<size_t, 32> {};
 
 template <typename V, size_t C>
-class ArrayStore : public memory::Deletable {
+class Store : public memory::Deletable {
+ public:
+  virtual std::span<V, C> data() = 0;
+};
+
+template <typename V, size_t C>
+class ArrayStore : public Store<V, C> {
  public:
   explicit ArrayStore(V value) {
     for (auto& v : data_) {
@@ -48,10 +54,36 @@ class ArrayStore : public memory::Deletable {
     std::copy(std::begin(array), std::end(array), data_.begin());
   }
 
-  std::span<V, C> data() { return data_; }
+  std::span<V, C> data() override { return data_; }
+
+  static std::unique_ptr<ArrayStore> NewInstance(V value = V(0)) {
+    return std::make_unique<ArrayStore>(value);
+  }
 
  private:
   std::array<V, C> data_;
+};
+
+template <typename V, size_t C>
+class NonOwningStore : public Store<V, C> {
+ public:
+  explicit NonOwningStore(std::span<V, C> data) : data_(data) {}
+  std::span<V, C> data() override { return data_; }
+
+ private:
+  std::span<V, C> data_;
+};
+
+template <typename V, size_t C>
+class StoreView : public Store<V, C> {
+ public:
+  StoreView(std::span<V, C> data, std::shared_ptr<memory::Deletable> ref)
+      : data_(data), ref_(std::move(ref)) {}
+  std::span<V, C> data() override { return data_; }
+
+ private:
+  std::span<V, C> data_;
+  std::shared_ptr<memory::Deletable> ref_;
 };
 
 }  // namespace details
@@ -75,37 +107,25 @@ class Vector {
 
   Vector() : Vector(V{0}) {}
 
-  explicit Vector(const V& v) : span_(static_cast<V*>(nullptr), C) {
-    auto store = std::make_shared<details::ArrayStore<V, C>>(v);
-    span_ = store->data();
-    store_ = std::move(store);
-  };
+  explicit Vector(const V& v)
+      : store_(std::make_shared<details::ArrayStore<V, C>>(v)) {}
 
-  Vector(std::initializer_list<V> init) : span_(static_cast<V*>(nullptr), C) {
-    auto store = std::make_shared<details::ArrayStore<V, C>>(init);
-    span_ = store->data();
-    store_ = std::move(store);
-  }
+  Vector(std::initializer_list<V> init)
+      : store_(std::make_shared<details::ArrayStore<V, C>>(init)) {}
 
   explicit Vector(const std::valarray<V>& init)
-      : span_(static_cast<V*>(nullptr), C) {
-    auto store = std::make_shared<details::ArrayStore<V, C>>(init);
-    std::copy(std::begin(init), std::end(init), store->data().begin());
-    span_ = store->data();
-    store_ = std::move(store);
-  }
+      : store_(std::make_shared<details::ArrayStore<V, C>>(init)) {}
 
-  Vector(std::span<const V, C> span, std::shared_ptr<memory::Deletable> store)
-      : store_(std::move(store)), span_(span) {}
+  explicit Vector(std::shared_ptr<details::Store<V, C>> store)
+      : store_(std::move(store)) {}
 
-  auto begin() const { return span_.begin(); }
-  auto end() const { return span_.end(); }
+  auto begin() const { return store_->data().begin(); }
+  auto end() const { return store_->data().end(); }
   constexpr size_t size() const { return C; }
 
-  V operator[](size_t i) const { return span_[i]; }
+  const V& operator[](size_t i) const { return store_->data()[i]; }
 
-  V* data() { return span_.data(); }
-  const V* data() const { return span_.data(); }
+  const V* data() const { return store_->data().data(); }
 
   template <typename V1, size_t C1>
   bool operator==(const Vector<V1, C1>& other) const {
@@ -113,16 +133,18 @@ class Vector {
       return false;
     }
     for (size_t i = 0; i < C; ++i) {
-      if (span_[i] != other.values_[i]) {
+      if ((*this)[i] != other.values_[i]) {
         return false;
       }
     }
     return true;
   }
 
+  bool operator==(const V& v) const { return C == 1 && (*this)[0] == v; }
+
   V sum() const {
     V result = V{0};
-    for (const V& v : span_) {
+    for (const V& v : store_.data()) {
       result += v;
     }
     return result;
@@ -133,8 +155,10 @@ class Vector {
   std::vector<Vector<V, C / Count>> split() const {
     constexpr size_t L = C / Count;
     std::vector<Vector<V, L>> result;
+    std::span d = store_->data();
     for (size_t i = 0; i < Count; ++i) {
-      result.emplace_back(span_.subspan(i * L, L).template first<L>(), store_);
+      result.emplace_back(std::make_shared<details::StoreView<V, L>>(
+          d.subspan(i * L, L).template first<L>(), store_));
     }
     return result;
   }
@@ -143,8 +167,8 @@ class Vector {
     requires(D >= 0 && D < C)
   std::pair<Vector<V, D>, Vector<V, C - D>> Split() const {
     return std::make_pair(
-        Vector<V, D>(span_.template first<D>(), store_),
-        Vector<V, C - D>(span_.template last<C - D>(), store_));
+        Vector<V, D>(data().template first<D>(), store_),
+        Vector<V, C - D>(data().template last<C - D>(), store_));
   }
 
   template <typename Sink>
@@ -161,8 +185,9 @@ class Vector {
 
   size_t ArgMax() const {
     size_t result = 0;
+    std::span d = store_->data();
     for (size_t i = 1; i < C; ++i) {
-      if (span_[i] > span_[result]) {
+      if (d[i] > d[result]) {
         result = i;
       }
     }
@@ -171,35 +196,28 @@ class Vector {
 
   template <size_t C1>
   Vector<V, C + C1> Join(const Vector<V, C1>& other,
-                         std::span<V, C + C1> buffer,
-                         std::shared_ptr<memory::Deletable> s) const {
-    auto* __restrict it = buffer.data();
-    for (size_t i = 0; i < C; ++i) {
-      *it++ = span_[i];
-    }
-    for (size_t i = 0; i < C1; ++i) {
-      *it++ = other[i];
-    }
-    return Vector<V, C + C1>(buffer, std::move(s));
+                         std::shared_ptr<details::Store<V, C + C1>> s) const {
+    auto* __restrict it = s->data().data();
+    std::copy(begin(), end(), it);
+    std::copy(other.begin(), other.end(), it + C);
+    return Vector<V, C + C1>(std::move(s));
   }
 
   Vector Emancipate() const {
-    auto store = std::make_shared<details::ArrayStore<V, C>>(span_);
-    return Vector(store->data(), store);
+    return Vector(std::make_shared<details::ArrayStore<V, C>>(store_->data()));
   }
 
-  static Vector OneHot(size_t index, std::span<V, C> buffer,
-                       std::shared_ptr<memory::Deletable> store) {
-    auto* __restrict it = buffer.data();
+  static Vector OneHot(size_t index,
+                       std::shared_ptr<details::Store<V, C>> store) {
+    std::span data = store->data();
     for (size_t i = 0; i < C; ++i) {
-      *it++ = index == i ? 1 : 0;
+      data[i] = index == i ? 1 : 0;
     }
-    return Vector(buffer, std::move(store));
+    return Vector(std::move(store));
   }
 
  private:
-  std::shared_ptr<memory::Deletable> store_;
-  std::span<const V, C> span_;
+  std::shared_ptr<details::Store<V, C>> store_;
 };
 
 template <typename V, size_t C>
@@ -219,19 +237,23 @@ struct alignas(V::elements > 4
                    : alignof(std::array<typename V::value_type, V::elements>))
     ContextForVector {
   std::array<typename V::value_type, V::elements> data;
+  std::unique_ptr<memory::NonOwningHandle<ContextForVector>> Pointer() {
+    return std::make_unique<memory::NonOwningHandle<ContextForVector>>(this);
+  }
 };
 
 template <typename V, size_t PC = 0>
 struct VectorOutputLayer : public LayerTraitFields<V, PC, ContextForVector<V>> {
 };
 
-template <typename V>
-std::unique_ptr<memory::DeletableHandle<V>> NewVectorStore(
-    memory::LayerContext<V>* ctx) {
+template <typename V, size_t C>
+std::unique_ptr<details::Store<V, C>> NewVectorStore(
+    memory::LayerContext<ContextForVector<Vector<V, C>>>* ctx) {
   if (ctx != nullptr) {
-    return std::make_unique<memory::NonOwningHandle<V>>(ctx->GetScratchSpace());
+    return std::make_unique<details::NonOwningStore<V, C>>(
+        ctx->GetScratchArea()->data);
   } else {
-    return std::make_unique<memory::DeletableHolder<V>>();
+    return std::make_unique<details::ArrayStore<V, C>>(0);
   }
 }
 

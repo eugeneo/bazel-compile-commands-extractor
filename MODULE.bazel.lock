@@ -1,6 +1,6 @@
 {
   "lockFileVersion": 6,
-  "moduleFileHash": "239453e29d09ce77c1ca2f68a0e36638a71ac8b11c553642d444569790779c6a",
+  "moduleFileHash": "3d4f0d7558d90ec926581fe926cf3754aee8573c224b5f2e39faba4d36f4b62a",
   "flags": {
     "cmdRegistries": [
       "https://bcr.bazel.build/"
@@ -114,7 +114,7 @@
     },
     "google_benchmark@_": {
       "name": "google_benchmark",
-      "version": "1.8.3",
+      "version": "1.8.4",
       "key": "google_benchmark@_",
       "repoName": "google_benchmark",
       "executionPlatformsToRegister": [],

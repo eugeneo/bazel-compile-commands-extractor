@@ -73,14 +73,13 @@ class LayerGradient<typename ::uchen::RnnLayer<Input, Model, HiddenState>> {
       if constexpr (!internal::IsNoopInterceptor<decltype(interc)>) {
         interc->SetLayerContext(layer_);
       }
-      auto store = NewVectorStore<ContextForVector<Vector<
+      auto store = NewVectorStore<
           typename decltype(state)::value_type,
           HiddenState +
-              std::remove_reference_t<decltype(*input_.begin())>::elements>>>(
+              std::remove_reference_t<decltype(*input_.begin())>::elements>(
           nullptr);
       auto result_calc = nested_calc.ForwardPass(
-          token.Join(state, store->get()->data, std::move(store)), mm_params,
-          std::move(interc));
+          token.Join(state, std::move(store)), mm_params, std::move(interc));
       result = std::move(result_calc.first);
       mm_calcs.emplace_back(std::move(result_calc.second));
     }

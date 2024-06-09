@@ -30,7 +30,7 @@ class CategoricalResult {
     double best_weight = std::numeric_limits<double>::lowest();
     for (size_t i = 0; i < S; ++i) {
       if (best_weight < weights_[i]) {
-        best_weight = weights[i];
+        best_weight = weights_[i];
         best_index = i;
       }
     }
@@ -140,8 +140,8 @@ class Categories {
     for (size_t i = 0; i < S; ++i) {
       store->data()[i] = inputs[i];
     }
-    return CategoricalResult<Category, S>(
-        categories_, Vector<double, S>(store->data(), std::move(store)));
+    return CategoricalResult<Category, S>(categories_,
+                                          Vector<double, S>(std::move(store)));
   }
 
   constexpr std::span<const Category, S> categories() const {

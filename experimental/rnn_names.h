@@ -49,18 +49,17 @@ class Input {
     value_type operator*() const {
       auto store = std::make_unique<
           details::ArrayStore<value_type::value_type, value_type::elements>>(0);
-      std::span span = store->data();
       if (ind_ == 0) {
-        return value_type::OneHot(0, span, std::move(store));
+        return value_type::OneHot(0, std::move(store));
       }
       if (ind_ == data_.length() + 1) {
-        return value_type::OneHot(1, span, std::move(store));
+        return value_type::OneHot(1, std::move(store));
       }
       char c = std::tolower(data_[ind_]);
       if (c >= 'a' && c <= 'z') {
-        return value_type::OneHot(c - 'a' + 3, span, std::move(store));
+        return value_type::OneHot(c - 'a' + 3, std::move(store));
       }
-      return value_type::OneHot(2, span, std::move(store));
+      return value_type::OneHot(2, std::move(store));
     }
 
    private:
