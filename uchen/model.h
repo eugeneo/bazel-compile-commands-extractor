@@ -13,6 +13,7 @@
 #include <valarray>
 #include <vector>
 
+#include "absl/functional/any_invocable.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 #include "absl/strings/str_format.h"
@@ -25,46 +26,61 @@
 
 namespace uchen {
 
-template <typename Model>
-class InferenceContext {
- public:
-  explicit InferenceContext(Model* /* model for inference */) {}
+template <typename Model, typename Input>
+struct Context {
+ private:
+  template <size_t I>
+  struct LayerFn {
+    using type = absl::AnyInvocable<
+        typename Model::template Traits<I>::scratch_space_t*()>;
+  };
 
-  template <size_t LI>
-  auto* LayerScratchSpace() {
-    while (buffers_.size() <= LI) {
-      buffers_.emplace_back(nullptr);
-    }
-    using Area = typename Model::template Traits<LI>::scratch_space_t;
-    if (buffers_[LI] == nullptr) {
-      buffers_[LI] = std::make_unique<memory::DeletableHolder<Area>>();
-    }
-    return static_cast<memory::DeletableHolder<Area>*>(buffers_[LI].get())
-        ->get();
+  template <size_t... Ls>
+  static auto Init(std::index_sequence<Ls...> indexes) {
+    return std::tuple<typename LayerFn<Ls>::type...>();
   }
 
- private:
-  std::vector<std::unique_ptr<memory::Deletable>> buffers_;
+ public:
+  decltype(Init(std::make_index_sequence<Model::kLayers>())) LayerMemory;
 };
 
 namespace internal {
 
-template <typename L, typename I, typename Context, size_t LI>
-class InferenceLayerContext final
-    : public memory::LayerContext<typename LayerTraits<L, I>::scratch_space_t> {
+template <typename M, typename I>
+class ContextForInfer {
  public:
-  using ScratchSpace = typename LayerTraits<L, I>::scratch_space_t;
-
-  explicit InferenceLayerContext(size_t index, Context& model_context)
-      : index_(index), model_context_(model_context) {}
-
-  ScratchSpace* GetScratchArea() override {
-    return model_context_.template LayerScratchSpace<LI>();
+  template <size_t... L>
+  Context<M, I> GetContext(std::index_sequence<L...> seq) {
+    return {.LayerMemory = std::make_tuple(GetterForLayer<L>()...)};
   }
 
  private:
-  size_t index_;
-  Context& model_context_;
+  template <size_t Ind>
+  auto GetterForLayer() {
+    using S = typename M::template Traits<Ind>::scratch_space_t;
+    while (memory_segments_.size() <= Ind) {
+      memory_segments_.emplace_back(nullptr);
+    }
+    if (memory_segments_[Ind] == nullptr) {
+      memory_segments_[Ind] = std::make_unique<memory::DeletableHolder<S>>();
+    }
+    auto* ptr =
+        static_cast<memory::DeletableHolder<S>*>(memory_segments_[Ind].get())
+            ->get();
+    return absl::AnyInvocable<S*()>([ptr]() { return ptr; });
+  }
+
+  std::vector<std::unique_ptr<memory::Deletable>> memory_segments_;
+};
+
+template <typename SA>
+class InferenceLayerContext final : public memory::LayerContext<SA> {
+ public:
+  explicit InferenceLayerContext(SA* area) : area_(area) {}
+  SA* GetScratchArea() override { return area_; }
+
+ private:
+  SA* area_;
 };
 
 }  // namespace internal
@@ -177,14 +193,16 @@ class Model {
 
   auto operator()(const typename Model::input_t& input,
                   const ModelParameters<Model>& parameters) const {
-    InferenceContext context(this);
-    auto r = infer_layer<0>(input, parameters, context);
+    internal::ContextForInfer<Model, input_t> context_for_infer;
+    auto ctx =
+        context_for_infer.GetContext(std::make_index_sequence<kLayers>());
+    auto r = infer_layer<0>(input, parameters, ctx);
     return Emancipate(std::move(r));
   }
 
   auto operator()(const typename Model::input_t& input,
                   const ModelParameters<Model>& parameters,
-                  auto& context) const {
+                  Context<Model, input_t>& context) const {
     return infer_layer<0>(input, parameters, context);
   }
 
@@ -215,9 +233,8 @@ class Model {
   auto infer_layer(const typename L<Ind>::input_t& input,
                    const ModelParameters<Model>& parameters,
                    auto& context) const {
-    internal::InferenceLayerContext<L<Ind>, typename L<Ind>::input_t,
-                                    decltype(context), Ind>
-        layer_context(Ind, context);
+    internal::InferenceLayerContext layer_context(
+        std::get<Ind>(context.LayerMemory)());
     auto intermediate =
         InvokeLayer(&std::get<Ind>(layers_), input,
                     parameters.template layer_parameters<Ind>(), layer_context);
