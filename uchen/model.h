@@ -11,6 +11,7 @@
 #include <type_traits>
 #include <utility>
 #include <valarray>
+#include <variant>
 #include <vector>
 
 #include "absl/functional/any_invocable.h"
@@ -49,28 +50,80 @@ namespace internal {
 template <typename M, typename I>
 class ContextForInfer {
  public:
-  template <size_t... L>
-  Context<M, I> GetContext(std::index_sequence<L...> seq) {
-    return {.LayerMemory = std::make_tuple(GetterForLayer<L>()...)};
+  Context<M, I> GetContext() {
+    return {.LayerMemory = MakeVtable(std::make_index_sequence<M::kLayers>())};
   }
 
  private:
   template <size_t Ind>
   auto GetterForLayer() {
+    static_assert(Ind < M::kLayers, "Index out of range");
     using S = typename M::template Traits<Ind>::scratch_space_t;
-    while (memory_segments_.size() <= Ind) {
-      memory_segments_.emplace_back(nullptr);
-    }
-    if (memory_segments_[Ind] == nullptr) {
-      memory_segments_[Ind] = std::make_unique<memory::DeletableHolder<S>>();
-    }
-    auto* ptr =
-        static_cast<memory::DeletableHolder<S>*>(memory_segments_[Ind].get())
-            ->get();
-    return absl::AnyInvocable<S*()>([ptr]() { return ptr; });
+    return absl::AnyInvocable<S*()>([ctx = this]() mutable {
+      S* ptr = nullptr;
+      if constexpr ((Ind & 1) == 0) {
+        ptr = std::get_if<Ind / 2>(&ctx->evens_);
+        if (ptr == nullptr) {
+          ctx->evens_.template emplace<Ind / 2>();
+          ptr = &std::get<Ind / 2>(ctx->evens_);
+        }
+      } else {
+        ptr = std::get_if<Ind / 2>(&ctx->odds_);
+        if (ptr == nullptr) {
+          ctx->odds_.template emplace<Ind / 2>();
+          ptr = &std::get<Ind / 2>(ctx->odds_);
+        }
+      }
+      return ptr;
+    });
   }
 
-  std::vector<std::unique_ptr<memory::Deletable>> memory_segments_;
+  template <size_t... L>
+  auto MakeVtable(std::index_sequence<L...> seq) {
+    return std::make_tuple(GetterForLayer<L>()...);
+  }
+
+  struct Areas {
+    template <size_t... Ls>
+    static auto InitTuple(std::index_sequence<Ls...> /* seq */) {
+      return std::tuple<typename M::template Traits<Ls>::scratch_space_t...>();
+    }
+
+    using type_t = decltype(InitTuple(std::make_index_sequence<M::kLayers>()));
+  };
+
+  struct Odds {
+    template <size_t... Is>
+    static auto InitVariant(std::index_sequence<Is...> /* seq */) {
+      if constexpr (sizeof...(Is) == 0) {
+        return std::variant<int>();
+      } else {
+        return std::variant<
+            typename M::template Traits<1 + Is * 2>::scratch_space_t...>();
+      }
+    }
+
+    using type_t =
+        decltype(InitVariant(std::make_index_sequence<M::kLayers / 2>()));
+  };
+
+  struct Evens {
+    template <size_t... Is>
+    static auto InitVariant(std::index_sequence<Is...> /* seq */) {
+      if constexpr (sizeof...(Is) == 0) {
+        return std::variant<int>();
+      } else {
+        return std::variant<
+            typename M::template Traits<Is * 2>::scratch_space_t...>();
+      }
+    }
+
+    using type_t =
+        decltype(InitVariant(std::make_index_sequence<(M::kLayers + 1) / 2>()));
+  };
+
+  typename Evens::type_t evens_;
+  typename Odds::type_t odds_;
 };
 
 template <typename SA>
@@ -193,10 +246,10 @@ class Model {
 
   auto operator()(const typename Model::input_t& input,
                   const ModelParameters<Model>& parameters) const {
-    internal::ContextForInfer<Model, input_t> context_for_infer;
-    auto ctx =
-        context_for_infer.GetContext(std::make_index_sequence<kLayers>());
-    auto r = infer_layer<0>(input, parameters, ctx);
+    internal::ContextForInfer<Model, std::remove_cvref_t<decltype(input)>>
+        context_for_infer;
+    Context ctx = context_for_infer.GetContext();
+    auto r = operator()(input, parameters, ctx);
     return Emancipate(std::move(r));
   }
 
