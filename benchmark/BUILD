@@ -46,7 +46,6 @@ cc_binary(
         "//uchen:runtime",
         "//uchen/training",
         "//uchen/training:rnn",
-        "//uchen/training/brainsurgeon:training_printer",
         "@abseil-cpp//absl/functional:any_invocable",
         "@abseil-cpp//absl/log",
         "@abseil-cpp//absl/log:check",
@@ -61,6 +60,7 @@ cc_binary(
     srcs = ["softmax.cc"],
     deps = [
         "//uchen:runtime",
+        "//uchen:softmax",
         "@abseil-cpp//absl/functional:any_invocable",
         "@abseil-cpp//absl/log",
         "@abseil-cpp//absl/log:check",

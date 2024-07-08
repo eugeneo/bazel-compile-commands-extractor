@@ -39,7 +39,8 @@ struct InputLayer {
 };
 
 template <typename V>
-struct LayerTraits<InputLayer<V>, V> : public LayerTraitFields<V> {};
+struct LayerTraits<InputLayer<V>, V>
+    : public LayerTraitFields<V, 0, details::Empty, true> {};
 
 template <typename V, size_t HiddenState>
 using WithHiddenState = std::pair<V, Vector<float, HiddenState>>;

@@ -4,114 +4,171 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <list>
 #include <memory>
+#include <vector>
 
+#include "uchen/layer_traits.h"
 #include "uchen/memory.h"
+#include "uchen/parameters.h"
 #include "uchen/rnn.h"
 #include "uchen/training/backprop.h"
 #include "uchen/training/model_gradients.h"
 
 namespace uchen::training {
-
 namespace impl {
-template <typename E, size_t C>
-class NonOwningStore final : public memory::DeletableHandle<std::array<E, C>> {
+
+template <typename I, typename M, size_t HS>
+constexpr size_t Params = LayerTraits<RnnLayer<I, M, HS>, I>::parameter_count;
+}
+
+template <typename I, typename M, size_t HS, typename HH>
+class RecordingRnnScratchArea final
+    : public ::uchen::internal::RnnScratchArea<I, M, HS, HH> {
+ private:
+  using Base = ::uchen::internal::RnnScratchArea<I, M, HS, HH>;
+
+  class RunIterator {
+   private:
+    class Run {
+     public:
+      Run(training::ForwardPassResult<M, typename Base::mm_input_t>* mm,
+          training::ForwardPassResult<HH, typename M::output_t>* hh)
+          : mm_(mm), hh_(hh) {}
+
+      auto MmGradients(
+          const Vector<float, M::output_t::elements>& output_gradients) {
+        return mm_->CalculateParameterGradients(output_gradients);
+      }
+
+      auto HhGradients(const Vector<float, HS>& output_gradients) {
+        return hh_->CalculateParameterGradients(output_gradients);
+      }
+
+      bool has_hh() const { return hh_ != nullptr; }
+
+     private:
+      training::ForwardPassResult<M, typename Base::mm_input_t>* mm_;
+      training::ForwardPassResult<HH, typename M::output_t>* hh_;
+    };
+
+   public:
+    RunIterator(typename std::list<training::ForwardPassResult<
+                    M, typename Base::mm_input_t>>::reverse_iterator mm_iter,
+                typename std::list<training::ForwardPassResult<
+                    HH, typename M::output_t>>::reverse_iterator hh_iter,
+                typename std::list<training::ForwardPassResult<
+                    HH, typename M::output_t>>::reverse_iterator hh_end_iter)
+        : mm_iter_(mm_iter), hh_iter_(hh_iter), hh_end_iter_(hh_end_iter) {}
+
+    Run operator*() {
+      return Run(&(*mm_iter_),
+                 hh_iter_ == hh_end_iter_ ? nullptr : &(*hh_iter_));
+    }
+
+    bool operator==(const RunIterator& other) const {
+      return mm_iter_ == other.mm_iter_ && hh_iter_ == other.hh_iter_;
+    }
+
+    bool operator!=(const RunIterator& other) const {
+      return !(other == *this);
+    }
+
+    RunIterator& operator++() {
+      mm_iter_++;
+      if (hh_iter_ != hh_end_iter_) {
+        hh_iter_++;
+      }
+      return *this;
+    }
+
+   private:
+    typename std::list<training::ForwardPassResult<
+        M, typename Base::mm_input_t>>::reverse_iterator mm_iter_;
+    typename std::list<training::ForwardPassResult<HH, typename M::output_t>>::
+        reverse_iterator hh_iter_;
+    typename std::list<training::ForwardPassResult<HH, typename M::output_t>>::
+        reverse_iterator hh_end_iter_;
+  };
+
  public:
-  explicit NonOwningStore(std::array<E, C>* array) : array_(array) {}
-  const std::array<E, C>* operator->() const { return array_; }
-  std::array<E, C>* operator->() { return array_; }
-  const std::array<E, C>& get() const { return *array_; }
-  std::array<E, C>& get() { return *array_; }
-  const std::array<E, C>& operator*() const { return *array_; }
-  std::array<E, C>& operator*() { return *array_; }
+  Vector<typename Base::value_type, HS> hh_run(
+      const typename M::output_t& input, const HH& model,
+      const ModelParameters<HH>& parameters) override {
+    hh_passes_.emplace_back(&model, input, parameters);
+    return hh_passes_.back().result();
+  }
+
+  typename M::output_t mm_run(const typename Base::mm_input_t& input,
+                              const M& model,
+                              const ModelParameters<M>& parameters) override {
+    mm_passes_.emplace_back(&model, input, parameters);
+    return mm_passes_.back().result();
+  }
+
+  virtual std::unique_ptr<typename Base::pass_input_store_t> get_input_store()
+      override {
+    input_stores_.emplace_back();
+    return std::make_unique<details::NonOwningStore<
+        typename Base::mm_input_t::value_type, Base::mm_input_t::elements>>(
+        input_stores_.back());
+  }
+
+  size_t runs() const { return mm_passes_.size(); }
+
+  RunIterator begin() {
+    return RunIterator(mm_passes_.rbegin(), hh_passes_.rbegin(),
+                       hh_passes_.rend());
+  }
+
+  RunIterator end() {
+    return RunIterator(mm_passes_.rend(), hh_passes_.rend(), hh_passes_.rend());
+  }
 
  private:
-  std::array<E, C>* array_;
+  using input_store_t = std::array<typename Base::mm_input_t::value_type,
+                                   Base::mm_input_t::elements>;
+  std::list<input_store_t> input_stores_;
+  std::list<training::ForwardPassResult<M, typename Base::mm_input_t>>
+      mm_passes_;
+  std::list<training::ForwardPassResult<HH, typename M::output_t>> hh_passes_;
 };
 
-template <typename E, size_t C>
-std::unique_ptr<NonOwningStore<E, C>> CreateNonOwning(std::array<E, C>* array) {
-  return std::make_unique<NonOwningStore<E, C>>(array);
+template <typename I, typename M, size_t HS,
+          typename HH = typename RnnLayer<I, M, HS>::HH>
+Vector<float, 1> ComputeGradients(
+    const RnnLayer<I, M, HS>& /* layer */, const I& /* input */,
+    Vector<float, M::output_t::elements> output_gradients,
+    const Parameters<training::impl::Params<I, M, HS>>& /* parameters */,
+    std::span<float, training::impl::Params<I, M, HS>> parameter_gradients,
+    ::uchen::internal::RnnScratchArea<I, M, HS, HH>* area) {
+  auto* run_record = static_cast<RecordingRnnScratchArea<I, M, HS, HH>*>(area);
+  ParameterGradients<M> m_gradients;
+  ParameterGradients<HH> hh_gradients;
+  for (auto run : *run_record) {
+    auto g1 = run.MmGradients(output_gradients);
+    m_gradients += g1.second;
+    if (run.has_hh()) {
+      auto g2 = run.HhGradients(Vector<float, HS>(
+          std::make_unique<details::NonOwningStore<float, HS>>(
+              std::span<float, HS>(
+                  const_cast<float*>(g1.first.data()) + g1.first.size() - HS,
+                  HS))));
+      output_gradients = g2.first;
+      hh_gradients += g2.second;
+    }
+  }
+  std::copy(m_gradients.begin(), m_gradients.end(),
+            parameter_gradients.begin());
+  std::copy(hh_gradients.begin(), hh_gradients.end(),
+            parameter_gradients.begin() + m_gradients.size());
+  return {0};  // Does not matter
 }
-}  // namespace impl
 
-template <typename Input, typename Model, size_t HiddenState>
-class LayerGradient<typename ::uchen::RnnLayer<Input, Model, HiddenState>> {
- public:
-  using layer_t = typename ::uchen::RnnLayer<Input, Model, HiddenState>;
-
-  LayerGradient(const layer_t* layer, typename layer_t::input_t&& input,
-                Parameters<layer_t::parameter_count> parameters)
-      : layer_(layer), input_(std::move(input)), parameters_(parameters) {}
-
-  typename layer_t::output_t Forward(auto interceptor) {
-    ModelGradientCalculator nested_calc(layer_->model());
-    ModelGradientCalculator hh_calc(layer_->hh_model());
-    constexpr size_t params = std::remove_pointer_t<
-        decltype(layer_->model())>::all_parameters_count();
-    Vector<typename layer_t::output_t::value_type, HiddenState> state(0);
-    typename layer_t::output_t result(0);
-    bool first = true;  // No need to go through hh model on all iterations
-    ModelParameters mm_params(layer_->model(),
-                              parameters_.template starting<0, params>());
-    ModelParameters hh_params(layer_->hh_model(),
-                              parameters_.template starting<params>());
-    for (const auto& token : input_) {
-      if (!first) {
-        auto interc =
-            InterceptorForNestedModel(interceptor, layer_->hh_model());
-        if constexpr (!internal::IsNoopInterceptor<decltype(interc)>) {
-          interc->SetLayerContext(layer_);
-        }
-        auto state_hhcalc = hh_calc.ForwardPass(std::move(result), hh_params,
-                                                std::move(interc));
-        state = std::move(state_hhcalc.first);
-        hh_calcs.emplace_back(std::move(state_hhcalc.second));
-      }
-      first = false;
-      auto interc = InterceptorForNestedModel(interceptor, layer_->hh_model());
-      if constexpr (!internal::IsNoopInterceptor<decltype(interc)>) {
-        interc->SetLayerContext(layer_);
-      }
-      auto store = NewVectorStore<
-          typename decltype(state)::value_type,
-          HiddenState +
-              std::remove_reference_t<decltype(*input_.begin())>::elements>(
-          nullptr);
-      auto result_calc = nested_calc.ForwardPass(
-          token.Join(state, std::move(store)), mm_params, std::move(interc));
-      result = std::move(result_calc.first);
-      mm_calcs.emplace_back(std::move(result_calc.second));
-    }
-    return result;
-  }
-
-  Gradients Backward(std::valarray<float> output_gradients) {
-    std::valarray<float> parameter_gradients(0.f, layer_t::parameter_count);
-    size_t mm_pars = layer_->model()->all_parameters_count();
-    for (int i = mm_calcs.size() - 1; i >= 0; i--) {
-      Gradients grad = mm_calcs[i](std::move(output_gradients));
-      parameter_gradients[std::slice(0, mm_pars, 1)] +=
-          grad.parameter_gradients;
-      if (i > 0) {
-        grad = hh_calcs[i - 1](grad.input_gradients[std::slice(
-            grad.input_gradients.size() - HiddenState, HiddenState, 1)]);
-        output_gradients = std::move(grad.input_gradients);
-        parameter_gradients[std::slice(
-            mm_pars, layer_->hh_model()->all_parameters_count(), 1)] +=
-            std::move(grad.parameter_gradients);
-      }
-    }
-    // Input gradients don't seem to make sense right now.
-    return {.input_gradients = {}, .parameter_gradients = parameter_gradients};
-  }
-
- private:
-  const layer_t* layer_;
-  typename layer_t::input_t input_;
-  Parameters<layer_t::parameter_count> parameters_;
-  std::vector<internal::calculator_t> mm_calcs;
-  std::vector<internal::calculator_t> hh_calcs;
+template <typename I, typename M, size_t HS, typename NL>
+struct ConcreteTypeForGradient<
+    ::uchen::internal::RnnScratchArea<I, M, HS, NL>> {
+  using type = RecordingRnnScratchArea<I, M, HS, NL>;
 };
 
 }  // namespace uchen::training

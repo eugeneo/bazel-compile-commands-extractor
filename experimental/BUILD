@@ -5,7 +5,9 @@ cc_library(
     srcs = ["rnn_names.cc"],
     hdrs = ["rnn_names.h"],
     deps = [
+        "//uchen:rnn",
         "//uchen:runtime",
+        "//uchen:softmax",
         "@abseil-cpp//absl/log",
     ],
 )

@@ -1,133 +1,143 @@
 #ifndef UCHEN_TRAINING_MODEL_GRADIENTS_H
 #define UCHEN_TRAINING_MODEL_GRADIENTS_H
 
+#include <type_traits>
+#include <utility>
 #include <valarray>
 
 #include "absl/functional/any_invocable.h"
 
 #include "uchen/layer_traits.h"
+#include "uchen/layers.h"
 #include "uchen/parameters.h"
 #include "uchen/training/backprop.h"
 
 namespace uchen::training {
 
-namespace internal {
+template <typename V>
+struct Materializer;
 
-using calculator_t =
-    absl::AnyInvocable<Gradients(std::valarray<float>&& gradients)>;
-
-template <typename T>
-struct InterceptorTraits {
-  static constexpr bool is_noop = false;
-};
-
-template <>
-struct InterceptorTraits<std::nullptr_t> {
-  static constexpr bool is_noop = true;
-};
-
-template <typename I>
-constexpr bool IsNoopInterceptor = InterceptorTraits<I>::is_noop;
-
-Gradients BackPass(
-    std::valarray<float> output_gradients, size_t parameter_count,
-    std::span<absl::AnyInvocable<Gradients(std::valarray<float>&& gradients)>>
-        backward_passes);
-
-}  // namespace internal
-
-template <typename I>
-auto InterceptorForNestedModel(I interceptor, const auto* model) {
-  if constexpr (internal::IsNoopInterceptor<I>) {
-    return nullptr;
-  } else {
-    return interceptor->ForNestedModel(model);
+template <typename V, size_t E>
+struct Materializer<Vector<V, E>> {
+  static Vector<V, E> materialize(
+      uchen::ContextForVector<uchen::Vector<V, E>>* store) {
+    return Vector<V, E>(
+        std::make_shared<details::NonOwningStore<V, E>>(store->data));
   }
-}
+};
 
-template <typename Model>
-class ModelGradientCalculator {
+template <typename V>
+struct ConcreteTypeForGradient {
+  using type = V;
+};
+
+template <typename M, typename I>
+class ForwardPassResult {
  public:
-  explicit ModelGradientCalculator(const Model* model) : model_(model) {}
+  ForwardPassResult(const M* m, const I& input,
+                    const ModelParameters<M>& parameters)
+      : model_(m), input_(input), parameters_(parameters), ctx_(m) {
+    result_ = (*m)(input, parameters, ctx_);
+  }
 
-  template <typename Interceptor>
-  std::pair<typename Model::output_t, internal::calculator_t> ForwardPass(
-      typename Model::input_t input, const ModelParameters<Model>& parameters,
-      Interceptor interceptor) {
-    // Parameters should outlive the invocable we return.
-    auto retained_parameters =
-        std::make_unique<ModelParameters<Model>>(parameters);
-    std::array<absl::AnyInvocable<Gradients(std::valarray<float> && gradients)>,
-               Model::kLayers>
-        backpasses;
-    auto result = EvaluateLayer<0>(std::move(input), *retained_parameters,
-                                   &backpasses, interceptor);
-    return std::make_pair(
-        std::move(result),
-        [bp = std::move(backpasses), pars = std::move(retained_parameters),
-         interceptor](std::valarray<float>&& gradients) mutable {
-          (void)interceptor;
-          auto loss = std::forward<std::valarray<float>>(gradients);
-          auto result =
-              internal::BackPass(loss, Model::all_parameters_count(), bp);
-          if constexpr (!internal::IsNoopInterceptor<Interceptor>) {
-            interceptor->OnBackwardPassDone(result, loss);
-          }
-          return result;
-        });
+  typename M::output_t result() const { return result_; }
+
+  auto CalculateParameterGradients(
+      const Vector<float, M::output_t::elements>& loss_gradients) {
+    ParameterGradients<M> gradients;
+    auto input_gradients = ComputeParameterGradients(
+        loss_gradients, gradients, std::make_index_sequence<M::kLayers>());
+    return std::make_pair(std::move(input_gradients), std::move(gradients));
   }
 
  private:
-  template <size_t LI>
-  auto MakeLayerGradient(typename Model::template L<LI>::input_t&& input,
-                         const ModelParameters<Model>& parameters) {
-    if constexpr (Model::template Traits<LI>::needs_parameters) {
-      return LayerGradient(&model_->template layer<LI>(), std::move(input),
-                           parameters.template layer_parameters<LI>());
-    } else {
-      return LayerGradient(&model_->template layer<LI>(), std::move(input));
-    }
-  }
+  template <size_t L>
+  class LayerBackpropagation {
+   public:
+    LayerBackpropagation(ForwardPassResult<M, I>* fpr,
+                         ParameterGradients<M>* gradients)
+        : fpr_(fpr), gradients_(gradients) {}
 
-  template <size_t LI>
-  typename Model::output_t EvaluateLayer(
-      typename Model::template L<LI>::input_t&& input,
-      const ModelParameters<Model>& parameters,
-      std::array<
-          absl::AnyInvocable<Gradients(std::valarray<float>&& gradients)>,
-          Model::kLayers>* out_backpasses,
-      auto interceptor) {
-    using L = typename Model::template L<LI>;
-    LayerGradient<L> gradient =
-        MakeLayerGradient<LI>(std::move(input), parameters);
-    typename Model::output_t output;
-    typename Model::template Traits<LI>::output_t intermediate =
-        gradient.Forward(interceptor);
-    if constexpr (!internal::IsNoopInterceptor<decltype(interceptor)>) {
-      interceptor->OnLayerForwardPass(
-          LI, parameters.template layer_parameters<LI>(), intermediate);
-    }
-
-    if constexpr (LI == Model::kLayers - 1) {
-      output = std::move(intermediate);
-    } else {
-      output = EvaluateLayer<LI + 1>(std::move(intermediate), parameters,
-                                     out_backpasses, interceptor);
-    }
-    (*out_backpasses)[LI] = ([layer = std::move(gradient), interceptor](
-                                 std::valarray<float>&& gradients) mutable {
-      // Compiler meh
-      (void)interceptor;
-      auto result = layer.Backward(gradients);
-      if constexpr (!internal::IsNoopInterceptor<decltype(interceptor)>) {
-        interceptor->OnLayerBackwardPass(LI, result);
+    const auto layer_input() {
+      if constexpr (L == 0) {
+        return fpr_->input_;
+      } else if constexpr (M::template Traits<L - 1>::skip) {
+        if constexpr (L == 1) {
+          return fpr_->input_;
+        } else {
+          return Materializer<typename M::template Traits<L - 2>::output_t>::
+              materialize(&std::get<L - 2>(fpr_->ctx_.tuple()));
+        }
+      } else {
+        return Materializer<typename M::template Traits<L - 1>::output_t>::
+            materialize(&std::get<L - 1>(fpr_->ctx_.tuple()));
       }
-      return result;
-    });
-    return output;
+    }
+
+    template <size_t C>
+    auto operator<(const Vector<float, C>& loss_grad) {
+      return ComputeGradients(
+          fpr_->model_->template layer<L>(), layer_input(), loss_grad,
+          fpr_->parameters_.template layer_parameters<L>(),
+          gradients_->template layer_parameter_gradients<L>(),
+          &std::get<L>(fpr_->ctx_.tuple()));
+    }
+
+   private:
+    ForwardPassResult<M, I>* fpr_;
+    ParameterGradients<M>* gradients_;
+  };
+
+  class ContextForGradientCalculation final : public memory::Context<M, I> {
+   public:
+    explicit ContextForGradientCalculation(const M* model)
+        : vtable_(
+              BuildVtable(&areas_, std::make_index_sequence<M::kLayers>())) {}
+
+    typename memory::Context<M, I>::vtable_t& GetLayerArenas() override {
+      return vtable_;
+    }
+
+    auto& tuple() { return areas_; }
+
+   private:
+    template <typename T, size_t... Idx>
+    static auto BuildVtable(T* tuple,
+                            std::index_sequence<Idx...> /* ignore */) {
+      return std::make_tuple(Getter<T, Idx>(tuple)...);
+    }
+
+    template <typename T, size_t Idx>
+    static absl::AnyInvocable<
+        typename M::template Traits<Idx>::scratch_area_t*()>
+    Getter(T* tuple) {
+      return [=]() { return &std::get<Idx>(*tuple); };
+    }
+
+    template <size_t... Ind>
+    static auto LayerAreasTuple(std::index_sequence<Ind...> /* unused */) {
+      return std::tuple<typename ConcreteTypeForGradient<
+          typename M::template Traits<Ind>::scratch_area_t>::type...>();
+    }
+
+    typename memory::Context<M, I>::vtable_t vtable_;
+    decltype(LayerAreasTuple(std::make_index_sequence<M::kLayers>())) areas_;
+  };
+
+  template <size_t... Layer>
+  auto ComputeParameterGradients(
+      const Vector<float, M::output_t::elements>& loss_gradients,
+      ParameterGradients<M>& gradients,
+      std::index_sequence<Layer...> /* unused */) {
+    return (LayerBackpropagation<Layer>(this, &gradients) < ... <
+            loss_gradients);
   }
 
-  const Model* model_;
+  const M* model_;
+  const I input_;
+  const ModelParameters<M> parameters_;
+  ContextForGradientCalculation ctx_;
+  typename M::output_t result_;
 };
 
 }  // namespace uchen::training

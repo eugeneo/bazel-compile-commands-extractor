@@ -1,7 +1,8 @@
-#include "uchen/training/grad.h"
-
+#include <algorithm>
 #include <array>
 #include <cstddef>
+#include <initializer_list>
+#include <memory>
 #include <span>
 #include <string_view>
 #include <type_traits>
@@ -21,29 +22,27 @@
 #include "uchen/parameters.h"
 #include "uchen/training/backprop.h"
 #include "uchen/training/loss.h"
+#include "uchen/training/model_gradients.h"
+#include "uchen/training/training.h"
 #include "uchen/vector.h"
 
 namespace uchen::training::testing {
 
 namespace {
 
-using ::uchen::testing::EqValarray;
-
 TEST(GradTest, Grad) {
   auto model =
       layers::Input<Vector<float, 1>> | layers::Linear<1>;  // y = 2x + 1
-  ModelParameters parameters(&model, {1, 1});
-  std::vector<std::pair<const Vector<float, 1>, const Vector<float, 1>>> arr = {
-      std::make_pair<Vector<float, 1>, Vector<float, 1>>({2}, {5}),
+  TrainingData<Vector<float, 1>, Vector<float, 1>> arr = {
+      {{0}, {1}},
+      {{1}, {3}},
+      {{2}, {5}},
   };
-  GradientDescent gd(&model, arr, 1);
-  gd.set_parameters({&model, {1, 1}});
-  EXPECT_FLOAT_EQ(gd.Step(arr, 0.1), 0);
-  EXPECT_THAT(gd.parameters().data(), ::testing::ElementsAre(1.4, 1.8));
-  EXPECT_THAT(model({2}, gd.parameters()),
-              EqValarray(std::valarray<float>{5.f}));
-  EXPECT_FLOAT_EQ(gd.Step(arr, 0.1), 0);
-  EXPECT_THAT(gd.parameters(), ::testing::ElementsAre(1.4, 1.8));
+  Training training(&model, {-2.f, 2});
+  EXPECT_EQ(training.Loss(arr), 9);
+  training = training.Generation(arr, 0.1);
+  EXPECT_THAT(training.parameters(), ::testing::ElementsAre(-1.4, 2.6));
+  EXPECT_NEAR(training.Loss(arr), 3.48, 0.001);
 }
 
 TEST(GradTest, GradientCalculator) {
@@ -51,13 +50,12 @@ TEST(GradTest, GradientCalculator) {
   ModelParameters parameters(&m, 1);
   EXPECT_THAT(m({.5, 1.5}, parameters), ::testing::ElementsAre(3, 3, 3));
   SquaredLoss<_Float16, 3> loss_fn;
-  ModelGradientCalculator evaluator(&m);
-  auto [result, backpass] =
-      evaluator.ForwardPass({.5f, 1.5f}, parameters, nullptr);
-  EXPECT_THAT(result, ::testing::ElementsAre(3, 3, 3));
-  EXPECT_NEAR(loss_fn(result, {2, 3, 4}), 0.666, 0.001);
-  std::valarray<float> gradients =
-      backpass(loss_fn.gradient(result, {2, 3, 4})).parameter_gradients;
+  Vector<_Float16, 2> input = {.5f, 1.5f};
+  ForwardPassResult fp(&m, input, parameters);
+  EXPECT_THAT(fp.result(), ::testing::ElementsAre(3, 3, 3));
+  EXPECT_NEAR(loss_fn.Loss(fp.result(), {2, 3, 4}), 0.666, 0.001);
+  Vector loss_gradients = loss_fn.Gradient(fp.result(), {2, 3, 4});
+  auto gradients = fp.CalculateParameterGradients(loss_gradients).second;
   EXPECT_THAT(std::vector({gradients[1], gradients[4], gradients[7]}),
               ::testing::ElementsAre(0, 0, 0));
 }

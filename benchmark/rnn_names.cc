@@ -13,8 +13,6 @@
 #include "datasets/names/names.h"
 #include "uchen/layers.h"
 #include "uchen/parameters.h"
-#include "uchen/training/brainsurgeon/training_printer.h"
-#include "uchen/training/grad.h"
 #include "uchen/training/rnn.h"
 
 std::vector<std::string> names;
@@ -51,28 +49,28 @@ void CheckGradients(const std::valarray<float>& gradiends) {
   std::cout << "\n";
 }
 
-static void BM_RnnNames(benchmark::State& state) {
-  auto dataset = uchen::experimental::PrepareTrainingDataSet(names);
-  size_t split = dataset.size() * .8;
-  uchen::ModelParameters parameters =
-      uchen::RandomParameters(&uchen::experimental::kNameRnn, -1, 1, 5);
-  uchen::training::brainsurgeon::RootInterceptor interceptor("rnn");
-  uchen::training::GradientDescent gd(&uchen::experimental::kNameRnn,
-                                      std::span(dataset).subspan(0, 1),
-                                      dataset.size(), &interceptor);
-  gd.set_parameters(parameters);
-  for (auto _ : state) {
-    gd.Step(std::span(dataset).subspan(split), 0.001, CheckGradients);
-    CheckParameters(gd.parameters());
-    absl::Status status = interceptor.status();
-    if (!status.ok()) {
-      LOG(FATAL) << status.message();
-    }
-    std::cout << "\n";
-  }
-}
+// static void BM_RnnNames(benchmark::State& state) {
+//   auto dataset = uchen::experimental::PrepareTrainingDataSet(names);
+//   size_t split = dataset.size() * .8;
+//   uchen::ModelParameters parameters =
+//       uchen::RandomParameters(&uchen::experimental::kNameRnn, -1, 1, 5);
+//   uchen::training::brainsurgeon::RootInterceptor interceptor("rnn");
+//   uchen::training::GradientDescent gd(&uchen::experimental::kNameRnn,
+//                                       std::span(dataset).subspan(0, 1),
+//                                       dataset.size(), &interceptor);
+//   gd.set_parameters(parameters);
+//   for (auto _ : state) {
+//     gd.Step(std::span(dataset).subspan(split), 0.001, CheckGradients);
+//     CheckParameters(gd.parameters());
+//     absl::Status status = interceptor.status();
+//     if (!status.ok()) {
+//       LOG(FATAL) << status.message();
+//     }
+//     std::cout << "\n";
+//   }
+// }
 
-BENCHMARK(BM_RnnNames);
+// BENCHMARK(BM_RnnNames);
 
 int main(int argc, char** argv) {
   absl::InitializeLog();

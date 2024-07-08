@@ -18,7 +18,6 @@
 #include "uchen/linear.h"
 #include "uchen/model.h"
 #include "uchen/parameters.h"
-#include "uchen/softmax.h"
 #include "uchen/vector.h"
 
 namespace uchen {
@@ -49,10 +48,9 @@ class IntermediatesPreservingModelContext {
 TEST(ArenaTest, IntermediateResultsArena) {
   constexpr auto model = Model<Linear<Vector<float, 2>, 2>>() | layers::Relu |
                          layers::Linear<2> | layers::Relu | layers::Linear<2>;
-  // IntermediatesPreservingModelContext<decltype(model)> context(&model);
-  ModelParameters parameters(
-      &model, {0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1});
-  EXPECT_THAT(model({1, 2}, parameters), ::testing::ElementsAre(1, 2));
+  EXPECT_THAT(
+      model({1, 2}, {0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1}),
+      ::testing::ElementsAre(1, 2));
 }
 
 }  // namespace

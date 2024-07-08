@@ -95,9 +95,8 @@ TEST(ModelTest, Piping) {
   auto model = kTestModel | kTestLayer<3> | kTestLayer<2> | kTestLayer<4>;
   EXPECT_EQ(model.kLayers, 4);
   EXPECT_EQ(model.all_parameters_count(), 20);
-  EXPECT_EQ(model(5, ModelParameters(&model,
-                                     {1,  2,  3,  4,  5,  6,  7,  8,  9,  10,
-                                      11, 12, 13, 14, 15, 16, 17, 18, 19, 20})),
+  EXPECT_EQ(model(5, {1,  2,  3,  4,  5,  6,  7,  8,  9,  10,
+                      11, 12, 13, 14, 15, 16, 17, 18, 19, 20}),
             220);
 }
 
@@ -106,9 +105,8 @@ TEST(ModelTest, PipingLayers) {
   auto model = kTestModel | layers | layers;
   EXPECT_EQ(model.kLayers, 5);
   EXPECT_EQ(model.all_parameters_count(), 20);
-  EXPECT_EQ(model(5, ModelParameters(&model,
-                                     {1,  2,  3,  4,  5,  6,  7,  8,  9,  10,
-                                      11, 12, 13, 14, 15, 16, 17, 18, 19, 20})),
+  EXPECT_EQ(model(5, {1,  2,  3,  4,  5,  6,  7,  8,  9,  10,
+                      11, 12, 13, 14, 15, 16, 17, 18, 19, 20}),
             220);
 }
 

@@ -7,6 +7,7 @@
 #include <limits>
 #include <memory>
 #include <type_traits>
+#include <utility>
 #include <valarray>
 
 #include "absl/log/log.h"
@@ -17,41 +18,25 @@
 #include "uchen/utils.h"
 #include "uchen/vector.h"
 
-namespace uchen {
-
-template <typename T, size_t C>
-struct SquaredLoss {
-  using target_t = Vector<T, C>;
-
-  float operator()(const Vector<T, C>& y, const Vector<T, C>& y_hat) const {
-    auto* __restrict ita = y.data();
-    auto* __restrict itt = y_hat.data();
-    double sum = 0;
-    for (size_t i = 0; i < C; ++i) {
-      double v = *ita++ - *itt++;
-      sum += v * v;
-    }
-    return sum / C;
-  }
-
-  std::valarray<float> gradient(const Vector<T, C>& y,
-                                const Vector<T, C>& y_hat) const {
-    auto* __restrict ita = y.data();
-    auto* __restrict itt = y_hat.data();
-    std::valarray<float> result(C);
-    for (size_t i = 0; i < C; ++i) {
-      result[i] = 2 * (*ita++ - *itt++);
-    }
-    return result;
-  }
-};
+namespace uchen::training {
 
 template <typename C>
 struct CrossEntropy {
+  using value_type = C;
   using target_t = C;
 
+  template <typename Cat, size_t S>
+  Vector<float, S> Gradient(const CategoricalResult<Cat, S>& y,
+                            const C& y_hat) const {
+    Vector smax = y.Softmax();
+    auto result = std::make_unique<details::ArrayStore<float, S>>(smax.begin(),
+                                                                  smax.end());
+    result->data()[y.IndexOf(y_hat)] -= 1;
+    return Vector<float, S>(std::move(result));
+  }
+
   template <size_t S>
-  float operator()(const CategoricalResult<C, S>& y, const C& y_hat) const {
+  float Loss(const CategoricalResult<C, S>& y, const C& y_hat) const {
     size_t i = -1;
     // SSE instructions for vector multiplication are cool, but brute force here
     // is more efficient.
@@ -67,16 +52,49 @@ struct CrossEntropy {
     DLOG(FATAL) << "No matching category in softmax result " << y;
     return 0.f;
   }
+};
 
-  template <typename Cat, size_t S>
-  std::valarray<float> gradient(const CategoricalResult<Cat, S>& y,
-                                const C& y_hat) {
-    std::valarray<float> one_hot(0.f, S);
-    one_hot[y.IndexOf(y_hat)] = 1;
-    return y.Softmax() - one_hot;
+template <typename V, size_t C>
+struct SquaredLoss {
+  using value_type = Vector<V, C>;
+
+  Vector<float, C> Gradient(const value_type& y,
+                            const value_type& y_hat) const {
+    std::span<const V, C> yys = y;
+    std::span<const V, C> yhs = y_hat;
+    auto store = details::ArrayStore<float, C>::NewInstance();
+    std::span r = store->data();
+    for (size_t i = 0; i < C; ++i) {
+      r[i] = 2 * (yys[i] - yhs[i]);
+    }
+    return Vector<float, C>(std::move(store));
+  }
+
+  double Loss(const value_type& y, const value_type& y_hat) const {
+    std::span<const V, C> yys = y;
+    std::span<const V, C> yhs = y_hat;
+    double accum = 0;
+    for (size_t i = 0; i < C; ++i) {
+      double v = yys[i] - yhs[i];
+      accum += v * v;
+    }
+    return accum / C;
   }
 };
 
-}  // namespace uchen
+template <typename T>
+struct DefaultLoss;
+
+template <typename V, size_t C>
+struct DefaultLoss<Vector<V, C>> {
+  using type = SquaredLoss<V, C>;
+};
+
+template <typename C, size_t S>
+struct DefaultLoss<CategoricalResult<C, S>> {
+  using type = CrossEntropy<C>;
+};
+
+}  // namespace uchen::training
 
 #endif  // UCHEN_LOSS_H

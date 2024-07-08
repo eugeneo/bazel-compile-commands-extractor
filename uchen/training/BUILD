@@ -1,15 +1,16 @@
 cc_library(
     name = "training",
-    srcs = ["grad.cc"],
+    srcs = [],
     hdrs = [
         "backprop.h",
-        "grad.h",
         "loss.h",
         "model_gradients.h",
+        "training.h",
     ],
     visibility = ["//visibility:public"],
     deps = [
         "//uchen:runtime",
+        "//uchen:softmax",
         "//uchen/input:text",
         "@abseil-cpp//absl/log",
     ],
@@ -22,6 +23,7 @@ cc_library(
     visibility = ["//visibility:public"],
     deps = [
         ":training",
+        "//uchen:rnn",
         "//uchen:runtime",
     ],
 )

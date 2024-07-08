@@ -18,6 +18,7 @@ cc_test(
     deps = [
         ":test_lib",
         "//uchen:runtime",
+        "//uchen:softmax",
         "@abseil-cpp//absl/log",
         "@abseil-cpp//absl/log:initialize",
         "@googletest//:gtest_main",
@@ -56,6 +57,7 @@ cc_test(
     srcs = ["rnn.test.cc"],
     deps = [
         ":test_lib",
+        "//uchen:rnn",
         "//uchen:runtime",
         "@abseil-cpp//absl/log",
         "@abseil-cpp//absl/log:initialize",

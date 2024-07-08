@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <execution>
+#include <initializer_list>
 #include <iostream>
 #include <iterator>
 #include <limits>
@@ -15,18 +16,101 @@
 #include <thread>
 #include <type_traits>
 #include <utility>
-#include <valarray>
 #include <vector>
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
+#include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
+#include "absl/strings/str_join.h"
 
 #include "uchen/layer_traits.h"
 #include "uchen/memory.h"
 #include "uchen/utils.h"
 
 namespace uchen {
+
+template <typename Model>
+class ParameterGradients {
+ public:
+  using value_type = float;
+
+  ParameterGradients() : gradients_(Model::all_parameters_count(), 0.f) {}
+
+  explicit ParameterGradients(const Model* /* inference */)
+      : ParameterGradients() {}
+
+  template <size_t L>
+  std::span<float, Model::template Traits<L>::parameter_count>
+  layer_parameter_gradients() {
+    return std::span(gradients_)
+        .template subspan<ParametersUpTo<L>(),
+                          Model::template Traits<L>::parameter_count>();
+  }
+
+  static constexpr size_t size() { return Model::all_parameters_count(); }
+
+  auto begin() const { return gradients_.begin(); }
+  auto end() const { return gradients_.end(); }
+
+  float& operator[](size_t i) { return gradients_[i]; }
+  const float operator[](size_t i) const { return gradients_[i]; }
+
+  template <typename Sink>
+  friend void AbslStringify(Sink& sink, const ParameterGradients& p) {
+    absl::Format(&sink, "{ %s }", absl::StrJoin(p.gradients_, ", "));
+  }
+
+  ParameterGradients& operator+=(const ParameterGradients& other) {
+    for (size_t i = 0; i < gradients_.size(); ++i) {
+      gradients_[i] += other.gradients_[i];
+    }
+    return *this;
+  }
+
+  ParameterGradients& operator*=(float f) {
+    for (size_t i = 0; i < gradients_.size(); i++) {
+      gradients_[i] *= f;
+    }
+    return *this;
+  }
+
+  ParameterGradients& operator/=(float f) {
+    for (size_t i = 0; i < gradients_.size(); i++) {
+      gradients_[i] /= f;
+    }
+    return *this;
+  }
+
+ private:
+  template <size_t L>
+  static constexpr size_t ParametersUpTo() {
+    if constexpr (L == 0) {
+      return 0;
+    } else {
+      return Model::template Traits<L - 1>::parameter_count +
+             ParametersUpTo<L - 1>();
+    }
+  }
+
+  std::vector<float> gradients_;
+};
+
+template <typename Model>
+ParameterGradients<Model> operator+(ParameterGradients<Model> a,
+                                    const ParameterGradients<Model>& b) {
+  return a += b;
+}
+
+template <typename Model>
+ParameterGradients<Model> operator/(ParameterGradients<Model> a, float b) {
+  return a /= b;
+}
+
+template <typename Model>
+ParameterGradients<Model> operator*(ParameterGradients<Model> a, float b) {
+  return a *= b;
+}
 
 template <size_t Len>
   requires(Len >= 0)
@@ -103,12 +187,8 @@ class ModelParameters {
   using value_type = float;
   static constexpr size_t P = Model::all_parameters_count();
 
-  // model parameter is for inference only, makes the code less crazy
-  ModelParameters(const Model* model, const std::valarray<float>& parameters)
-      : ModelParameters(
-            model, std::span(std::begin(parameters), std::end(parameters))) {
-    DCHECK_EQ(parameters_->size(), Model::all_parameters_count());
-  }
+  ModelParameters(std::initializer_list<float> init)
+      : parameters_(std::make_shared<std::vector<float>>(init)) {}
 
   explicit ModelParameters(const Model* /* model */, float init = 0)
       : parameters_(std::make_shared<std::vector<float>>(
@@ -153,9 +233,45 @@ class ModelParameters {
     return parameters_;
   }
 
+  constexpr size_t size() const { return P; }
+
  private:
   std::shared_ptr<const std::vector<float>> parameters_;
 };
+
+template <typename Model>
+ParameterGradients<Model> operator-(const ModelParameters<Model>& a,
+                                    const ModelParameters<Model>& b) {
+  ParameterGradients<Model> gradients;
+  std::span p1 = a.data();
+  std::span p2 = b.data();
+  for (size_t i = 0; i < Model::all_parameters_count(); ++i) {
+    gradients[i] = p1[i] - p2[i];
+  }
+  return gradients;
+}
+
+template <typename Model>
+ModelParameters<Model> operator+(const ModelParameters<Model>& parameter,
+                                 const ParameterGradients<Model>& gradients) {
+  std::shared_ptr<std::vector<float>> result =
+      std::make_shared<std::vector<float>>(*parameter.store());
+  for (size_t i = 0; i < Model::all_parameters_count(); i++) {
+    (*result)[i] += gradients[i];
+  }
+  return ModelParameters<Model>(nullptr, result);
+}
+
+template <typename Model>
+ModelParameters<Model> operator-(const ModelParameters<Model>& parameter,
+                                 const ParameterGradients<Model>& gradients) {
+  std::shared_ptr<std::vector<float>> result =
+      std::make_shared<std::vector<float>>(*parameter.store());
+  for (size_t i = 0; i < Model::all_parameters_count(); i++) {
+    (*result)[i] -= gradients[i];
+  }
+  return ModelParameters<Model>(nullptr, result);
+}
 
 template <typename M>
 ModelParameters<M> RandomParameters(const M* m, float min, float max,
@@ -224,6 +340,13 @@ std::ostream& operator<<(std::ostream& os,
     os << p;
   }
   os << "]";
+  return os;
+}
+
+template <typename M>
+std::ostream& operator<<(std::ostream& os,
+                         const uchen::ParameterGradients<M>& gradients) {
+  os << absl::StrCat(gradients);
   return os;
 }
 

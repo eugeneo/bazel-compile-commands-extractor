@@ -8,7 +8,6 @@
 #include <span>
 #include <type_traits>
 #include <utility>
-#include <valarray>
 
 #include "absl/log/check.h"
 #include "absl/strings/str_format.h"
@@ -44,19 +43,25 @@ class ArrayStore : public Store<V, C> {
       v = value;
     }
   }
+  ArrayStore(std::initializer_list<V> init) {
+    std::copy(init.begin(), init.end(), data_.begin());
+  }
   explicit ArrayStore(std::array<V, C> init) : data_(std::move(init)) {}
   explicit ArrayStore(std::span<const V, C> init) {
     std::copy(std::move_iterator(init.begin()), std::move_iterator(init.end()),
               data_.begin());
   }
-
-  explicit ArrayStore(const std::valarray<V>& array) {
-    std::copy(std::begin(array), std::end(array), data_.begin());
+  explicit ArrayStore(auto begin, auto end) {
+    std::copy(begin, end, data_.begin());
   }
 
   std::span<V, C> data() override { return data_; }
 
-  static std::unique_ptr<ArrayStore> NewInstance(V value = V(0)) {
+  static std::unique_ptr<Store<V, C>> NewInstance(V value = V(0)) {
+    return std::make_unique<ArrayStore>(value);
+  }
+
+  static std::unique_ptr<Store<V, C>> NewInstance(std::span<const V, C> value) {
     return std::make_unique<ArrayStore>(value);
   }
 
@@ -113,9 +118,6 @@ class Vector {
   Vector(std::initializer_list<V> init)
       : store_(std::make_shared<details::ArrayStore<V, C>>(init)) {}
 
-  explicit Vector(const std::valarray<V>& init)
-      : store_(std::make_shared<details::ArrayStore<V, C>>(init)) {}
-
   explicit Vector(std::shared_ptr<details::Store<V, C>> store)
       : store_(std::move(store)) {}
 
@@ -126,6 +128,9 @@ class Vector {
   const V& operator[](size_t i) const { return store_->data()[i]; }
 
   const V* data() const { return store_->data().data(); }
+
+  operator std::span<const V, C>() const { return store_->data(); }
+  operator std::span<const V>() const { return store_->data(); }
 
   template <typename V1, size_t C1>
   bool operator==(const Vector<V1, C1>& other) const {
@@ -237,9 +242,6 @@ struct alignas(V::elements > 4
                    : alignof(std::array<typename V::value_type, V::elements>))
     ContextForVector {
   std::array<typename V::value_type, V::elements> data;
-  std::unique_ptr<memory::NonOwningHandle<ContextForVector>> Pointer() {
-    return std::make_unique<memory::NonOwningHandle<ContextForVector>>(this);
-  }
 };
 
 template <typename V, size_t PC = 0>

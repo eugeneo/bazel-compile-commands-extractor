@@ -26,6 +26,7 @@
 #include "test/test_lib.h"
 #include "uchen/layers.h"
 #include "uchen/model.h"
+#include "uchen/parameters.h"
 #include "uchen/vector.h"
 
 namespace uchen::testing {
@@ -40,9 +41,7 @@ class TokenStream {
 
   std::optional<result_t> Next() {
     size_t i = index_++;
-    auto store =
-        std::make_shared<details::ArrayStore<float, result_t::elements>>(
-            std::valarray<float>(result_t::elements));
+    auto store = details::ArrayStore<float, result_t::elements>::NewInstance();
     std::span<float, result_t::elements> span(&store->data()[0],
                                               result_t::elements);
     if (i == 0) {
@@ -118,10 +117,20 @@ struct TestStream {
 };
 
 TEST(RnnTest, Model) {
-  constexpr Model m = layers::Rnn<TestStream, 1>(layers::Linear<1>);
-  EXPECT_EQ(m.all_parameters_count(), 5);
-  auto out = m({}, ModelParameters(&m, {3, 1, 2, 5, 1}));
-  EXPECT_THAT(out, ::testing::ElementsAre(2 * 1 + 10 * 2 + 3));
+  constexpr Model m = layers::Rnn<TestStream, 2>(layers::Linear<2>);
+  EXPECT_EQ(m.all_parameters_count(), 14);
+  auto out =
+      m({}, {.1, -.1, .2, -.2, .3, -.3, .4, -.4, .5, -.5, .6, -.6, .7, -.7});
+  EXPECT_THAT(out, ::testing::ElementsAre(.635, -.635));
+}
+
+TEST(RnnTest, SpanInput) {
+  constexpr Model m =
+      layers::Rnn<std::span<Vector<float, 2>>, 1>(layers::Linear<1>);
+  std::array<Vector<float, 2>, 2> input = {{{1, -1}, {2, -2}}};
+  EXPECT_THAT(input[0], ::testing::ElementsAre(1, -1));
+  Vector output = m(input, {0, .1, -.2, 2, 0, 1});
+  EXPECT_THAT(output, ::testing::ElementsAre(1.2));
 }
 
 }  // namespace

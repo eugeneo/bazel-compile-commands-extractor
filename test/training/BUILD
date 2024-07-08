@@ -13,6 +13,20 @@ cc_test(
 )
 
 cc_test(
+    name = "model_gradients_test",
+    size = "small",
+    srcs = ["model_gradients.test.cc"],
+    deps = [
+        "//test:test_lib",
+        "//uchen:runtime",
+        "//uchen/training",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
     name = "grad_test",
     size = "small",
     srcs = ["grad.test.cc"],

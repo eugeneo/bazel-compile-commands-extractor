@@ -5,6 +5,7 @@
 
 #include <array>
 #include <memory>
+#include <valarray>
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
@@ -20,6 +21,7 @@ template <typename Category, size_t S>
 class CategoricalResult {
  public:
   using category_t = Category;
+  static constexpr size_t elements = S;
 
   CategoricalResult() = default;
 
@@ -58,18 +60,19 @@ class CategoricalResult {
   Vector<double, S> raw_weights() const { return weights_; }
   std::array<Category, S> categories() const { return categories_; }
 
-  std::valarray<float> Softmax() const {
+  Vector<float, S> Softmax() const {
     // Double because the numbers can get big.
     std::valarray<double> exps =
         std::exp(std::valarray(weights_.data(), weights_.size()));
     std::valarray<double> double_result = exps / exps.sum();
     // Now the range is [0, 1], double is overkill. Typecast is fine, there will
     // be a limited number of categories.
-    std::valarray<float> result(S);
+    auto result = details::ArrayStore<float, S>::NewInstance();
+    auto data = result->data();
     for (size_t i = 0; i < S; ++i) {
-      result[i] = double_result[i];
+      data[i] = double_result[i];
     }
-    return result;
+    return Vector<float, S>(std::move(result));
   }
 
   template <std::equality_comparable_with<Category> C>
@@ -90,7 +93,7 @@ class CategoricalResult {
     } else {
       absl::Format(&sink, "C(%v){", category.best_match());
     }
-    std::valarray softmax = category.Softmax();
+    Vector softmax = category.Softmax();
     for (size_t i = 0; i < S; ++i) {
       if constexpr (std::is_arithmetic_v<Category>) {
         absl::Format(&sink, "%d: %2.2f", category.categories_[i], softmax[i]);

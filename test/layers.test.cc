@@ -27,32 +27,10 @@
 #include "uchen/parameters.h"
 #include "uchen/softmax.h"
 
-namespace uchen {
-namespace testing {
+namespace uchen::testing {
 
 template <typename V, size_t Elements>
-struct InputLayer {
-  using input_t = std::valarray<V>;
-  using output_t = Vector<V, Elements>;
-  constexpr static size_t parameter_count = 0;
-
-  constexpr InputLayer() {}
-
-  output_t operator()(const input_t& inputs) const {
-    return Vector<V, Elements>(inputs);
-  }
-};
-
-}  // namespace testing
-
-template <typename V, size_t El>
-struct LayerTraits<testing::InputLayer<V, El>, std::valarray<V>>
-    : public LayerTraitFields<Vector<V, El>> {};
-
-namespace testing {
-
-template <typename V, size_t Elements>
-constexpr Model<InputLayer<V, Elements>> SimpleInput;
+constexpr Model SimpleInput = uchen::layers::Input<Vector<V, Elements>>;
 
 TEST(LayersTest, LinearThreeInputsOneOutput) {
   Linear<Vector<float, 3>, 1> model;
@@ -94,7 +72,7 @@ TEST(LayersTest, MappedLayerSimple) {
            layers::Mapped<1>(::uchen::layers::Linear<1>) |
            ::uchen::layers::Relu | ::uchen::layers::Linear<1>;
   EXPECT_EQ(m.all_parameters_count(), 4);
-  EXPECT_THAT(m({2}, {&m, {2, 1, 4, 3}}), ::testing::ElementsAre(16));
+  EXPECT_THAT(m({2}, {2, 1, 4, 3}), ::testing::ElementsAre(16));
 }
 
 TEST(LayersTest, MappedLayer3Elements) {
@@ -127,9 +105,7 @@ TEST(LayersTest, SigmoidTest) {
                                      ::testing::DoubleNear(0.731, 0.001)));
 }
 
-}  // namespace testing
-
-}  // namespace uchen
+}  // namespace uchen::testing
 
 int main() {
   absl::InitializeLog();

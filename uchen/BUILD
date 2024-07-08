@@ -1,20 +1,56 @@
 cc_library(
-    name = "runtime",
-    srcs = ["utils.cc"],
+    name = "rnn",
+    srcs = [],
     hdrs = [
-        "layers.h",
+        "rnn.h",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":runtime",
+    ],
+)
+
+cc_library(
+    name = "runtime",
+    srcs = [],
+    hdrs = [
+        "inferrence_context.h",
         "layer_traits.h",
+        "layers.h",
         "linear.h",
         "memory.h",
         "model.h",
-        "rnn.h",
         "parameters.h",
-        "softmax.h",
-        "utils.h",
         "vector.h",
     ],
     visibility = ["//visibility:public"],
     deps = [
+        ":utils",
         "@abseil-cpp//absl/log:check",
+    ],
+)
+
+cc_library(
+    name = "softmax",
+    srcs = [],
+    hdrs = [
+        "softmax.h",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":runtime",
+    ],
+)
+
+cc_library(
+    name = "utils",
+    srcs = ["utils.cc"],
+    hdrs = [
+        "utils.h",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        "@abseil-cpp//absl/log:check",
+        "@abseil-cpp//absl/log:log",
     ],
 )

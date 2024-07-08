@@ -5,10 +5,12 @@
 #include <memory>
 #include <type_traits>
 
+#include "absl/functional/any_invocable.h"
 #include "absl/log/check.h"
 #include "absl/log/log.h"
 
-namespace uchen::memory {
+namespace uchen {
+namespace memory {
 
 // Only purpose is to return in unique or shared pointers so the memory does not
 // get prematurely reclaimed.
@@ -24,37 +26,41 @@ class DeletableHandle : public Deletable {
   virtual const V* get() const = 0;
 };
 
-template <typename V>
-class NonOwningHandle final : public memory::DeletableHandle<V> {
- public:
-  explicit NonOwningHandle(V* v) : v_(v) {}
-  V* get() override { return v_; }
-  const V* get() const override { return v_; }
-
- private:
-  V* v_;
-};
-
-template <typename V>
-class DeletableHolder final : public DeletableHandle<V> {
- public:
-  V* get() override { return &value_; }
-  const V* get() const override { return &value_; }
-
- private:
-  V value_;
-};
-
 template <typename ScratchSpace>
-  requires std::is_trivial_v<ScratchSpace>
 class LayerContext {
  public:
   virtual ~LayerContext() = default;
   virtual ScratchSpace* GetScratchArea() = 0;
 };
 
-struct EmptyArena {};
+template <typename Model, typename Input>
+struct Context {
+ private:
+  template <size_t I>
+  struct LayerFn {
+    using type = absl::AnyInvocable<
+        typename Model::template Traits<I>::scratch_area_t*()>;
+  };
 
-}  // namespace uchen::memory
+  template <size_t... Ls>
+  static auto Init(std::index_sequence<Ls...> indexes) {
+    return std::tuple<typename LayerFn<Ls>::type...>();
+  }
+
+ protected:
+  using vtable_t = decltype(Init(std::make_index_sequence<Model::kLayers>()));
+
+ public:
+  virtual vtable_t& GetLayerArenas() = 0;
+};
+
+}  // namespace memory
+
+template <typename Context, typename Target>
+struct ConcreteType {
+  using type = Target;
+};
+
+}  // namespace uchen
 
 #endif  // UCHEN_MEMORY_H

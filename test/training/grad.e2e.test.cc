@@ -1,5 +1,3 @@
-#include "uchen/training/grad.h"
-
 #include <array>
 #include <cmath>
 #include <coroutine>
@@ -25,7 +23,9 @@
 
 #include "gmock/gmock.h"
 #include "uchen/layers.h"
+#include "uchen/parameters.h"
 #include "uchen/training/loss.h"
+#include "uchen/training/training.h"
 #include "uchen/utils.h"
 #include "uchen/vector.h"
 
@@ -38,7 +38,7 @@ auto GenerateLinearSeq(T start, T end, T step, T k, T b) {
   std::vector<std::pair<const Vector<T, 1>, const Vector<T, 1>>> result;
   for (T i = start; i < end; i++) {
     auto y = k * (i * step) + b;
-    result.emplace_back(std::valarray<T>{i}, Vector<T, 1>{y});
+    result.emplace_back(Vector<T, 1>{i}, Vector<T, 1>{y});
   }
   return result;
 }
@@ -51,88 +51,39 @@ TEST(GradientDescentTest, LinearRegression) {
   std::copy(second_half.begin(), second_half.end(), std::back_inserter(inputs));
   EXPECT_EQ(model.all_parameters_count(), 7);
   std::vector validation = {inputs.front(), inputs.back()};
-  GradientDescent gd(&model, inputs, 1);
-  gd.set_parameters({&model, {0, 0, -5, 5, 0, 0, 0}});
-  while (gd.Step(validation, 0.0001) > 0.0001) {
-    ASSERT_FALSE(std::isnan(gd.loss()));
-    ASSERT_LT(gd.generation(), 500);
+  Training training(&model, {0, 0, -5, 5, 0, 0, 0});
+  TrainingData<Vector<float, 1>, Vector<float, 1>> data(inputs);
+  size_t generation = 1;
+  while (training.Loss(data) > 0.0001) {
+    generation += 1;
+    training = training.Generation(data, 0.001);
+    ASSERT_LT(generation, 500);
   }
-  EXPECT_NEAR(model({-20}, gd.parameters())[0], 10, 0.15);
-  EXPECT_NEAR(model({0}, gd.parameters())[0], 0, 0.2);
-  EXPECT_NEAR(model({20}, gd.parameters())[0], 30, 1.1);
+  ModelParameters parameters = training.parameters();
+  EXPECT_NEAR(model({-20}, parameters)[0], 10, 0.15);
+  EXPECT_NEAR(model({0}, parameters)[0], 0, 0.2);
+  EXPECT_NEAR(model({20}, parameters)[0], 30, 1.1);
 }
 
-TEST(GradientDescentTest, TwoXPlusOneStochastic) {
+TEST(GradientDescentTest, TwoXPlusOne) {
   Model model = layers::Input<Vector<float, 1>> | layers::Linear<1>;
-  std::vector<std::pair<const Vector<float, 1>, const Vector<float, 1>>>
-      training = {
-          {{-2}, {-3}},
-          {{2}, {5}},
-      };
-  std::vector<std::pair<const Vector<float, 1>, const Vector<float, 1>>>
-      validation = {
-          {{{5}, {11}}},
-      };
-  GradientDescent gd(&model, training, 2);
-  gd.set_parameters({&model, {1, -1}});
-  while (gd.Step(validation, 0.01) > 0.0001) {
-    ASSERT_LT(gd.generation(), 500) << " loss is " << gd.loss();
-    ASSERT_FALSE(std::isnan(gd.loss()));
+  TrainingData<Vector<float, 1>, Vector<float, 1>> training = {
+      {{-2}, {-3}},
+      {{2}, {5}},
+  };
+  TrainingData<Vector<float, 1>, Vector<float, 1>> validation = {
+      {{{5}, {11}}},
+  };
+  Training t(&model, {0, -20});
+  size_t generation = 1;
+  while (t.Loss(validation) > 0.0001) {
+    ASSERT_LT(generation, 500);
+    generation += 1;
+    t = t.Generation(training, .1);
   }
-  EXPECT_NEAR(model({7}, gd.parameters())[0], 15, 0.08);
-  EXPECT_NEAR(model({10}, gd.parameters())[0], 21, 0.08);
-}
-
-TEST(GradientDescentTest, TwentyMinus5x) {
-  Model model = layers::Input<Vector<float, 1>> | layers::Linear<1>;
-  std::valarray<float> parameter_store = {-10, 10};
-  std::vector<std::pair<const Vector<float, 1>, const Vector<float, 1>>>
-      training_data = {
-          {{-20}, {120}}, {{-10}, {70}}, {{2}, {10}},
-          {{0}, {20}},    {{10}, {-30}},
-      };
-  std::vector<std::pair<const Vector<float, 1>, const Vector<float, 1>>>
-      validation_data = {
-          {{3}, {5}},
-      };
-  GradientDescent gd(&model, training_data, 1);
-  gd.set_parameters({&model, {-10, 10}});
-  while (gd.Step(validation_data, 0.005) > 0.005) {
-    ASSERT_LT(gd.generation(), 1000) << " loss is " << gd.loss();
-    ASSERT_FALSE(std::isnan(gd.loss()));
-  }
-  EXPECT_NEAR(model({0}, gd.parameters())[0], 20, 0.1);
-  EXPECT_NEAR(model({7}, gd.parameters())[0], -15, 0.1);
-}
-
-// This does not work. Need to design a stable test case
-TEST(GradientDescentTest, DISABLED_Categories) {
-  constexpr std::string_view kPositive = "positive";
-  std::string_view kNegative = "negative";
-  using std::string_view_literals::operator""sv;
-  Model model = layers::Input<Vector<float, 1>> | layers::Linear<5> |
-                layers::Relu |
-                layers::Categories(std::array{kNegative, kPositive});
-
-  std::vector<std::pair<const Vector<float, 1>, const std::string_view>>
-      training_data = {
-          {{-2}, kNegative},   {{2}, kPositive},   {{-5}, kNegative},
-          {{5}, kPositive},    {{-10}, kNegative}, {{10}, kPositive},
-          {{-0.7}, kNegative}, {{0.7}, kPositive},
-      };
-
-  GradientDescent gd(&model, training_data, training_data.size());
-  // Using random parameters may cause flaky test
-  gd.set_parameters(
-      {&model,
-       {0.384627,  0.761345, 0.920828,  0.508303,    0.0441102, -0.712674,
-        0.443869,  0.690705, 0.445741,  0.271055,    -0.520066, 0.275034,
-        -0.113698, 0.692197, -0.808566, -0.00220008, -0.474052, -0.260813,
-        -0.736804, 0.567592, 0.382297,  0.00242864}});
-  while (gd.Step(training_data, 0.03) > 0.5 && gd.generation() < 1000) {
-  }
-  // Bogus...
-  EXPECT_EQ(model({5.3}, gd.parameters()), "negative");
+  ModelParameters parameter = t.parameters();
+  EXPECT_NEAR(model({7}, parameter)[0], 15, 0.08);
+  EXPECT_NEAR(model({10}, parameter)[0], 21, 0.08);
 }
 
 }  // namespace

@@ -27,13 +27,14 @@ namespace uchen::training::testing {
 namespace {
 
 TEST(SquaredLoss, Forward) {
-  auto result = SquaredLoss<float, 3>()({-1.5, 0, 2.5}, {0.5, 1, 2});
+  SquaredLoss<float, 3> l;
+  auto result = l.Loss({-1.5, 0, 2.5}, {0.5, 1, 2});
   EXPECT_FLOAT_EQ(result, (4 + 1 + 0.25) / 3);
 }
 
 TEST(SquaredLoss, Backward) {
   auto result =
-      SquaredLoss<float, 4>().gradient({-1.5, 0, 2.5, 0}, {0.5, 1, 2, 0});
+      SquaredLoss<float, 4>().Gradient({-1.5, 0, 2.5, 0}, {0.5, 1, 2, 0});
   EXPECT_THAT(result,
               ::uchen::testing::EqValarray(std::valarray<float>{-4, -2, 1, 0}));
 }
@@ -41,8 +42,8 @@ TEST(SquaredLoss, Backward) {
 TEST(CrossEntropy, Case1) {
   CrossEntropy<std::string_view> loss;
   CategoricalResult<std::string_view, 2> result({"a", "b"}, {0.5f, 0.5f});
-  EXPECT_FLOAT_EQ(loss(result, "a"), 0.693147);
-  auto gradients = loss.gradient(result, "a");
+  EXPECT_FLOAT_EQ(loss.Loss(result, "a"), 0.693147);
+  auto gradients = loss.Gradient(result, "a");
   EXPECT_THAT(std::vector(std::begin(gradients), std::end(gradients)),
               ::testing::ElementsAre(-0.5, 0.5));
 }
@@ -52,8 +53,8 @@ TEST(CrossEntropy, Case2) {
   CrossEntropy<std::string_view> loss;
   CategoricalResult<std::string_view, 4> arg({"a", "b", "c", "d"},
                                              {0, 0, 1, 0});
-  EXPECT_FLOAT_EQ(loss(arg, "b"), 1.7436684);
-  auto loss_gradient = loss.gradient(arg, "b");
+  EXPECT_FLOAT_EQ(loss.Loss(arg, "b"), 1.7436684);
+  auto loss_gradient = loss.Gradient(arg, "b");
   EXPECT_THAT(std::vector(std::begin(loss_gradient), std::end(loss_gradient)),
               ::testing::ElementsAre(0.174877703, -0.825122297, 0.47536689,
                                      0.174877703));
@@ -78,22 +79,22 @@ TEST(GradTest, EntropyLossFromVideo) {
   CategoricalResult result = model({0.04, 0.42}, parameters);
   EXPECT_THAT(result.Softmax(),
               EqValarray(std::valarray<float>{0.150879, 0.39658, 0.452541}));
-  EXPECT_NEAR(loss_fn(result, "Setosa"), 1.89, 0.01f);
-  EXPECT_THAT(loss_fn.gradient(result, "Setosa"),
+  EXPECT_NEAR(loss_fn.Loss(result, "Setosa"), 1.89, 0.01f);
+  EXPECT_THAT(loss_fn.Gradient(result, "Setosa"),
               EqValarray(std::valarray<float>{-0.849, 0.396, 0.452}));
 
   result = model({0.5, 0.37}, parameters);
   EXPECT_THAT(result.Softmax(),
               EqValarray(std::valarray<float>{0.040801, 0.653346, 0.305853}));
-  EXPECT_NEAR(loss_fn(result, "Versicolor"), 0.425, 0.01f);
-  EXPECT_THAT(loss_fn.gradient(result, "Versicolor"),
+  EXPECT_NEAR(loss_fn.Loss(result, "Versicolor"), 0.425, 0.01f);
+  EXPECT_THAT(loss_fn.Gradient(result, "Versicolor"),
               EqValarray(std::valarray<float>{0.04, -0.35, 0.305}));
 
   result = model({1, 0.54}, parameters);
   EXPECT_THAT(result.Softmax(),
               EqValarray(std::valarray<float>{0.035119, 0.259496, 0.705384}));
-  EXPECT_NEAR(loss_fn(result, "Virginica"), 0.349, 0.01f);
-  EXPECT_THAT(loss_fn.gradient(result, "Virginica"),
+  EXPECT_NEAR(loss_fn.Loss(result, "Virginica"), 0.349, 0.01f);
+  EXPECT_THAT(loss_fn.Gradient(result, "Virginica"),
               EqValarray(std::valarray<float>{0.035, 0.259, -0.295}));
 }
 

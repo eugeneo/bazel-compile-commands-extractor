@@ -42,7 +42,9 @@ BM_InitParameters  379484764 ns    209227333 ns            3
 #include "absl/log/initialize.h"
 
 #include "uchen/layers.h"
-#include "uchen/training/grad.h"
+#include "uchen/linear.h"
+#include "uchen/softmax.h"
+#include "uchen/training/training.h"
 
 template <size_t S>
 constexpr auto BuildModel(auto m) {
@@ -69,12 +71,10 @@ static void BM_Evaluation(benchmark::State& state) {
 }
 
 static void BM_Grad(benchmark::State& state) {
-  std::array<std::pair<const uchen::Vector<float, 1>, const int>, 1> data = {
-      std::make_pair<const uchen::Vector<float, 1>, const int>({1}, 1)};
+  uchen::training::TrainingData<uchen::Vector<float, 1>, int> data = {{{1}, 1}};
   for (auto _ : state) {
-    uchen::training::GradientDescent gd(&m, data, 1);
-    gd.set_parameters(*params);
-    benchmark::DoNotOptimize(gd.Step(data, 0.01));
+    uchen::training::Training training(&m, *params);
+    benchmark::DoNotOptimize(training.Generation(data, 0.01));
   }
 }
 
