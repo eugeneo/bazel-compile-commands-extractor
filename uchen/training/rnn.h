@@ -106,12 +106,10 @@ class RecordingRnnScratchArea final
     return mm_passes_.back().result();
   }
 
-  virtual std::unique_ptr<typename Base::pass_input_store_t> get_input_store()
-      override {
+  std::span<typename Base::value_type, HS + M::output_t::elements>
+  get_input_store() override {
     input_stores_.emplace_back();
-    return std::make_unique<details::NonOwningStore<
-        typename Base::mm_input_t::value_type, Base::mm_input_t::elements>>(
-        input_stores_.back());
+    return input_stores_.back();
   }
 
   size_t runs() const { return mm_passes_.size(); }
@@ -149,11 +147,9 @@ Vector<float, 1> ComputeGradients(
     auto g1 = run.MmGradients(output_gradients);
     m_gradients += g1.second;
     if (run.has_hh()) {
-      auto g2 = run.HhGradients(Vector<float, HS>(
-          std::make_unique<details::NonOwningStore<float, HS>>(
-              std::span<float, HS>(
-                  const_cast<float*>(g1.first.data()) + g1.first.size() - HS,
-                  HS))));
+      auto g2 = run.HhGradients(Vector<float, HS>(std::span<float, HS>(
+          const_cast<float*>(g1.first.data().data()) + g1.first.size() - HS,
+          HS)));
       output_gradients = g2.first;
       hh_gradients += g2.second;
     }

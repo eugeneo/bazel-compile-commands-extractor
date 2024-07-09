@@ -45,8 +45,6 @@ class RnnScratchArea {
   using mm_input_t =
       Vector<typename I::value_type::value_type, HS + I::value_type::elements>;
   using value_type = typename result_t<I>::value_type;
-  using pass_input_store_t =
-      details::Store<value_type, HS + result_t<I>::elements>;
 
   virtual ~RnnScratchArea() = default;
 
@@ -56,7 +54,8 @@ class RnnScratchArea {
   virtual typename M::output_t mm_run(const mm_input_t& mm_input,
                                       const M& model,
                                       const ModelParameters<M>& parameters) = 0;
-  virtual std::unique_ptr<pass_input_store_t> get_input_store() = 0;
+  virtual std::span<value_type, HS + result_t<I>::elements>
+  get_input_store() = 0;
 };
 
 template <typename I, typename M, size_t HS, typename HH>
@@ -77,11 +76,9 @@ class RnnScratchAreaForInferrence : public RnnScratchArea<I, M, HS, HH> {
     return model(input, parameters, mm_context_);
   }
 
-  virtual std::unique_ptr<typename Base::pass_input_store_t> get_input_store()
-      override {
-    return std::make_unique<details::NonOwningStore<
-        typename Base::mm_input_t::value_type, Base::mm_input_t::elements>>(
-        input_store_);
+  std::span<typename Base::value_type, HS + result_t<I>::elements>
+  get_input_store() override {
+    return input_store_;
   }
 
  private:

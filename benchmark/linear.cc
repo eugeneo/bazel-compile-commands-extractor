@@ -1,10 +1,10 @@
 /*
-BM_Linear<100, 200>         1120 ns         1120 ns       543200
-BM_Linear<2500, 8>          2201 ns         2201 ns       315830
-BM_Linear<8, 2500>          1336 ns         1336 ns       497398
-BM_Linear<4000, 2000>    1509108 ns      1509111 ns          497
-BM_Linear<1000000, 8>    1583613 ns      1583617 ns          442
-BM_Linear<8, 1000000>    3726499 ns      3726505 ns          188
+BM_Linear<100, 200>         1137 ns         1137 ns       574866
+BM_Linear<2500, 8>          2233 ns         2233 ns       318964
+BM_Linear<8, 2500>          1505 ns         1505 ns       460403
+BM_Linear<4000, 2000>    1329577 ns      1329568 ns          486
+BM_Linear<1000000, 8>    1369289 ns      1369281 ns          471
+BM_Linear<8, 1000000>    2493554 ns      2493547 ns          296
 */
 
 #include "uchen/linear.h"

@@ -67,31 +67,6 @@ TEST(LayersTest, Categories) {
                              std::make_pair("c", 2.5)));
 }
 
-TEST(LayersTest, MappedLayerSimple) {
-  auto m = SimpleInput<float, 1> |
-           layers::Mapped<1>(::uchen::layers::Linear<1>) |
-           ::uchen::layers::Relu | ::uchen::layers::Linear<1>;
-  EXPECT_EQ(m.all_parameters_count(), 4);
-  EXPECT_THAT(m({2}, {2, 1, 4, 3}), ::testing::ElementsAre(16));
-}
-
-TEST(LayersTest, MappedLayer3Elements) {
-  auto m =
-      SimpleInput<float, 3> | layers::Mapped<3>(::uchen::layers::Linear<2>);
-  EXPECT_EQ(m.all_parameters_count(), 4);
-  EXPECT_THAT(m({2, 3, 4}, {&m, RearrangeLinear({{1, -2}, {3, -4}})}),
-              ::testing::ElementsAre(0, 2, 1, 5, 2, 8));
-}
-
-TEST(LayersTest, MappedLayer2Inputs) {
-  auto m =
-      SimpleInput<float, 4> | layers::Mapped<2>(::uchen::layers::Linear<3>);
-  EXPECT_EQ(m.all_parameters_count(), 9);
-  EXPECT_THAT(m({2, -3, .4, -.5},
-                {&m, RearrangeLinear({{1, -2, 3}, {-4, 5, -6}, {7, -8, 9}})}),
-              ::testing::ElementsAre(11, -29, 47, 4.4, -10.1, 15.8));
-}
-
 TEST(LayersTest, SigmoidTest) {
   using Lim = std::numeric_limits<double>;
 

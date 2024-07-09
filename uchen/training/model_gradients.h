@@ -19,10 +19,8 @@ struct Materializer;
 
 template <typename V, size_t E>
 struct Materializer<Vector<V, E>> {
-  static Vector<V, E> materialize(
-      uchen::ContextForVector<uchen::Vector<V, E>>* store) {
-    return Vector<V, E>(
-        std::make_shared<details::NonOwningStore<V, E>>(store->data));
+  static Vector<V, E> materialize(details::ArrayStore<V, E>* store) {
+    return Vector<V, E>(store->data());
   }
 };
 

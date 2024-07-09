@@ -59,79 +59,35 @@ struct ElementWise {
   using output_t = input_t;
   constexpr static size_t parameter_count = 0;
 
-  output_t operator()(const input_t& inputs,
-                      memory::LayerContext<ContextForVector<output_t>>*
-                          context = nullptr) const {
-    auto store = NewVectorStore(context);
-    std::span it = store->data();
+  output_t operator()(
+      const input_t& inputs,
+      memory::LayerContext<
+          details::ArrayStore<typename V::value_type, V::elements>>* context =
+          nullptr) const {
+    std::span<typename V::value_type> data;
+    std::unique_ptr<details::ArrayStore<typename V::value_type, V::elements>>
+        store;
+    if (context != nullptr) {
+      data = context->GetScratchArea()->data();
+    } else {
+      store = details::ArrayStore<typename V::value_type,
+                                  V::elements>::NewInstance();
+      data = store->data();
+    }
     Op op;
     for (size_t i = 0; i < V::elements; ++i) {
-      it[i] = op(inputs[i]);
+      data[i] = op(inputs[i]);
     }
-    return output_t(std::move(store));
+    return output_t(data.template first<V::elements>(), std::move(store));
   }
 };
 
 template <typename V, typename Op>
 struct LayerTraits<ElementWise<V, Op>, V> : public VectorOutputLayer<V> {};
 
-template <size_t Rs, typename Model>
-class MappedModel {
- public:
-  using input_t = typename Model::input_t::template repeated_t<Rs>;
-  using output_t = typename Model::output_t::template repeated_t<Rs>;
-  using model_t = Model;
-  constexpr static size_t parameter_count = Model::all_parameters_count();
-
-  explicit constexpr MappedModel(Model model) : model_(std::move(model)) {}
-
-  output_t operator()(
-      const input_t& inputs, const Parameters<parameter_count>& parameters,
-      memory::LayerContext<ContextForVector<output_t>>* context) const {
-    auto store = NewVectorStore(context);
-    auto* __restrict it = store->data().data();
-    auto split_inputs = inputs.template split<Rs>();
-    for (size_t i = 0; i < Rs; ++i) {
-      for (const auto& v : model_(split_inputs[i], {&model_, parameters})) {
-        *it++ = v;
-      }
-    }
-    return output_t(std::move(store));
-  }
-
-  const Model& model() const { return model_; }
-
- private:
-  Model model_;
-};
-
-template <size_t Rs, typename M>
-struct LayerTraits<MappedModel<Rs, M>,
-                   typename M::input_t::template repeated_t<Rs>>
-    : public VectorOutputLayer<typename M::output_t::template repeated_t<Rs>,
-                               M::all_parameters_count()> {};
-
 namespace layers {
 
 namespace descriptors {
-
-template <size_t C, typename... Ds>
-class MappedLayerDesc {
- public:
-  constexpr explicit MappedLayerDesc(const Layer<Ds...>& model)
-      : model_(model) {}
-
-  template <typename IL>
-  constexpr auto stack(const IL& il) const {
-    auto nested =
-        Model<InputLayer<typename IL::output_t::template split_t<C>>>() |
-        model_;
-    return MappedModel<C, decltype(nested)>(std::move(nested));
-  }
-
- private:
-  Layer<Ds...> model_;
-};
 
 template <typename Op>
 struct ElementWiseDesc {
@@ -148,13 +104,6 @@ inline constexpr Model<InputLayer<V>> Input;
 
 inline constexpr Layer<descriptors::ElementWiseDesc<Relu>> Relu;
 inline constexpr Layer<descriptors::ElementWiseDesc<Sigmoid>> Sigmoid;
-
-template <size_t C, typename... Ds>
-constexpr Layer<descriptors::MappedLayerDesc<C, Ds...>> Mapped(
-    Layer<Ds...> model) {
-  return Layer<descriptors::MappedLayerDesc<C, Ds...>>(
-      descriptors::MappedLayerDesc<C, Ds...>(model));
-}
 
 }  // namespace layers
 }  // namespace uchen

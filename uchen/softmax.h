@@ -62,15 +62,22 @@ class CategoricalResult {
 
   Vector<float, S> Softmax() const {
     // Double because the numbers can get big.
-    std::valarray<double> exps =
-        std::exp(std::valarray(weights_.data(), weights_.size()));
-    std::valarray<double> double_result = exps / exps.sum();
+    std::array<double, S> exps;
+    std::span span = weights_.data();
+    double sum = 0;
+    for (size_t i = 0; i < S; ++i) {
+      exps[i] = std::exp(span[i]);
+      sum += exps[i];
+    }
+    for (size_t i = 0; i < S; ++i) {
+      exps[i] /= sum;
+    }
     // Now the range is [0, 1], double is overkill. Typecast is fine, there will
     // be a limited number of categories.
     auto result = details::ArrayStore<float, S>::NewInstance();
     auto data = result->data();
     for (size_t i = 0; i < S; ++i) {
-      data[i] = double_result[i];
+      data[i] = exps[i];
     }
     return Vector<float, S>(std::move(result));
   }
@@ -139,7 +146,7 @@ class Categories {
 
   CategoricalResult<Category, S> operator()(const input_t& inputs) const {
     DCHECK_EQ(inputs.size(), S);
-    auto store = std::make_shared<details::ArrayStore<double, S>>(0);
+    auto store = std::make_unique<details::ArrayStore<double, S>>(0);
     for (size_t i = 0; i < S; ++i) {
       store->data()[i] = inputs[i];
     }
