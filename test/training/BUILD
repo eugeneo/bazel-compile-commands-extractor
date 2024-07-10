@@ -27,9 +27,9 @@ cc_test(
 )
 
 cc_test(
-    name = "grad_test",
+    name = "training_test",
     size = "small",
-    srcs = ["grad.test.cc"],
+    srcs = ["training.test.cc"],
     deps = [
         "//test:test_lib",
         "//uchen/training",

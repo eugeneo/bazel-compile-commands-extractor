@@ -35,7 +35,7 @@ namespace {
 
 template <typename T>
 auto GenerateLinearSeq(T start, T end, T step, T k, T b) {
-  std::vector<std::pair<const Vector<T, 1>, const Vector<T, 1>>> result;
+  std::vector<std::pair<Vector<T, 1>, Vector<T, 1>>> result;
   for (T i = start; i < end; i++) {
     auto y = k * (i * step) + b;
     result.emplace_back(Vector<T, 1>{i}, Vector<T, 1>{y});
@@ -53,9 +53,7 @@ TEST(GradientDescentTest, LinearRegression) {
   std::vector validation = {inputs.front(), inputs.back()};
   Training training(&model, {0, 0, -5, 5, 0, 0, 0});
   TrainingData<Vector<float, 1>, Vector<float, 1>> data(inputs);
-  size_t generation = 1;
-  while (training.Loss(data) > 0.0001) {
-    generation += 1;
+  for (size_t generation = 1; training.Loss(data) > 0.0001; ++generation) {
     training = training.Generation(data, 0.001);
     ASSERT_LT(generation, 500);
   }
@@ -75,8 +73,7 @@ TEST(GradientDescentTest, TwoXPlusOne) {
       {{{5}, {11}}},
   };
   Training t(&model, {0, -20});
-  size_t generation = 1;
-  while (t.Loss(validation) > 0.0001) {
+  for (size_t generation = 1; t.Loss(validation) > 0.0001; ++generation) {
     ASSERT_LT(generation, 500);
     generation += 1;
     t = t.Generation(training, .1);
