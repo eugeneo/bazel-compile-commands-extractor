@@ -45,19 +45,6 @@ MATCHER_P(EqValarray, expected, "") {
   return true;
 }
 
-// Ties lifetimes of the valarray and the Parameters object. Makes it more handy
-// to create parameters for use in tests. It is pertinent not to let Parameters
-// outlive the valarray.
-template <size_t L>
-Parameters<L> MakeParametersAndValues(const std::valarray<float>& values) {
-  return Parameters<L>(std::make_shared<std::valarray<float>>(values));
-}
-
-template <size_t L>
-Parameters<L> MakeParametersAndValues(float value) {
-  return MakeParametersAndValues<L>(std::valarray<float>(value, L));
-}
-
 inline std::vector<float> RearrangeLinear(
     const std::vector<std::vector<float>>& data) {
   std::vector<float> result;

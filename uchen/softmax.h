@@ -74,7 +74,7 @@ class CategoricalResult {
     }
     // Now the range is [0, 1], double is overkill. Typecast is fine, there will
     // be a limited number of categories.
-    auto result = details::ArrayStore<float, S>::NewInstance();
+    auto result = memory::ArrayStore<float, S>::NewInstance();
     auto data = result->data();
     for (size_t i = 0; i < S; ++i) {
       data[i] = exps[i];
@@ -146,7 +146,7 @@ class Categories {
 
   CategoricalResult<Category, S> operator()(const input_t& inputs) const {
     DCHECK_EQ(inputs.size(), S);
-    auto store = std::make_unique<details::ArrayStore<double, S>>(0);
+    auto store = memory::ArrayStore<double, S>::NewInstance();
     for (size_t i = 0; i < S; ++i) {
       store->data()[i] = inputs[i];
     }

@@ -47,8 +47,8 @@ class Input {
     bool operator!=(const Iterator& other) const { return !(*this == other); }
 
     value_type operator*() const {
-      auto store = std::make_unique<
-          details::ArrayStore<value_type::value_type, value_type::elements>>(0);
+      auto store = memory::ArrayStore<value_type::value_type,
+                                      value_type::elements>::NewInstance();
       if (ind_ == 0) {
         return value_type::OneHot(0, std::move(store));
       }

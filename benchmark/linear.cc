@@ -10,6 +10,7 @@ BM_Linear<8, 1000000>    2493554 ns      2493547 ns          296
 #include "uchen/linear.h"
 
 #include <array>
+#include <cstddef>
 #include <memory>
 #include <string_view>
 #include <type_traits>
@@ -36,9 +37,10 @@ template <size_t Is, size_t Os, typename D = float>
 static void BM_Linear(benchmark::State& state) {
   uchen::Linear<uchen::Vector<D, Is>, Os> layer;
   uchen::Vector<D, Is> input;
-  uchen::Parameters<
-      uchen::LayerTraits<decltype(layer), decltype(input)>::parameter_count>
-      parameters(params->store());
+  constexpr size_t C =
+      uchen::LayerTraits<decltype(layer), decltype(input)>::parameter_count;
+  uchen::Parameters<C> parameters(params->data().template first<C>(),
+                                  params->store());
   for (auto _ : state) {
     benchmark::DoNotOptimize(layer(input, parameters));
   }

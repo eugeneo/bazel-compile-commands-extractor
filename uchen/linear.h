@@ -22,13 +22,13 @@ struct Linear {
       const input_t& inputs,
       const Parameters<(Input::elements + 1) * Outputs>& parameters,
       memory::LayerContext<
-          details::ArrayStore<typename Input::value_type, Outputs>>* context =
+          memory::ArrayStore<typename Input::value_type, Outputs>>* context =
           nullptr) const {
     std::span<typename Input::value_type> data;
     std::unique_ptr<memory::Deletable> store;
     if (context == nullptr) {
-      auto s = details::ArrayStore<typename Input::value_type,
-                                   Outputs>::NewInstance();
+      auto s = memory::ArrayStore<typename Input::value_type,
+                                  Outputs>::NewInstance();
       data = s->data();
       store = std::move(s);
     } else {

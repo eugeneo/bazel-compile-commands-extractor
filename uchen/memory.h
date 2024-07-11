@@ -2,8 +2,11 @@
 #define UCHEN_MEMORY_H
 
 #include <cstddef>
+#include <initializer_list>
 #include <memory>
+#include <span>
 #include <type_traits>
+#include <utility>
 
 #include "absl/functional/any_invocable.h"
 #include "absl/log/check.h"
@@ -19,11 +22,41 @@ class Deletable {
   virtual ~Deletable() = default;
 };
 
-template <typename V>
-class DeletableHandle : public Deletable {
+template <typename V, size_t C>
+class alignas(8) ArrayStore final : public memory::Deletable {
  public:
-  virtual V* get() = 0;
-  virtual const V* get() const = 0;
+  ArrayStore() {}
+  explicit ArrayStore(V value) {
+    for (auto& v : data_) {
+      v = value;
+    }
+  }
+  ArrayStore(std::initializer_list<V> init) {
+    std::copy(init.begin(), init.end(), data_.begin());
+  }
+  explicit ArrayStore(std::span<const V, C> init) {
+    std::copy(std::move_iterator(init.begin()), std::move_iterator(init.end()),
+              data_.begin());
+  }
+
+  std::span<V, C> data() { return data_; }
+  std::span<const V, C> data() const { return data_; }
+
+  static std::unique_ptr<ArrayStore> NewInstance(V value = V(0)) {
+    return std::make_unique<ArrayStore>(value);
+  }
+
+  static std::unique_ptr<ArrayStore> NewInstance(std::span<const V, C> value) {
+    return std::make_unique<ArrayStore>(value);
+  }
+
+  static std::unique_ptr<ArrayStore> NewInstance(
+      std::initializer_list<V> args) {
+    return std::make_unique<ArrayStore>(std::move(args));
+  }
+
+ private:
+  std::array<V, C> data_;
 };
 
 template <typename ScratchSpace>

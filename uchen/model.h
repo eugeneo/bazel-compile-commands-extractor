@@ -22,7 +22,6 @@
 #include "uchen/layer_traits.h"
 #include "uchen/memory.h"
 #include "uchen/parameters.h"
-#include "uchen/utils.h"
 #include "uchen/vector.h"
 
 namespace uchen {

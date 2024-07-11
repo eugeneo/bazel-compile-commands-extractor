@@ -15,7 +15,6 @@
 #include "uchen/layers.h"
 #include "uchen/model.h"
 #include "uchen/softmax.h"
-#include "uchen/utils.h"
 #include "uchen/vector.h"
 
 namespace uchen::training {
@@ -28,8 +27,7 @@ struct CrossEntropy {
   template <typename Cat, size_t S>
   Vector<float, S> Gradient(const CategoricalResult<Cat, S>& y,
                             const C& y_hat) const {
-    auto result =
-        details::ArrayStore<float, S>::NewInstance(y.Softmax().data());
+    auto result = memory::ArrayStore<float, S>::NewInstance(y.Softmax().data());
     result->data()[y.IndexOf(y_hat)] -= 1;
     return Vector<float, S>(std::move(result));
   }
@@ -61,7 +59,7 @@ struct SquaredLoss {
                             const value_type& y_hat) const {
     std::span yys = y.data();
     std::span yhs = y_hat.data();
-    auto store = details::ArrayStore<float, C>::NewInstance();
+    auto store = memory::ArrayStore<float, C>::NewInstance();
     std::span r = store->data();
     for (size_t i = 0; i < C; ++i) {
       r[i] = 2 * (yys[i] - yhs[i]);

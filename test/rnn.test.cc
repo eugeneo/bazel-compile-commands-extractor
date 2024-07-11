@@ -41,7 +41,7 @@ class TokenStream {
 
   std::optional<result_t> Next() {
     size_t i = index_++;
-    auto store = details::ArrayStore<float, result_t::elements>::NewInstance();
+    auto store = memory::ArrayStore<float, result_t::elements>::NewInstance();
     std::span<float, result_t::elements> span(&store->data()[0],
                                               result_t::elements);
     if (i == 0) {

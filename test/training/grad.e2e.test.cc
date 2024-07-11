@@ -26,7 +26,6 @@
 #include "uchen/parameters.h"
 #include "uchen/training/loss.h"
 #include "uchen/training/training.h"
-#include "uchen/utils.h"
 #include "uchen/vector.h"
 
 namespace uchen::training::testing {

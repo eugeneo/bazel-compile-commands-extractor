@@ -24,7 +24,6 @@
 #include "uchen/memory.h"
 #include "uchen/model.h"
 #include "uchen/parameters.h"
-#include "uchen/utils.h"
 #include "uchen/vector.h"
 
 namespace uchen {
@@ -62,16 +61,16 @@ struct ElementWise {
   output_t operator()(
       const input_t& inputs,
       memory::LayerContext<
-          details::ArrayStore<typename V::value_type, V::elements>>* context =
+          memory::ArrayStore<typename V::value_type, V::elements>>* context =
           nullptr) const {
     std::span<typename V::value_type> data;
-    std::unique_ptr<details::ArrayStore<typename V::value_type, V::elements>>
+    std::unique_ptr<memory::ArrayStore<typename V::value_type, V::elements>>
         store;
     if (context != nullptr) {
       data = context->GetScratchArea()->data();
     } else {
-      store = details::ArrayStore<typename V::value_type,
-                                  V::elements>::NewInstance();
+      store = memory::ArrayStore<typename V::value_type,
+                                 V::elements>::NewInstance();
       data = store->data();
     }
     Op op;

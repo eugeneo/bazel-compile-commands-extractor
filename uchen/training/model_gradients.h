@@ -11,6 +11,7 @@
 #include "uchen/layers.h"
 #include "uchen/parameters.h"
 #include "uchen/training/backprop.h"
+#include "uchen/training/parameter_gradients.h"
 
 namespace uchen::training {
 
@@ -19,7 +20,7 @@ struct Materializer;
 
 template <typename V, size_t E>
 struct Materializer<Vector<V, E>> {
-  static Vector<V, E> materialize(details::ArrayStore<V, E>* store) {
+  static Vector<V, E> materialize(memory::ArrayStore<V, E>* store) {
     return Vector<V, E>(store->data());
   }
 };

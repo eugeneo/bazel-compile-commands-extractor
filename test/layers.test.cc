@@ -34,15 +34,16 @@ constexpr Model SimpleInput = uchen::layers::Input<Vector<V, Elements>>;
 
 TEST(LayersTest, LinearThreeInputsOneOutput) {
   Linear<Vector<float, 3>, 1> model;
-  Parameters<4> params = MakeParametersAndValues<4>({4, -1, 2, -3});
+  std::array<float, 4> data = {4, -1, 2, -3};
+  Parameters<4> params(data);
   EXPECT_THAT(model({1, -2, 3}, params),
               ::testing::ElementsAre(-1 - 4 - 9 + 4));
 }
 
 TEST(LayersTest, LinearTwoInputsThreeOutputs) {
   Linear<Vector<float, 2>, 3> model;
-  EXPECT_THAT(model({1, -2}, MakeParametersAndValues<9>(
-                                 {-3, -6, 9, -1, -4, 7, 2, 5, -8})),
+  std::array<float, 9> parameters = {-3, -6, 9, -1, -4, 7, 2, 5, -8};
+  EXPECT_THAT(model({1, -2}, Parameters<9>(parameters)),
               ::testing::ElementsAre(-1 - 4 - 3, -4 - 10 - 6, 7 + 16 + 9));
 }
 

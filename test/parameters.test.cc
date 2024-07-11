@@ -1,3 +1,6 @@
+#include "uchen/parameters.h"
+
+#include <array>
 #include <valarray>
 
 #include "absl/log/globals.h"
@@ -7,13 +10,12 @@
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 #include "test/test_lib.h"
-#include "uchen/parameters.h"
 
 namespace uchen::testing {
 
 TEST(ParametersTest, ZeroOffset) {
-  std::valarray<float> store = {1, 2, 3, 4, 5, 6, 7, 8};
-  Parameters<6> p(std::make_shared<std::valarray<float>>(store));
+  std::array<float, 8> store = {1, 2, 3, 4, 5, 6, 7, 8};
+  Parameters<6> p(store);
   EXPECT_THAT(p, ::testing::SizeIs(6));
   EXPECT_EQ(p[0], 1);
   EXPECT_EQ(p[3], 4);
@@ -21,8 +23,8 @@ TEST(ParametersTest, ZeroOffset) {
 }
 
 TEST(ParametersTest, NonZeroOffset) {
-  std::valarray<float> store = {1, 2, 3, 4, 5, 6, 7, 8};
-  Parameters<6> p1(std::make_shared<std::valarray<float>>(store));
+  std::array<float, 8> store = {1, 2, 3, 4, 5, 6, 7, 8};
+  Parameters<6> p1(store);
   auto p = p1.starting<2>();
   EXPECT_THAT(p, ::testing::ElementsAre(3, 4, 5, 6));
   EXPECT_EQ(p[0], 3);

@@ -14,48 +14,11 @@
 
 #include "uchen/memory.h"
 #include "uchen/parameters.h"
-#include "uchen/utils.h"
 
 #ifndef UCHEN_VECTOR_H
 #define UCHEN_VECTOR_H
 
 namespace uchen {
-
-namespace details {
-
-template <typename V, size_t C>
-class alignas(8) ArrayStore final : public memory::Deletable {
- public:
-  ArrayStore() {}
-  explicit ArrayStore(V value) {
-    for (auto& v : data_) {
-      v = value;
-    }
-  }
-  ArrayStore(std::initializer_list<V> init) {
-    std::copy(init.begin(), init.end(), data_.begin());
-  }
-  explicit ArrayStore(std::array<V, C> init) : data_(std::move(init)) {}
-  explicit ArrayStore(std::span<const V, C> init) {
-    std::copy(std::move_iterator(init.begin()), std::move_iterator(init.end()),
-              data_.begin());
-  }
-
-  std::span<V, C> data() { return data_; }
-
-  static std::unique_ptr<ArrayStore> NewInstance(V value = V(0)) {
-    return std::make_unique<ArrayStore>(value);
-  }
-
-  static std::unique_ptr<ArrayStore> NewInstance(std::span<const V, C> value) {
-    return std::make_unique<ArrayStore>(value);
-  }
-
- private:
-  std::array<V, C> data_;
-};
-
-}  // namespace details
 
 template <typename V, size_t C>
   requires(C > 0)  // Might need to be dropped. I just like this check.
@@ -77,12 +40,12 @@ class Vector {
   Vector() : Vector(V{0}) {}
 
   explicit Vector(const V& v)
-      : Vector(std::make_unique<details::ArrayStore<V, C>>(v)) {}
+      : Vector(memory::ArrayStore<V, C>::NewInstance(v)) {}
 
   Vector(std::initializer_list<V> init)
-      : Vector(std::make_unique<details::ArrayStore<V, C>>(init)) {}
+      : Vector(memory::ArrayStore<V, C>::NewInstance(init)) {}
 
-  explicit Vector(std::unique_ptr<details::ArrayStore<V, C>> store)
+  explicit Vector(std::unique_ptr<memory::ArrayStore<V, C>> store)
       : data_(store->data()) {
     store_ = std::move(store);
   }
@@ -147,7 +110,7 @@ class Vector {
   template <size_t C1>
   Vector<V, C + C1> Join(
       const Vector<V, C1>& other,
-      std::unique_ptr<details::ArrayStore<V, C + C1>> s) const {
+      std::unique_ptr<memory::ArrayStore<V, C + C1>> s) const {
     std::span data = s->data();
     return Join(other, data, std::move(s));
   }
@@ -162,11 +125,11 @@ class Vector {
   }
 
   Vector Emancipate() const {
-    return Vector(std::make_unique<details::ArrayStore<V, C>>(data_));
+    return Vector(std::make_unique<memory::ArrayStore<V, C>>(data_));
   }
 
   static Vector OneHot(size_t index,
-                       std::unique_ptr<details::ArrayStore<V, C>> store) {
+                       std::unique_ptr<memory::ArrayStore<V, C>> store) {
     std::span data = store->data();
     return OneHot(index, data, std::move(store));
   }
@@ -198,7 +161,7 @@ constexpr const V get(const uchen::Vector<V, C>& vector) noexcept {
 template <typename V, size_t PC = 0>
 struct VectorOutputLayer
     : public LayerTraitFields<
-          V, PC, details::ArrayStore<typename V::value_type, V::elements>> {};
+          V, PC, memory::ArrayStore<typename V::value_type, V::elements>> {};
 
 }  // namespace uchen
 

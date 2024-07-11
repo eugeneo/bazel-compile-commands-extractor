@@ -75,15 +75,3 @@ cc_library(
         "@googletest//:gtest",
     ],
 )
-
-cc_test(
-    name = "utils_test",
-    size = "small",
-    srcs = ["utils.test.cc"],
-    deps = [
-        "//uchen:runtime",
-        "@abseil-cpp//absl/log",
-        "@abseil-cpp//absl/log:initialize",
-        "@googletest//:gtest_main",
-    ],
-)

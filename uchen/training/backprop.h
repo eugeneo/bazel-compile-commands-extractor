@@ -22,7 +22,6 @@
 #include "uchen/model.h"
 #include "uchen/parameters.h"
 #include "uchen/softmax.h"
-#include "uchen/utils.h"
 #include "uchen/vector.h"
 
 namespace uchen::training {
@@ -48,7 +47,7 @@ Vector<float, I::elements> ComputeGradients(
   for (size_t i = 0; i < O; ++i) {
     parameter_gradients[i] = output_gradients[i];
   }
-  auto store = std::make_unique<details::ArrayStore<float, I::elements>>(0);
+  auto store = memory::ArrayStore<float, I::elements>::NewInstance();
   std::span result = store->data();
   // Weights
   for (size_t i = 0; i < I::elements; ++i) {
@@ -81,7 +80,7 @@ Vector<float, I::elements> ComputeGradients(
     const Vector<float, I::elements>& output_gradients,
     const Parameters<0>& parameters, std::span<float, 0> parameter_gradients,
     const void* /* area */) {
-  auto store = details::ArrayStore<float, I::elements>::NewInstance(0);
+  auto store = memory::ArrayStore<float, I::elements>::NewInstance();
   std::span span = store->data();
   Op op;
   for (size_t i = 0; i < I::elements; ++i) {
@@ -100,7 +99,7 @@ Vector<float, S> ComputeGradients(const Categories<C, V, S>& layer,
   if constexpr (std::is_same_v<V, float>) {
     return input;
   } else {
-    auto store = details::ArrayStore<float, S>::NewInstance();
+    auto store = memory::ArrayStore<float, S>::NewInstance();
     std::span data = store->data;
     for (size_t i = 0; i < S; i++) {
       data[i] = input[i];

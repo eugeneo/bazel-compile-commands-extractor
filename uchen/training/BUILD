@@ -5,6 +5,7 @@ cc_library(
         "backprop.h",
         "loss.h",
         "model_gradients.h",
+        "parameter_gradients.h",
         "training.h",
     ],
     visibility = ["//visibility:public"],
