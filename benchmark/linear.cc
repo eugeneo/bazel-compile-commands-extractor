@@ -39,8 +39,9 @@ static void BM_Linear(benchmark::State& state) {
   uchen::Vector<D, Is> input;
   constexpr size_t C =
       uchen::LayerTraits<decltype(layer), decltype(input)>::parameter_count;
-  uchen::Parameters<C> parameters(params->data().template first<C>(),
-                                  params->store());
+  std::array<float, C> parameter_data;
+  std::copy(params->begin(), params->begin() + C, parameter_data.begin());
+  uchen::Parameters<C> parameters(parameter_data);
   for (auto _ : state) {
     benchmark::DoNotOptimize(layer(input, parameters));
   }

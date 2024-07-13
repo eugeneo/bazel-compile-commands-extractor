@@ -121,9 +121,7 @@ ModelParameters<Model> operator+(const ModelParameters<Model>& parameter,
 template <typename Model>
 ModelParameters<Model> operator-(const ModelParameters<Model>& parameters,
                                  const ParameterGradients<Model>& gradients) {
-  auto result =
-      memory::ArrayStore<float, Model::all_parameters_count()>::NewInstance(
-          parameters.store()->data());
+  auto result = ParametersCopy(parameters);
   std::span span = result->data();
   for (size_t i = 0; i < Model::all_parameters_count(); i++) {
     span[i] -= gradients[i];

@@ -13,8 +13,7 @@ namespace uchen {
 template <typename M, typename I>
 class ContextForInfer final : public memory::Context<M, I> {
  public:
-  ContextForInfer()
-      : vtable_(MakeVtable(std::make_index_sequence<M::kLayers>())) {}
+  ContextForInfer() : vtable_(MakeVtable(M::kLayerIndexes)) {}
 
   typename memory::Context<M, I>::vtable_t& GetLayerArenas() { return vtable_; }
 
@@ -53,7 +52,7 @@ class ContextForInfer final : public memory::Context<M, I> {
       return std::tuple<typename M::template Traits<Ls>::scratch_area_t...>();
     }
 
-    using type_t = decltype(InitTuple(std::make_index_sequence<M::kLayers>()));
+    using type_t = decltype(InitTuple(M::kLayerIndexes));
   };
 
   template <size_t II>

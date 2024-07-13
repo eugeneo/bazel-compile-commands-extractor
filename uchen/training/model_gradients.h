@@ -44,8 +44,8 @@ class ForwardPassResult {
   auto CalculateParameterGradients(
       const Vector<float, M::output_t::elements>& loss_gradients) {
     ParameterGradients<M> gradients;
-    auto input_gradients = ComputeParameterGradients(
-        loss_gradients, gradients, std::make_index_sequence<M::kLayers>());
+    auto input_gradients =
+        ComputeParameterGradients(loss_gradients, gradients, M::kLayerIndexes);
     return std::make_pair(std::move(input_gradients), std::move(gradients));
   }
 
@@ -90,8 +90,7 @@ class ForwardPassResult {
   class ContextForGradientCalculation final : public memory::Context<M, I> {
    public:
     explicit ContextForGradientCalculation(const M* model)
-        : vtable_(
-              BuildVtable(&areas_, std::make_index_sequence<M::kLayers>())) {}
+        : vtable_(BuildVtable(&areas_, M::kLayerIndexes)) {}
 
     typename memory::Context<M, I>::vtable_t& GetLayerArenas() override {
       return vtable_;
@@ -120,7 +119,7 @@ class ForwardPassResult {
     }
 
     typename memory::Context<M, I>::vtable_t vtable_;
-    decltype(LayerAreasTuple(std::make_index_sequence<M::kLayers>())) areas_;
+    decltype(LayerAreasTuple(M::kLayerIndexes)) areas_;
   };
 
   template <size_t... Layer>

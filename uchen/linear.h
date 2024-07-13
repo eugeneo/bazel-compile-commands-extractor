@@ -55,6 +55,16 @@ struct Linear {
   }
 };
 
+template <typename I, size_t O>
+absl::AnyInvocable<Parameters<(I::elements + 1) * O>(
+    std::span<const float>, std::shared_ptr<memory::Deletable>)>
+ParameterProvider(const Linear<I, O>& layer) {
+  return [](std::span<const float> data,
+            std::shared_ptr<memory::Deletable> handle) {
+    return Parameters<(I::elements + 1) * O>(data, std::move(handle));
+  };
+}
+
 template <size_t Outputs>
 struct LinearLayerDesc {
   template <typename Model>

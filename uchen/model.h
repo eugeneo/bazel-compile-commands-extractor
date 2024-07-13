@@ -119,6 +119,8 @@ inline float Emancipate(float f) { return f; }
 template <typename... Ls>
 class Model {
  public:
+  static constexpr auto kLayerIndexes =
+      std::make_index_sequence<sizeof...(Ls)>();
   using layers_t = std::tuple<Ls...>;
   template <size_t I>
   using L = std::tuple_element_t<I, layers_t>;

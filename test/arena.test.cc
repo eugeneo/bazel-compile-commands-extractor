@@ -49,7 +49,8 @@ TEST(ArenaTest, IntermediateResultsArena) {
   constexpr auto model = Model<Linear<Vector<float, 2>, 2>>() | layers::Relu |
                          layers::Linear<2> | layers::Relu | layers::Linear<2>;
   EXPECT_THAT(
-      model({1, 2}, {0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1}),
+      model({1, 2}, ModelParameters(&model, {0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1,
+                                             0, 0, 1, 0, 0, 1})),
       ::testing::ElementsAre(1, 2));
 }
 

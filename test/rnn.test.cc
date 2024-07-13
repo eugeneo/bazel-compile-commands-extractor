@@ -120,7 +120,8 @@ TEST(RnnTest, Model) {
   constexpr Model m = layers::Rnn<TestStream, 2>(layers::Linear<2>);
   EXPECT_EQ(m.all_parameters_count(), 14);
   auto out =
-      m({}, {.1, -.1, .2, -.2, .3, -.3, .4, -.4, .5, -.5, .6, -.6, .7, -.7});
+      m({},
+        {&m, {.1, -.1, .2, -.2, .3, -.3, .4, -.4, .5, -.5, .6, -.6, .7, -.7}});
   EXPECT_THAT(out, ::testing::ElementsAre(.635, -.635));
 }
 
@@ -129,7 +130,7 @@ TEST(RnnTest, SpanInput) {
       layers::Rnn<std::span<Vector<float, 2>>, 1>(layers::Linear<1>);
   std::array<Vector<float, 2>, 2> input = {{{1, -1}, {2, -2}}};
   EXPECT_THAT(input[0], ::testing::ElementsAre(1, -1));
-  Vector output = m(input, {0, .1, -.2, 2, 0, 1});
+  Vector output = m(input, {&m, {0, .1, -.2, 2, 0, 1}});
   EXPECT_THAT(output, ::testing::ElementsAre(1.2));
 }
 

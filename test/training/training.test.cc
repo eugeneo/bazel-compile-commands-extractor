@@ -21,6 +21,7 @@
 #include "gtest/gtest.h"
 #include "test/test_lib.h"
 #include "uchen/layers.h"
+#include "uchen/linear.h"
 #include "uchen/parameters.h"
 #include "uchen/training/backprop.h"
 #include "uchen/training/loss.h"
@@ -51,7 +52,7 @@ TEST(TrainingTest, Grad) {
       {{1}, {3}},
       {{2}, {5}},
   };
-  Training training(&model, {-2.f, 2});
+  Training training(&model, ModelParameters(&model, {-2.f, 2}));
   EXPECT_EQ(training.Loss(arr), 9);
   training = training.Generation(arr, 0.1);
   EXPECT_THAT(training.parameters(), ::testing::ElementsAre(-1.4, 2.6));

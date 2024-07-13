@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <iterator>
+#include <memory>
 #include <span>
 #include <tuple>
 #include <type_traits>
@@ -21,6 +22,7 @@
 #include "uchen/layer_traits.h"
 #include "uchen/layers.h"
 #include "uchen/linear.h"
+#include "uchen/memory.h"
 #include "uchen/parameters.h"
 #include "uchen/vector.h"
 
@@ -45,6 +47,14 @@ class TestLayer {
     return input + parameters.sum();
   }
 };
+
+template <size_t ParCount>
+auto ParameterProvider(const TestLayer<ParCount>& layer) {
+  return [](std::span<const float> data,
+            std::shared_ptr<memory::Deletable> handle) {
+    return Parameters<ParCount>(data, std::move(handle));
+  };
+}
 
 template <size_t ParCount>
 class TestLayerDesc {
@@ -95,8 +105,8 @@ TEST(ModelTest, Piping) {
   auto model = kTestModel | kTestLayer<3> | kTestLayer<2> | kTestLayer<4>;
   EXPECT_EQ(model.kLayers, 4);
   EXPECT_EQ(model.all_parameters_count(), 20);
-  EXPECT_EQ(model(5, {1,  2,  3,  4,  5,  6,  7,  8,  9,  10,
-                      11, 12, 13, 14, 15, 16, 17, 18, 19, 20}),
+  EXPECT_EQ(model(5, {&model, {1,  2,  3,  4,  5,  6,  7,  8,  9,  10,
+                               11, 12, 13, 14, 15, 16, 17, 18, 19, 20}}),
             220);
 }
 
@@ -105,8 +115,8 @@ TEST(ModelTest, PipingLayers) {
   auto model = kTestModel | layers | layers;
   EXPECT_EQ(model.kLayers, 5);
   EXPECT_EQ(model.all_parameters_count(), 20);
-  EXPECT_EQ(model(5, {1,  2,  3,  4,  5,  6,  7,  8,  9,  10,
-                      11, 12, 13, 14, 15, 16, 17, 18, 19, 20}),
+  EXPECT_EQ(model(5, {&model, {1,  2,  3,  4,  5,  6,  7,  8,  9,  10,
+                               11, 12, 13, 14, 15, 16, 17, 18, 19, 20}}),
             220);
 }
 

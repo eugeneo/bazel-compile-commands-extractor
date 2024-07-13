@@ -1,8 +1,11 @@
 #ifndef UCHEN_MEMORY_H
 #define UCHEN_MEMORY_H
 
+#include <bits/iterator_concepts.h>
+
 #include <cstddef>
 #include <initializer_list>
+#include <iterator>
 #include <memory>
 #include <span>
 #include <type_traits>
@@ -32,11 +35,15 @@ class alignas(8) ArrayStore final : public memory::Deletable {
     }
   }
   ArrayStore(std::initializer_list<V> init) {
-    std::copy(init.begin(), init.end(), data_.begin());
-  }
-  explicit ArrayStore(std::span<const V, C> init) {
     std::copy(std::move_iterator(init.begin()), std::move_iterator(init.end()),
               data_.begin());
+  }
+  explicit ArrayStore(std::span<const V> init) {
+    std::copy(std::move_iterator(init.begin()), std::move_iterator(init.end()),
+              data_.begin());
+  }
+  explicit ArrayStore(std::forward_iterator auto begin, auto end) {
+    std::copy(begin, end, data_.begin());
   }
 
   std::span<V, C> data() { return data_; }
@@ -46,13 +53,9 @@ class alignas(8) ArrayStore final : public memory::Deletable {
     return std::make_unique<ArrayStore>(value);
   }
 
-  static std::unique_ptr<ArrayStore> NewInstance(std::span<const V, C> value) {
-    return std::make_unique<ArrayStore>(value);
-  }
-
-  static std::unique_ptr<ArrayStore> NewInstance(
-      std::initializer_list<V> args) {
-    return std::make_unique<ArrayStore>(std::move(args));
+  template <typename... Args>
+  static std::unique_ptr<ArrayStore> NewInstance(Args&&... args) {
+    return std::make_unique<ArrayStore>(std::forward<Args>(args)...);
   }
 
  private:
@@ -81,7 +84,7 @@ struct Context {
   }
 
  protected:
-  using vtable_t = decltype(Init(std::make_index_sequence<Model::kLayers>()));
+  using vtable_t = decltype(Init(Model::kLayerIndexes));
 
  public:
   virtual vtable_t& GetLayerArenas() = 0;

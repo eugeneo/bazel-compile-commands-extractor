@@ -212,7 +212,7 @@ class Training {
  public:
   Training(const M* model, const ModelParameters<M>& parameters,
            L loss_fn = L())
-      : model_(model), parameters_((parameters)), loss_fn_(loss_fn) {}
+      : model_(model), parameters_(parameters), loss_fn_(loss_fn) {}
 
   template <typename I>
   double Loss(const TrainingData<I, typename L::value_type>& data_set) const {

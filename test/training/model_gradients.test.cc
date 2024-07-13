@@ -31,8 +31,8 @@ TEST(ModelGradientsTest, Basic) {
   Model model =
       Model<Linear<Vector<float, 1>, 2>>() | layers::Relu | layers::Linear<1>;
   Vector<float, 1> input(2);
-  uchen::training::ForwardPassResult forward_pass(&model, input,
-                                                  {1, -1, 1, -1, -3, 3, -3});
+  uchen::training::ForwardPassResult forward_pass(
+      &model, input, {&model, {1, -1, 1, -1, -3, 3, -3}});
   EXPECT_THAT(forward_pass.result(), ::testing::ElementsAre(6));
   EXPECT_THAT(forward_pass.CalculateParameterGradients({-1}).second,
               ::testing::ElementsAre(-3, 0, -6, 0, -1, -3, 0));

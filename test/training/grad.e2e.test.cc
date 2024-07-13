@@ -50,7 +50,7 @@ TEST(GradientDescentTest, LinearRegression) {
   std::copy(second_half.begin(), second_half.end(), std::back_inserter(inputs));
   EXPECT_EQ(model.all_parameters_count(), 7);
   std::vector validation = {inputs.front(), inputs.back()};
-  Training training(&model, {0, 0, -5, 5, 0, 0, 0});
+  Training training(&model, {&model, {0, 0, -5, 5, 0, 0, 0}});
   TrainingData<Vector<float, 1>, Vector<float, 1>> data(inputs);
   for (size_t generation = 1; training.Loss(data) > 0.0001; ++generation) {
     training = training.Generation(data, 0.001);
@@ -71,7 +71,7 @@ TEST(GradientDescentTest, TwoXPlusOne) {
   TrainingData<Vector<float, 1>, Vector<float, 1>> validation = {
       {{{5}, {11}}},
   };
-  Training t(&model, {0, -20});
+  Training t(&model, {&model, {0, -20}});
   for (size_t generation = 1; t.Loss(validation) > 0.0001; ++generation) {
     ASSERT_LT(generation, 500);
     generation += 1;

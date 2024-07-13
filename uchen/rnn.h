@@ -152,6 +152,17 @@ class RnnLayer {
   HH hh_model_;
 };
 
+template <typename I, typename M, size_t HS, typename NL>
+absl::AnyInvocable<Parameters<internal::RnnParameters<I, M, HS, NL>()>(
+    std::span<const float>, std::shared_ptr<memory::Deletable>)>
+ParameterProvider(const RnnLayer<I, M, HS, NL>& layer) {
+  return [](std::span<const float> buffer,
+            std::shared_ptr<memory::Deletable> handle) {
+    return Parameters<internal::RnnParameters<I, M, HS, NL>()>(
+        buffer, std::move(handle));
+  };
+}
+
 template <typename I, typename M, size_t HiddenState, typename NonLinearity>
 struct LayerTraits<RnnLayer<I, M, HiddenState, NonLinearity>, I>
     : public LayerTraitFields<
