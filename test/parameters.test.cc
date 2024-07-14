@@ -48,6 +48,41 @@ TEST(ParametersTest, NonZeroOffset) {
   EXPECT_EQ((p.starting<1, 1>()).sum(), 4);
 }
 
+TEST(ParametersTest, LayerForIndexSimpleTest) {
+  Model<Linear<Vector<float, 2>, 1>> m;
+  using M = decltype(m);
+  std::vector<size_t> calculated;
+  for (size_t i = 0; i < M::all_parameters_count(); ++i) {
+    calculated.emplace_back(internal::LayerIndexes<M>::layer_for_index(i));
+  }
+  EXPECT_THAT(calculated, ::testing::ElementsAre(0, 0, 0));
+  EXPECT_EQ(internal::LayerIndexes<M>::layer_for_index(1000), 1);
+}
+
+TEST(ParametersTest, LayerForIndexEvenCount) {
+  Model<Linear<Vector<float, 2>, 2>, Linear<Vector<float, 2>, 2>> m;
+  using M = decltype(m);
+  std::vector<size_t> calculated;
+  for (size_t i = 0; i < M::all_parameters_count(); ++i) {
+    calculated.emplace_back(internal::LayerIndexes<M>::layer_for_index(i));
+  }
+  EXPECT_THAT(calculated,
+              ::testing::ElementsAre(0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1));
+  EXPECT_EQ(internal::LayerIndexes<M>::layer_for_index(1000), 2);
+}
+
+TEST(ParametersTest, LayerForIndexFullTest) {
+  Model m = layers::Input<Vector<float, 1>> | layers::Relu | layers::Relu |
+            layers::Linear<2> | layers::Relu | layers::Linear<2>;
+  using M = decltype(m);
+  std::vector<size_t> calculated;
+  for (size_t i = 0; i < M::all_parameters_count(); ++i) {
+    calculated.emplace_back(internal::LayerIndexes<M>::layer_for_index(i));
+  }
+  EXPECT_THAT(calculated, ::testing::ElementsAre(3, 3, 3, 3, 5, 5, 5, 5, 5, 5));
+  EXPECT_EQ(internal::LayerIndexes<M>::layer_for_index(1000), M::kLayers);
+}
+
 }  // namespace uchen::testing
 
 int main() {

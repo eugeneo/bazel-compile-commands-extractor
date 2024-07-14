@@ -12,6 +12,7 @@
 #include <iterator>
 #include <limits>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <ostream>
 #include <random>
@@ -34,19 +35,45 @@ namespace uchen {
 
 class Store : public memory::Deletable {
  public:
+  // Returns flat parameter store for a single layer.
+  // First return value is a span that points to the store that is big enough
+  // Store should exist at least as long as second reference is held
   virtual std::pair<std::span<const float>, std::shared_ptr<memory::Deletable>>
   GetLayerParameters(size_t layer) = 0;
-  virtual size_t size() const = 0;
-  virtual const float operator[](std::ptrdiff_t i) const = 0;
 };
 
 namespace internal {
+
+// Exposes model parameters organization to runtime code
 template <typename Model>
-class FlatStore final : public Store,
-                        public std::enable_shared_from_this<FlatStore<Model>> {
+class LayerIndexes {
+ public:
+  static std::pair<size_t, size_t> start_end(size_t layer) {
+    if (layer >= Model::kLayers) {
+      return {Model::all_parameters_count(), Model::all_parameters_count()};
+    }
+    return {indexes_[layer], indexes_[layer + 1]};
+  }
+
+  static size_t layer_for_index(size_t index) {
+    if (index >= indexes_.back()) {
+      return Model::kLayers;
+    }
+    auto start = indexes_.begin(), end = indexes_.end();
+    while (end - start > 1) {
+      auto mid = std::midpoint(start, end);
+      if (index >= *mid) {
+        start = mid;
+      } else if (index < *mid) {
+        end = mid;
+      }
+    }
+    return start - indexes_.begin();
+  }
+
  private:
   template <size_t... Is>
-  static std::array<size_t, Model::kLayers + 1> GetLayerStartIndexes(
+  static constexpr std::array<size_t, Model::kLayers + 1> GetLayerStartIndexes(
       std::index_sequence<Is...> /* unused */) {
     std::array<size_t, Model::kLayers + 1> arr = {
         0, Model::template Traits<Is>::parameter_count...};
@@ -56,8 +83,15 @@ class FlatStore final : public Store,
     return arr;
   }
 
+  static constexpr std::array<size_t, Model::kLayers + 1> indexes_ =
+      GetLayerStartIndexes(Model::kLayerIndexes);
+};
+
+template <typename Model>
+class FlatStore final : public Store,
+                        public std::enable_shared_from_this<FlatStore<Model>> {
  public:
-  FlatStore() : indexes_(GetLayerStartIndexes(Model::kLayerIndexes)) {}
+  FlatStore() = default;
   FlatStore(const float init) : FlatStore() {
     std::fill(data_.begin(), data_.end(), init);
   }
@@ -75,20 +109,15 @@ class FlatStore final : public Store,
 
   virtual std::pair<std::span<const float>, std::shared_ptr<memory::Deletable>>
   GetLayerParameters(size_t layer) override {
-    return {std::span<const float>(data_).subspan(
-                indexes_[layer], indexes_[layer + 1] - indexes_[layer]),
+    auto [start, end] = LayerIndexes<Model>::start_end(layer);
+    return {std::span<const float>(data_).subspan(start, end - start),
             this->shared_from_this()};
   }
-
-  size_t size() const override { return Model::all_parameters_count(); }
-
-  const float operator[](std::ptrdiff_t i) const override { return data_[i]; }
 
   std::span<float> data() { return data_; }
 
  private:
   std::array<float, Model::all_parameters_count()> data_;
-  std::array<size_t, Model::kLayers + 1> indexes_;
 };
 
 }  // namespace internal
@@ -208,7 +237,14 @@ class ModelParameters {
       return *this;
     }
 
-    float operator*() const { return (*parameters_->parameters_)[index_]; }
+    float operator*() const {
+      size_t layer = internal::LayerIndexes<Model>::layer_for_index(index_);
+      DCHECK(layer < Model::kLayers);
+      size_t index =
+          index_ - internal::LayerIndexes<Model>::start_end(layer).first;
+      auto [span, handle] = parameters_->parameters_->GetLayerParameters(layer);
+      return span[index];
+    }
 
     bool operator==(const Iterator& other) const {
       return parameters_ == other.parameters_ && index_ == other.index_;
@@ -228,16 +264,13 @@ class ModelParameters {
       : ModelParameters(model, NewFlatStore(model, init)) {}
 
   ModelParameters(const Model* model, std::span<const float> parameters)
-      : ModelParameters(model, NewFlatStore(model, parameters)) {
-    DCHECK_EQ(parameters_->size(), P);
-  }
+      : ModelParameters(model, NewFlatStore(model, parameters)) {}
 
   ModelParameters(const Model* model, std::shared_ptr<Store> parameters)
       : model_(model),
         parameters_(std::move(parameters)),
         layer_parameters_(ParameterStores(model, Model::kLayerIndexes)) {
     DCHECK_NE(parameters_, nullptr);
-    DCHECK_EQ(parameters_->size(), Model::all_parameters_count());
   }
 
   Iterator begin() const { return Iterator(this, 0); }
