@@ -28,3 +28,13 @@ cc_library(
         "//uchen:runtime",
     ],
 )
+
+cc_library(
+    name = "kaiminghe",
+    srcs = [],
+    hdrs = ["kaiming_he.h"],
+    visibility = ["//visibility:public"],
+    deps = [
+        "//uchen:runtime",
+    ],
+)

@@ -246,11 +246,27 @@ class ModelParameters {
       return span[index];
     }
 
-    bool operator==(const Iterator& other) const {
-      return parameters_ == other.parameters_ && index_ == other.index_;
+    int operator<=>(const Iterator& other) const {
+      if (parameters_ < other.parameters_) {
+        return -1;
+      } else if (parameters_ > other.parameters_) {
+        return 1;
+      } else if (index_ < other.index_) {
+        return -1;
+      } else if (index_ > other.index_) {
+        return 1;
+      } else {
+        return 0;
+      }
     }
 
-    bool operator!=(const Iterator& other) const { return !(*this == other); }
+    bool operator==(const Iterator& other) const {
+      return (*this <=> other) == 0;
+    }
+
+    bool operator!=(const Iterator& other) const {
+      return (*this <=> other) != 0;
+    }
 
    private:
     const ModelParameters* parameters_;

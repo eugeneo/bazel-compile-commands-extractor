@@ -58,6 +58,8 @@ class alignas(8) ArrayStore final : public memory::Deletable {
     return std::make_unique<ArrayStore>(std::forward<Args>(args)...);
   }
 
+  constexpr size_t size() const { return C; }
+
  private:
   std::array<V, C> data_;
 };
