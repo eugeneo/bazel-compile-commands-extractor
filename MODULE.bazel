@@ -22,7 +22,7 @@ git_override(
 bazel_dep(name = "hedron_compile_commands", dev_dependency = True)
 git_override(
     module_name = "hedron_compile_commands",
-    remote = "https://github.com/hedronvision/bazel-compile-commands-extractor.git",
-    commit = "a14ad3a64e7bf398ab48105aaa0348e032ac87f8",
+    remote = "https://github.com/eugeneo/bazel-compile-commands-extractor.git",
+    commit = "844279a911d0a0adca480b299799f03f65290cce",
 )
 
