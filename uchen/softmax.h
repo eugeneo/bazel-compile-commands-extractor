@@ -4,8 +4,8 @@
 #include <stddef.h>
 
 #include <array>
-#include <memory>
-#include <valarray>
+#include <cstddef>
+#include <limits>
 
 #include "absl/log/check.h"
 #include "absl/log/log.h"
@@ -28,15 +28,14 @@ class CategoricalResult {
   CategoricalResult(const std::array<Category, S>& categories,
                     Vector<double, S> weights)
       : categories_(categories), weights_(std::move(weights)) {
-    size_t best_index = -1;
+    best_ = std::numeric_limits<size_t>::max();
     double best_weight = std::numeric_limits<double>::lowest();
     for (size_t i = 0; i < S; ++i) {
       if (best_weight < weights_[i]) {
         best_weight = weights_[i];
-        best_index = i;
+        best_ = i;
       }
     }
-    best_ = best_index;
   }
 
   bool operator==(const Category& c) const { return best_match() == c; }
@@ -53,7 +52,7 @@ class CategoricalResult {
   }
 
   Category best_match() const {
-    DCHECK_GE(best_, 0);
+    DCHECK_LT(best_, S);
     return categories_[best_];
   }
 

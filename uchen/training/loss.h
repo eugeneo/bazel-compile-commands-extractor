@@ -2,17 +2,12 @@
 #define UCHEN_LOSS_H
 
 #include <cmath>
-#include <concepts>
 #include <cstddef>
 #include <limits>
-#include <memory>
-#include <type_traits>
 #include <utility>
-#include <valarray>
 
 #include "absl/log/log.h"
 
-#include "uchen/layers.h"
 #include "uchen/model.h"
 #include "uchen/softmax.h"
 #include "uchen/vector.h"

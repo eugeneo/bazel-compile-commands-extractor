@@ -23,6 +23,10 @@ bazel_dep(name = "hedron_compile_commands", dev_dependency = True)
 git_override(
     module_name = "hedron_compile_commands",
     remote = "https://github.com/eugeneo/bazel-compile-commands-extractor.git",
-    commit = "844279a911d0a0adca480b299799f03f65290cce",
+    commit = "0ae99b7adb025b251962942f6e8a698a5539888b",
 )
 
+# local_path_override(
+#     module_name = "hedron_compile_commands",
+#     path = "/home/eostroukhov/code/misc/bazel-compile-commands-extractor",
+# )

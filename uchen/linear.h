@@ -45,11 +45,12 @@ struct Linear {
            const float* __restrict p,
            typename input_t::value_type* __restrict outputs) const {
     for (size_t i = 0; i < Outputs; ++i) {
-      outputs[i] = (*p++);
+      outputs[i] = static_cast<typename input_t::value_type>(*p++);
     }
     for (size_t i = 0; i < Is; ++i) {
       for (size_t j = 0; j < Outputs; ++j) {
-        outputs[j] += (*p++) * inputs[i];
+        outputs[j] +=
+            static_cast<typename input_t::value_type>((*p++) * inputs[i]);
       }
     }
   }

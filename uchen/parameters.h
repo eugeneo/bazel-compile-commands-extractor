@@ -6,29 +6,20 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <execution>
 #include <initializer_list>
 #include <iostream>
 #include <iterator>
-#include <limits>
 #include <memory>
 #include <numeric>
-#include <optional>
 #include <ostream>
 #include <random>
 #include <span>
 #include <thread>
-#include <type_traits>
 #include <utility>
 #include <vector>
 
 #include "absl/log/check.h"
-#include "absl/log/log.h"
-#include "absl/strings/str_cat.h"
-#include "absl/strings/str_format.h"
-#include "absl/strings/str_join.h"
 
-#include "uchen/layer_traits.h"
 #include "uchen/memory.h"
 
 namespace uchen {
@@ -147,8 +138,7 @@ class Parameters {
   Parameters(std::span<const float> data,
              std::shared_ptr<const memory::Deletable> data_ref = nullptr)
       : data_(data), ref_(std::move(data_ref)) {}
-  Parameters(const Parameters& other)
-      : data_(other.data_), ref_(Len == 0 ? nullptr : other.ref_->Clone()) {}
+  Parameters(const Parameters& other) : data_(other.data_), ref_(other.ref_) {}
 
   constexpr size_t size() const { return Len; }
 
@@ -318,7 +308,7 @@ ModelParameters<M> RandomParameters(const M* m, float min, float max,
   auto store = NewFlatStore(m);
   std::span span = store->data();
   std::vector<std::thread> threads;
-  for (size_t i = 0; i < concurrency; ++i) {
+  for (ptrdiff_t i = 0; i < concurrency; ++i) {
     size_t start = span.size() / concurrency * i;
     threads.emplace_back(
         [](std::span<float> data, int seed, auto concurrency, auto min,

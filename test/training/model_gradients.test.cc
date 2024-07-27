@@ -1,12 +1,6 @@
 #include "uchen/training/model_gradients.h"
 
-#include <array>
-#include <cstddef>
-#include <optional>
-#include <tuple>
-#include <type_traits>
 #include <utility>
-#include <valarray>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -14,12 +8,9 @@
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
 
-#include "uchen/layer_traits.h"
 #include "uchen/layers.h"
 #include "uchen/linear.h"
-#include "uchen/memory.h"
 #include "uchen/parameters.h"
-#include "uchen/training/backprop.h"
 #include "uchen/training/loss.h"
 #include "uchen/vector.h"
 
@@ -41,9 +32,10 @@ TEST(ModelGradientsTest, Basic) {
 TEST(ModelGradientsTest, GradientCalculator) {
   Model m = layers::Input<Vector<_Float16, 2>> | layers::Linear<3>;
   ModelParameters parameters(&m, 1);
-  EXPECT_THAT(m({.5, 1.5}, parameters), ::testing::ElementsAre(3, 3, 3));
+  EXPECT_THAT(m({_Float16(.5), _Float16(1.5)}, parameters),
+              ::testing::ElementsAre(3, 3, 3));
   SquaredLoss<_Float16, 3> loss_fn;
-  Vector<_Float16, 2> input = {.5f, 1.5f};
+  Vector<_Float16, 2> input = {_Float16(.5f), _Float16(1.5f)};
   ForwardPassResult fp(&m, input, parameters);
   EXPECT_THAT(fp.result(), ::testing::ElementsAre(3, 3, 3));
   EXPECT_NEAR(loss_fn.Loss(fp.result(), {2, 3, 4}), 0.666, 0.001);

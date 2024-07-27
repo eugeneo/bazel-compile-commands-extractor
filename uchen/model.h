@@ -3,20 +3,10 @@
 
 #include <stddef.h>
 
-#include <array>
 #include <cstddef>
-#include <cstdint>
-#include <memory>
 #include <tuple>
 #include <type_traits>
 #include <utility>
-#include <variant>
-#include <vector>
-
-#include "absl/functional/any_invocable.h"
-#include "absl/log/check.h"
-#include "absl/log/log.h"
-#include "absl/strings/str_format.h"
 
 #include "uchen/inferrence_context.h"
 #include "uchen/layer_traits.h"
@@ -44,9 +34,9 @@ namespace concepts {
 
 template <typename M>
 concept InputLayer = requires(M m) {
-                       typename M::input_t;
-                       typename M::output_t;
-                     };
+  typename M::input_t;
+  typename M::output_t;
+};
 
 }  // namespace concepts
 

@@ -17,12 +17,14 @@ constexpr uchen::Model model =
     uchen::layers::Categories(std::array{kNegative, kPositive});
 
 static void BM_Train(benchmark::State& state) {
-  const uchen::training::Training base(
-      &model, {&model, {0.384627,    0.761345,  0.920828,  0.508303,  0.0441102,
-                        -0.712674,   0.443869,  0.690705,  0.445741,  0.271055,
-                        -0.520066,   0.275034,  -0.113698, 0.692197,  -0.808566,
-                        -0.00220008, -0.474052, -0.260813, -0.736804, 0.567592,
-                        0.382297,    0.00242864}});
+  uchen::ModelParameters parameters(
+      &model,
+      {0.384627f,  0.761345f, 0.920828f,  0.508303f,    0.0441102f, -0.712674f,
+       0.443869f,  0.690705f, 0.445741f,  0.271055f,    -0.520066f, 0.275034f,
+       -0.113698f, 0.692197f, -0.808566f, -0.00220008f, -0.474052f, -0.260813f,
+       -0.736804f, 0.567592f, 0.382297f,  0.00242864f});
+
+  const uchen::training::Training base(&model, parameters);
 
   uchen::training::TrainingData<typename decltype(model)::input_t,
                                 typename decltype(model)::output_t::category_t>
