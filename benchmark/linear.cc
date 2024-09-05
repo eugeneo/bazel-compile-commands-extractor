@@ -11,6 +11,7 @@ BM_Linear<8, 1000000>    2493554 ns      2493547 ns          296
 
 #include <array>
 #include <cstddef>
+#include <iterator>
 #include <memory>
 #include <string_view>
 #include <type_traits>
@@ -39,8 +40,9 @@ static void BM_Linear(benchmark::State& state) {
   uchen::Vector<D, Is> input;
   constexpr size_t C =
       uchen::LayerTraits<decltype(layer), decltype(input)>::parameter_count;
-  std::array<float, C> parameter_data;
-  std::copy(params->begin(), params->begin() + C, parameter_data.begin());
+  std::vector<float> parameter_data;
+  std::copy(params->begin(), params->begin() + C,
+            std::back_inserter(parameter_data));
   uchen::Parameters<C> parameters(parameter_data);
   for (auto _ : state) {
     benchmark::DoNotOptimize(layer(input, parameters));
