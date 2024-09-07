@@ -1,14 +1,10 @@
 #ifndef UCHEN_TRAINING_MODEL_GRADIENTS_H
 #define UCHEN_TRAINING_MODEL_GRADIENTS_H
 
-#include <type_traits>
 #include <utility>
-#include <valarray>
 
 #include "absl/functional/any_invocable.h"
 
-#include "uchen/layer_traits.h"
-#include "uchen/layers.h"
 #include "uchen/parameters.h"
 #include "uchen/training/backprop.h"
 #include "uchen/training/parameter_gradients.h"
@@ -87,6 +83,7 @@ class ForwardPassResult {
     ParameterGradients<M>* gradients_;
   };
 
+ public:
   class ContextForGradientCalculation final : public memory::Context<M, I> {
    public:
     explicit ContextForGradientCalculation(const M* model)

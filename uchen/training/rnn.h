@@ -5,14 +5,10 @@
 #include <array>
 #include <cstddef>
 #include <list>
-#include <memory>
-#include <vector>
 
 #include "uchen/layer_traits.h"
-#include "uchen/memory.h"
 #include "uchen/parameters.h"
 #include "uchen/rnn.h"
-#include "uchen/training/backprop.h"
 #include "uchen/training/model_gradients.h"
 
 namespace uchen::training {

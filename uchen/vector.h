@@ -1,19 +1,16 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
-#include <cstdint>
 #include <initializer_list>
-#include <iterator>
 #include <memory>
 #include <span>
 #include <type_traits>
 #include <utility>
 
-#include "absl/log/check.h"
 #include "absl/strings/str_format.h"
 
+#include "uchen/layer_traits.h"
 #include "uchen/memory.h"
-#include "uchen/parameters.h"
 
 #ifndef UCHEN_VECTOR_H
 #define UCHEN_VECTOR_H

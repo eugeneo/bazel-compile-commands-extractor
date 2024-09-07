@@ -2,20 +2,10 @@
 #define UCHEN_BACKPROP_H_
 
 #include <algorithm>
-#include <array>
-#include <concepts>
 #include <cstddef>
-#include <iostream>
-#include <iterator>
-#include <limits>
-#include <memory>
-#include <ostream>
 #include <span>
 #include <type_traits>
-#include <valarray>
-#include <vector>
 
-#include "uchen/input/text.h"
 #include "uchen/layer_traits.h"
 #include "uchen/layers.h"
 #include "uchen/linear.h"

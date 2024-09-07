@@ -8,12 +8,9 @@
 #include <iterator>
 #include <memory>
 #include <span>
-#include <type_traits>
 #include <utility>
 
 #include "absl/functional/any_invocable.h"
-#include "absl/log/check.h"
-#include "absl/log/log.h"
 
 namespace uchen {
 namespace memory {

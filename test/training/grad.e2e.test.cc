@@ -1,30 +1,15 @@
-#include <array>
 #include <cmath>
-#include <coroutine>
 #include <cstddef>
-#include <limits>
-#include <memory>
-#include <numeric>
-#include <optional>
-#include <random>
-#include <sstream>
-#include <string>
-#include <string_view>
-#include <type_traits>
 #include <utility>
-#include <valarray>
 #include <vector>
 
 #include <gtest/gtest.h>
 
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
-#include "absl/log/log.h"
 
-#include "gmock/gmock.h"
 #include "uchen/layers.h"
 #include "uchen/parameters.h"
-#include "uchen/training/loss.h"
 #include "uchen/training/training.h"
 #include "uchen/vector.h"
 
