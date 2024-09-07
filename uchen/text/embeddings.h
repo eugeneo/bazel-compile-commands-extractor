@@ -34,13 +34,10 @@ struct EmbeddingsLayerImpl {
 };
 
 template <size_t CS, size_t TT, size_t EL>
-absl::AnyInvocable<Parameters<TT * EL>(std::span<const float>,
-                                       std::shared_ptr<memory::Deletable>)>
-ParameterProvider(const text::EmbeddingsLayerImpl<CS, TT, EL>& layer) {
-  return [](std::span<const float> data,
-            std::shared_ptr<memory::Deletable> handle) {
-    return Parameters<TT * EL>(data, std::move(handle));
-  };
+Parameters<TT * EL> ParameterProvider(
+    const text::EmbeddingsLayerImpl<CS, TT, EL>& layer,
+    std::span<const float> data, std::shared_ptr<memory::Deletable> handle) {
+  return Parameters<TT * EL>(data, std::move(handle));
 }
 
 template <size_t CS, size_t TT, size_t EL>

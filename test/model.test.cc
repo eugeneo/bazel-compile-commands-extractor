@@ -1,20 +1,14 @@
 #include "uchen/model.h"
 
-#include <array>
 #include <cstddef>
-#include <iterator>
 #include <memory>
 #include <span>
 #include <tuple>
-#include <type_traits>
 #include <utility>
-#include <valarray>
 #include <vector>
 
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
-#include "absl/log/log.h"
-#include "absl/strings/str_format.h"
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -49,11 +43,10 @@ class TestLayer {
 };
 
 template <size_t ParCount>
-auto ParameterProvider(const TestLayer<ParCount>& layer) {
-  return [](std::span<const float> data,
-            std::shared_ptr<memory::Deletable> handle) {
-    return Parameters<ParCount>(data, std::move(handle));
-  };
+auto ParameterProvider(const TestLayer<ParCount>& layer,
+                       std::span<const float> data,
+                       std::shared_ptr<memory::Deletable> handle) {
+  return Parameters<ParCount>(data, std::move(handle));
 }
 
 template <size_t ParCount>

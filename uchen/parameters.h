@@ -287,13 +287,10 @@ class Parameters {
 template <>
 class Parameters<0> {};
 
-absl::AnyInvocable<Parameters<0>(std::span<const float>,
-                                 std::shared_ptr<memory::Deletable>)>
-ParameterProvider(const auto& layer) {
-  return [](std::span<const float> /* unused */,
-            std::shared_ptr<memory::Deletable> /* unused */) -> Parameters<0> {
-    return {};
-  };
+Parameters<0> ParameterProvider(const auto& layer,
+                                std::span<const float> /* data */,
+                                std::shared_ptr<memory::Deletable> /* ref */) {
+  return {};
 }
 
 template <typename Model>
@@ -321,9 +318,7 @@ class ModelParameters {
       : ModelParameters(model, NewFlatStore(model, parameters)) {}
 
   ModelParameters(const Model* model, std::shared_ptr<Store> parameters)
-      : model_(model),
-        parameters_(std::move(parameters)),
-        layer_parameters_(ParameterStores(model, Model::kLayerIndexes)) {
+      : model_(model), parameters_(std::move(parameters)) {
     DCHECK_NE(parameters_, nullptr);
   }
 
@@ -340,7 +335,7 @@ class ModelParameters {
     requires(LI < Model::kLayers)
   Parameters<Model::template LayerParameters<LI>> layer_parameters() const {
     auto [span, store] = parameters_->GetLayerParameters(LI);
-    return std::get<LI>(*layer_parameters_)(span, store);
+    return ParameterProvider(model_->template layer<LI>(), span, store);
   }
 
   constexpr size_t size() const { return P; }
@@ -352,9 +347,6 @@ class ModelParameters {
  private:
   const Model* model_ = nullptr;
   std::shared_ptr<Store> parameters_;
-
-  decltype(ParameterStores(std::declval<const Model*>(),
-                           Model::kLayerIndexes)) layer_parameters_;
 };
 
 template <typename Model>

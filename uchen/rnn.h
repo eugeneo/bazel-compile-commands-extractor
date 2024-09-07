@@ -4,8 +4,6 @@
 #include <stddef.h>
 
 #include <array>
-#include <exception>
-#include <iterator>
 #include <memory>
 #include <type_traits>
 
@@ -153,14 +151,11 @@ class RnnLayer {
 };
 
 template <typename I, typename M, size_t HS, typename NL>
-absl::AnyInvocable<Parameters<internal::RnnParameters<I, M, HS, NL>()>(
-    std::span<const float>, std::shared_ptr<memory::Deletable>)>
-ParameterProvider(const RnnLayer<I, M, HS, NL>& layer) {
-  return [](std::span<const float> buffer,
-            std::shared_ptr<memory::Deletable> handle) {
-    return Parameters<internal::RnnParameters<I, M, HS, NL>()>(
-        buffer, std::move(handle));
-  };
+Parameters<internal::RnnParameters<I, M, HS, NL>()> ParameterProvider(
+    const RnnLayer<I, M, HS, NL>& layer, std::span<const float> buffer,
+    std::shared_ptr<memory::Deletable> handle) {
+  return Parameters<internal::RnnParameters<I, M, HS, NL>()>(buffer,
+                                                             std::move(handle));
 }
 
 template <typename I, typename M, size_t HiddenState, typename NonLinearity>
