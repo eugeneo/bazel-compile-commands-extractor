@@ -33,6 +33,9 @@ class Store : public memory::Deletable {
   GetLayerParameters(size_t layer) = 0;
 };
 
+template <typename Model>
+class ModelParameters;
+
 namespace internal {
 
 // Exposes model parameters organization to runtime code
@@ -110,6 +113,113 @@ class FlatStore final : public Store,
  private:
   std::array<float, Model::all_parameters_count()> data_;
 };
+
+template <typename Model>
+class ModelParametersIterator {
+ public:
+  using difference_type = std::ptrdiff_t;
+  using value_type = float;
+
+  // Needed to be an iterator for reason unknown
+  ModelParametersIterator() : parameters_(nullptr), index_(0) {}
+
+  ModelParametersIterator(const ModelParameters<Model>* parameters,
+                          size_t index)
+      : parameters_(parameters), index_(index) {}
+
+  ModelParametersIterator operator++(int /* unused */) {
+    ModelParametersIterator r = *this;
+    index_ += 1;
+    return r;
+  }
+
+  ModelParametersIterator& operator++() {
+    index_ += 1;
+    return *this;
+  }
+
+  ModelParametersIterator operator--(int /* unused */) {
+    ModelParametersIterator r = *this;
+    index_ -= 1;
+    return r;
+  }
+
+  ModelParametersIterator& operator--() {
+    index_ -= 1;
+    return *this;
+  }
+
+  ModelParametersIterator& operator+=(difference_type offset) {
+    index_ += offset;
+    return *this;
+  }
+
+  ModelParametersIterator& operator-=(difference_type offset) {
+    index_ -= offset;
+    return *this;
+  }
+
+  std::ptrdiff_t operator-(const ModelParametersIterator& other) const {
+    return index_ - other.index_;
+  }
+
+  value_type operator[](difference_type offset) const {
+    return *(*this + offset);
+  }
+
+  value_type operator*() const {
+    size_t layer = internal::LayerIndexes<Model>::layer_for_index(index_);
+    DCHECK(layer < Model::kLayers);
+    size_t index =
+        index_ - internal::LayerIndexes<Model>::start_end(layer).first;
+    auto [span, handle] = parameters_->parameters()->GetLayerParameters(layer);
+    return span[index];
+  }
+
+  int operator<=>(const ModelParametersIterator& other) const {
+    if (parameters_ < other.parameters_) {
+      return -1;
+    } else if (parameters_ > other.parameters_) {
+      return 1;
+    } else if (index_ < other.index_) {
+      return -1;
+    } else if (index_ > other.index_) {
+      return 1;
+    } else {
+      return 0;
+    }
+  }
+
+  bool operator==(const ModelParametersIterator& other) const {
+    return (*this <=> other) == 0;
+  }
+
+  bool operator!=(const ModelParametersIterator& other) const {
+    return (*this <=> other) != 0;
+  }
+
+ private:
+  const ModelParameters<Model>* parameters_;
+  ssize_t index_;
+};
+
+template <typename Model>
+ModelParametersIterator<Model> operator+(ModelParametersIterator<Model> it,
+                                         std::ptrdiff_t offset) {
+  return it += offset;
+}
+
+template <typename Model>
+ModelParametersIterator<Model> operator+(std::ptrdiff_t offset,
+                                         ModelParametersIterator<Model> it) {
+  return it += offset;
+}
+
+template <typename Model>
+ModelParametersIterator<Model> operator-(ModelParametersIterator<Model> it,
+                                         std::ptrdiff_t offset) {
+  return it -= offset;
+}
 
 }  // namespace internal
 
@@ -201,68 +311,6 @@ class ModelParameters {
   using value_type = float;
   static constexpr size_t P = Model::all_parameters_count();
 
-  class Iterator {
-   public:
-    using difference_type = std::ptrdiff_t;
-    using value_type = float;
-
-    // Needed to be an iterator for reason unknown
-    Iterator() : parameters_(nullptr), index_(0) {}
-
-    Iterator(const ModelParameters* parameters, size_t index)
-        : parameters_(parameters), index_(index) {}
-
-    Iterator operator+(std::ptrdiff_t offset) const {
-      return Iterator(parameters_, index_ + offset);
-    }
-
-    Iterator operator++(int /* unused */) {
-      Iterator r = *this;
-      index_ += 1;
-      return r;
-    }
-
-    Iterator& operator++() {
-      index_ += 1;
-      return *this;
-    }
-
-    float operator*() const {
-      size_t layer = internal::LayerIndexes<Model>::layer_for_index(index_);
-      DCHECK(layer < Model::kLayers);
-      size_t index =
-          index_ - internal::LayerIndexes<Model>::start_end(layer).first;
-      auto [span, handle] = parameters_->parameters_->GetLayerParameters(layer);
-      return span[index];
-    }
-
-    int operator<=>(const Iterator& other) const {
-      if (parameters_ < other.parameters_) {
-        return -1;
-      } else if (parameters_ > other.parameters_) {
-        return 1;
-      } else if (index_ < other.index_) {
-        return -1;
-      } else if (index_ > other.index_) {
-        return 1;
-      } else {
-        return 0;
-      }
-    }
-
-    bool operator==(const Iterator& other) const {
-      return (*this <=> other) == 0;
-    }
-
-    bool operator!=(const Iterator& other) const {
-      return (*this <=> other) != 0;
-    }
-
-   private:
-    const ModelParameters* parameters_;
-    size_t index_;
-  };
-
   ModelParameters(const Model* model, std::initializer_list<const float> init)
       : ModelParameters(model, NewFlatStore(model, init)) {}
 
@@ -279,8 +327,14 @@ class ModelParameters {
     DCHECK_NE(parameters_, nullptr);
   }
 
-  Iterator begin() const { return Iterator(this, 0); }
-  Iterator end() const { return Iterator(this, Model::all_parameters_count()); }
+  internal::ModelParametersIterator<Model> begin() const {
+    return internal::ModelParametersIterator<Model>(this, 0);
+  }
+
+  internal::ModelParametersIterator<Model> end() const {
+    return internal::ModelParametersIterator<Model>(
+        this, Model::all_parameters_count());
+  }
 
   template <size_t LI, typename L = typename Model::template L<LI>>
     requires(LI < Model::kLayers)
@@ -293,6 +347,8 @@ class ModelParameters {
 
   const Model* model() const { return model_; }
 
+  auto parameters() const { return parameters_; }
+
  private:
   const Model* model_ = nullptr;
   std::shared_ptr<Store> parameters_;
@@ -300,6 +356,13 @@ class ModelParameters {
   decltype(ParameterStores(std::declval<const Model*>(),
                            Model::kLayerIndexes)) layer_parameters_;
 };
+
+template <typename Model>
+ModelParameters<Model>::ModelParametersIterator operator+(
+    std::ptrdiff_t offset,
+    typename ModelParameters<Model>::ModelParametersIterator it) {
+  return it + offset;
+}
 
 template <typename M>
 ModelParameters<M> RandomParameters(const M* m, float min, float max,

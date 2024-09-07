@@ -3,16 +3,12 @@
 #include <bits/iterator_concepts.h>
 
 #include <array>
-#include <concepts>
-#include <valarray>
 
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
-#include "absl/log/log.h"
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "test/test_lib.h"
 #include "uchen/layers.h"
 #include "uchen/linear.h"
 
@@ -22,7 +18,8 @@ TEST(ModelParameters, IsIterable) {
   Model m = layers::Input<Vector<float, 10>> | layers::Linear<10> |
             layers::Linear<10>;
   ModelParameters parameters(&m);
-  static_assert(std::forward_iterator<typename decltype(parameters)::Iterator>);
+  static_assert(std::random_access_iterator<
+                internal::ModelParametersIterator<decltype(m)>>);
   EXPECT_THAT(parameters,
               ::testing::SizeIs(decltype(m)::all_parameters_count()));
 }
