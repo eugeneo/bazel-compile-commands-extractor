@@ -8,17 +8,18 @@
 
 namespace uchen {
 namespace text {
+namespace impl {
 
 template <size_t ContextSize, size_t TokenTypes, size_t EmbeddingLength>
-struct EmbeddingsLayerImpl {
+struct EmbeddingsLayer {
   using input_t = std::span<const uint32_t, ContextSize>;
 
   Vector<float, ContextSize * EmbeddingLength> operator()(
       const input_t& input,
       const Parameters<TokenTypes * EmbeddingLength>& parameters,
       memory::LayerContext<
-          memory::ArrayStore<float, ContextSize * EmbeddingLength>>* context =
-          nullptr) const {
+          memory::ArrayStore<float, ContextSize * EmbeddingLength>>* context)
+      const {
     auto data_start = context->GetScratchArea()->data().begin();
     auto parameters_begin = parameters.begin();
     for (size_t i = 0; i < ContextSize; ++i) {
@@ -35,19 +36,21 @@ struct EmbeddingsLayerImpl {
 
 template <size_t CS, size_t TT, size_t EL>
 Parameters<TT * EL> ParameterProvider(
-    const text::EmbeddingsLayerImpl<CS, TT, EL>& layer,
-    std::span<const float> data, std::shared_ptr<memory::Deletable> handle) {
+    const EmbeddingsLayer<CS, TT, EL>& layer, std::span<const float> data,
+    std::shared_ptr<memory::Deletable> handle) {
   return Parameters<TT * EL>(data, std::move(handle));
 }
 
+}  // namespace impl
+
 template <size_t CS, size_t TT, size_t EL>
-using EmbeddingsLayer = Model<EmbeddingsLayerImpl<CS, TT, EL>>;
+constexpr Model<impl::EmbeddingsLayer<CS, TT, EL>> Embeddings;
 
 }  // namespace text
 
 template <size_t CS, size_t TT, size_t EL>
-struct LayerTraits<text::EmbeddingsLayerImpl<CS, TT, EL>,
-                   typename text::EmbeddingsLayerImpl<CS, TT, EL>::input_t>
+struct LayerTraits<text::impl::EmbeddingsLayer<CS, TT, EL>,
+                   typename text::impl::EmbeddingsLayer<CS, TT, EL>::input_t>
     : public VectorOutputLayer<Vector<float, CS * EL>, TT * EL> {};
 
 }  // namespace uchen

@@ -15,8 +15,6 @@
 namespace uchen {
 namespace memory {
 
-// Only purpose is to return in unique or shared pointers so the memory does not
-// get prematurely reclaimed.
 class Deletable {
  public:
   virtual ~Deletable() = default;
@@ -53,6 +51,11 @@ class alignas(8) ArrayStore final : public memory::Deletable {
   template <typename... Args>
   static std::unique_ptr<ArrayStore> NewInstance(Args&&... args) {
     return std::make_unique<ArrayStore>(std::forward<Args>(args)...);
+  }
+
+  template <typename... Args>
+  static std::unique_ptr<ArrayStore> NewInstance(std::span<const V, C> args) {
+    return std::make_unique<ArrayStore>(args);
   }
 
   constexpr size_t size() const { return C; }

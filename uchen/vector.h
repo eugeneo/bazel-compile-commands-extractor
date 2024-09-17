@@ -139,6 +139,8 @@ class Vector {
     return Vector(data, std::move(store));
   }
 
+  operator std::span<const V, C>() const { return data_; }
+
  private:
   std::span<const V, C> data_;
   std::shared_ptr<memory::Deletable> store_;

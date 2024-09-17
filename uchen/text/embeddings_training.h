@@ -6,27 +6,23 @@
 #include "uchen/model.h"
 #include "uchen/text/embeddings.h"
 
-namespace uchen::text {
+namespace uchen::text::impl {
 
-template <size_t ContextSize, size_t TokenTypes, size_t EmbeddingLength>
+template <size_t CS, size_t TT, size_t EL>
 Vector<float, 1> ComputeGradients(
-    const EmbeddingsLayerImpl<ContextSize, TokenTypes,
-                              EmbeddingLength>& /* layer */,
-    const typename EmbeddingsLayerImpl<ContextSize, TokenTypes,
-                                       EmbeddingLength>::input_t& input,
-    Vector<float, ContextSize * EmbeddingLength> output_gradients,
-    const Parameters<TokenTypes * EmbeddingLength>& /* parameters */,
-    std::span<float, TokenTypes * EmbeddingLength> parameter_gradients,
-    const void* /* area */) {
-  for (size_t i = 0; i < ContextSize; ++i) {
-    for (size_t j = 0; j < EmbeddingLength; ++j) {
-      parameter_gradients[input[i] * EmbeddingLength + j] +=
-          output_gradients[i * EmbeddingLength + j];
+    const EmbeddingsLayer<CS, TT, EL>& /* layer */,
+    const typename EmbeddingsLayer<CS, TT, EL>::input_t& input,
+    Vector<float, CS * EL> output_gradients,
+    const Parameters<TT * EL>& /* parameters */,
+    std::span<float, TT * EL> parameter_gradients, const void* /* area */) {
+  for (size_t i = 0; i < CS; ++i) {
+    for (size_t j = 0; j < EL; ++j) {
+      parameter_gradients[input[i] * EL + j] += output_gradients[i * EL + j];
     }
   }
   return {};
 }
 
-}  // namespace uchen::text
+}  // namespace uchen::text::impl
 
 #endif  // EMBEDDINGS_TRAINING_H

@@ -17,7 +17,7 @@
 namespace uchen::text::testing {
 
 TEST(EmbeddingsTest, Test) {
-  EmbeddingsLayer<3, 3, 3> model;
+  Model model = Embeddings<3, 3, 3>;
   EXPECT_EQ(model.all_parameters_count(), 9);
   std::array<uint32_t, 3> tokens = {0, 2, 0};
   ModelParameters parameters(&model, {1, 2, 3, 4, 5, 6, 7, 8, 9});
@@ -26,8 +26,8 @@ TEST(EmbeddingsTest, Test) {
 }
 
 TEST(EmbeddingsGradientsTest, TEST) {
-  EmbeddingsLayer<3, 3, 3> model;
-  typename uchen::training::ForwardPassResult<EmbeddingsLayer<3, 3, 3>,
+  Model model = Embeddings<3, 3, 3>;
+  typename uchen::training::ForwardPassResult<decltype(model),
                                               std::span<const uint32_t, 3>>::
       ContextForGradientCalculation context(&model);
   std::array<uint32_t, 3> tokens = {0, 2, 0};

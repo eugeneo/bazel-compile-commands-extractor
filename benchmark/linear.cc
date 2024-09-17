@@ -9,18 +9,13 @@ BM_Linear<8, 1000000>    2493554 ns      2493547 ns          296
 
 #include "uchen/linear.h"
 
-#include <array>
 #include <cstddef>
 #include <iterator>
-#include <memory>
-#include <string_view>
 #include <type_traits>
-#include <utility>
 #include <vector>
 
 #include <benchmark/benchmark.h>
 
-#include "absl/log/check.h"
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
 

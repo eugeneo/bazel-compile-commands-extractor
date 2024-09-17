@@ -23,6 +23,7 @@ cc_library(
         "parameters.h",
         "vector.h",
     ],
+    copts = ["-std=c++20"],
     visibility = ["//visibility:public"],
     deps = [
         ":utils",
@@ -45,6 +46,11 @@ cc_library(
 cc_library(
     name = "utils",
     srcs = ["utils.cc"],
+    copts = [
+        "-std=c++20",
+        "-fno-exceptions",
+        "-fno-rtti",
+    ],
     visibility = ["//visibility:public"],
     deps = [
         "@abseil-cpp//absl/log:check",
