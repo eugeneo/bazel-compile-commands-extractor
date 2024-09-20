@@ -118,7 +118,7 @@ TEST(AttentionLayerContextTest, ValuesCalculation) {
   EXPECT_THAT(
       context.values(),
       ::testing::ElementsAre(::testing::FloatEq(.35), ::testing::FloatEq(.38),
-                             2.75, 3.02, ::testing::FloatEq(1.15), 1.26));
+                             2.75, 3.02, ::testing::FloatEq(1.15), ::testing::FloatEq(1.26)));
   EXPECT_THAT(context.attention(),
               ::testing::ElementsAre(33.676, ::testing::FloatEq(50.12),
                                      ::testing::FloatEq(37.194), 55.356));
