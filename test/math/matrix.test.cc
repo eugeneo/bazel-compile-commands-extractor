@@ -11,6 +11,7 @@
 #include "absl/log/initialize.h"
 #include "absl/strings/str_cat.h"
 
+#include "gmock/gmock.h"
 #include "uchen/math/matrix_iterator.h"
 
 namespace uchen::math::testing {
@@ -258,6 +259,23 @@ TEST(MatrixMulTest, IterateTransposedColMatrix) {
   EXPECT_EQ(*it2++, 4);
   EXPECT_EQ(*it2++, 5);
   EXPECT_EQ(*it2++, 6);
+}
+
+TEST(MatrixTest, InitRowMatrix) {
+  RowMatrix<3, 2> m = {{1, 2}, {3, 4}, {5, 6}};
+  EXPECT_THAT(m, ::testing::ElementsAre(1, 2, 3, 4, 5, 6));
+  m = {{1, 2}};
+  EXPECT_THAT(m, ::testing::ElementsAre(1, 2, 0, 0, 0, 0));
+  m = {{1, 2}, {3, 4}, {5, 6}, {7, 8}};
+  EXPECT_THAT(m, ::testing::ElementsAre(1, 2, 3, 4, 5, 6));
+}
+
+TEST(MatrixTest, InitColumnMatrix) {
+  ColumnMatrix<3, 2> m = {{1, 2}, {3, 4}, {5, 6}};
+  m = {{1, 2}};
+  EXPECT_THAT(m, ::testing::ElementsAre(1, 0, 2, 0, 0, 0));
+  m = {{1, 2}, {3, 4}, {5, 6}, {7, 8}};
+  EXPECT_THAT(m, ::testing::ElementsAre(1, 4, 2, 5, 3, 6));
 }
 
 }  // namespace

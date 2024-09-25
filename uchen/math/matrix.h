@@ -4,9 +4,11 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <initializer_list>
 #include <ostream>
 #include <span>
 #include <type_traits>
+#include <utility>
 
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
@@ -83,6 +85,33 @@ inline float DotProduct(details::StridedIterator row,
   return sum[0];
 }
 
+template <size_t R, size_t C, bool RW>
+constexpr std::array<float, R * C> FlattenInitializer(
+    std::initializer_list<std::array<float, C>> init) {
+  std::array<float, R * C> result;
+  std::fill(result.begin(), result.end(), 0);
+  if constexpr (RW) {
+    size_t r = 0;
+    for (const std::array<float, C>& row : init) {
+      std::copy(row.begin(), row.end(), result.begin() + (r * C));
+      if (++r == R) {
+        break;
+      }
+    }
+  } else {
+    size_t r = 0;
+    for (const std::array<float, C>& row : init) {
+      for (size_t i = 0; i < C; ++i) {
+        result[r * C + i] = row[i];
+      }
+      if (++r == R) {
+        break;
+      }
+    }
+  }
+  return result;
+}
+
 }  // namespace impl
 
 template <size_t R, size_t C, bool RowWise, typename Base>
@@ -108,6 +137,10 @@ class Matrix final : private Base {
   using value_type = float;
 
   Matrix() = default;
+
+  template <bool W = Base::Writable, typename E = std::enable_if_t<W, void>>
+  Matrix(std::initializer_list<std::array<float, C>> init)
+      : Base(impl::FlattenInitializer<R, C, RowWise>(std::move(init))) {}
 
   explicit Matrix(std::span<const float> data)
       : Base(data.template first<C * R>()) {}
