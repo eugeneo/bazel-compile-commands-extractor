@@ -63,7 +63,8 @@ class MultiplicationResult {
 };
 
 // Performance critical, needs to be inlined. Keep in header...
-float DotProduct(auto row, auto col, size_t items) {
+inline float DotProduct(details::StridedIterator row,
+                        details::StridedIterator col, size_t items) {
   // Hardcoded, might be changed in the future.
   constexpr size_t SuperscalarStride = 8;
   size_t Split = items - items % SuperscalarStride;
@@ -185,17 +186,17 @@ class Matrix final : private Base {
 
   operator std::span<const float, R * C>() const { return this->data_; }
 
-  auto Row(size_t row) const {
+  details::StridedIterator Row(size_t row) const {
     if constexpr (fast_row_scan()) {
-      return this->data_.data() + C * row;
+      return details::StridedIterator(this->data_.data() + C * row, 1);
     } else {
       return details::StridedIterator(this->data_.data() + row, R);
     }
   }
 
-  auto Column(size_t column) const {
+  details::StridedIterator Column(size_t column) const {
     if constexpr (fast_column_scan()) {
-      return this->data_.data() + R * column;
+      return details::StridedIterator(this->data_.data() + R * column, 1);
     } else {
       return details::StridedIterator(this->data_.data() + column, C);
     }
