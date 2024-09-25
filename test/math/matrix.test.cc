@@ -1,5 +1,7 @@
 #include "uchen/math/matrix.h"
 
+#include <array>
+#include <iterator>
 #include <memory>
 
 #include <gmock/gmock.h>
@@ -8,6 +10,8 @@
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
 #include "absl/strings/str_cat.h"
+
+#include "uchen/math/matrix_iterator.h"
 
 namespace uchen::math::testing {
 namespace {
@@ -126,6 +130,7 @@ TEST(MatrixMulTest, RowByRowIdentity) {
 }
 
 TEST(MatrixMulTest, FromAttentionTest) {
+  static_assert(std::random_access_iterator<details::StridedIterator>, "Error");
   RowMatrix<3, 2> keys({1, 2, 3, 4, 5, 6});
   RowMatrix<3, 2> queries({7, 8, 9, 10, 11, 12});
   RowMatrix<2, 2> attention = keys.transposed() * queries;

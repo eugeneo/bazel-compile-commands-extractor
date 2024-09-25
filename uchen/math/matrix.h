@@ -1,6 +1,7 @@
 #ifndef UCHEN_MATH_MATRIX_H
 #define UCHEN_MATH_MATRIX_H
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <ostream>
@@ -9,6 +10,8 @@
 
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
+
+#include "uchen/math/matrix_iterator.h"
 
 namespace uchen::math {
 
@@ -57,29 +60,6 @@ class MultiplicationResult {
 
   const Matrix<IR, ICWR, ID, IS>* a_;
   const Matrix<ICWR, WC, WD, WS>* b_;
-};
-
-class StridedIterator final {
- public:
-  explicit StridedIterator(const float* data, std::ptrdiff_t stride)
-      : data_(data), stride_(stride) {}
-
-  float operator*() const { return *data_; }
-
-  StridedIterator operator++() {
-    data_ += stride_;
-    return *this;
-  }
-
-  StridedIterator operator++(int) {
-    StridedIterator it = *this;
-    data_ += stride_;
-    return it;
-  }
-
- private:
-  const float* data_;
-  std::ptrdiff_t stride_;
 };
 
 // Performance critical, needs to be inlined. Keep in header...
@@ -209,7 +189,7 @@ class Matrix final : private Base {
     if constexpr (fast_row_scan()) {
       return this->data_.data() + C * row;
     } else {
-      return impl::StridedIterator(this->data_.data() + row, R);
+      return details::StridedIterator(this->data_.data() + row, R);
     }
   }
 
@@ -217,7 +197,7 @@ class Matrix final : private Base {
     if constexpr (fast_column_scan()) {
       return this->data_.data() + R * column;
     } else {
-      return impl::StridedIterator(this->data_.data() + column, C);
+      return details::StridedIterator(this->data_.data() + column, C);
     }
   }
 
