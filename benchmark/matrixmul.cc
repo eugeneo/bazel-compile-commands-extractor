@@ -9,6 +9,7 @@
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
 
+#include "uchen/math/matrix.h"
 #include "uchen/text/attention.h"
 
 namespace {
@@ -18,10 +19,8 @@ static void MatrixMul(benchmark::State& state) {
   std::vector<float> data1(T * E, 1);
   std::vector<float> data2(E * E, 2);
   std::vector<float> inp(T * E);
-  uchen::math::Matrix<T, E, D1, uchen::math::impl::ReadOnlyData<T * E>> s1{
-      data1};
-  uchen::math::Matrix<E, E, D2, uchen::math::impl::ReadOnlyData<E * E>> s2{
-      data2};
+  uchen::math::Matrix s1 = uchen::math::AsMatrixView<T, E, D1>(data1);
+  uchen::math::Matrix s2 = uchen::math::AsMatrixView<E, E, D2>(data2);
   uchen::math::Matrix<T, E, D3, uchen::math::impl::InlineData<T * E>> s3;
   for (auto _ : state) {
     s3 = s1 * s2;
@@ -46,11 +45,9 @@ static void Softmax(benchmark::State& state) {
   std::conditional_t<OutputRowMatrix, uchen::math::RowMatrix<R, C>,
                      uchen::math::ColumnMatrix<R, C>>
       m;
-  using Inp =
-      std::conditional_t<InputRowMatrix, uchen::math::RowMatrixView<R, C>,
-                         uchen::math::ColumnMatrixView<R, C>>;
   for (auto _ : state) {
-    uchen::text::impl::Softmax(Inp(inp), m);
+    uchen::text::impl::Softmax(
+        uchen::math::AsMatrixView<R, C, InputRowMatrix>(inp), m);
   }
 }
 

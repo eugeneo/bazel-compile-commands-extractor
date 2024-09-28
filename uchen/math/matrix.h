@@ -14,6 +14,7 @@
 #include "absl/strings/str_format.h"
 
 #include "uchen/math/matrix_iterator.h"
+#include "uchen/vector.h"
 
 namespace uchen::math {
 
@@ -22,14 +23,17 @@ class Matrix;
 
 namespace impl {
 
-template <size_t S>
-class ReadOnlyData {
+template <size_t S, bool W = false>
+class DataRef {
  public:
-  static constexpr bool Writable = false;
-  explicit ReadOnlyData(std::span<const float, S> data) : data_(data) {}
+  static constexpr bool Writable = W;
+  using Span =
+      std::conditional_t<W, std::span<float, S>, std::span<const float, S>>;
+
+  explicit DataRef(Span data) : data_(data) {}
 
  protected:
-  std::span<const float, S> data_;
+  Span data_;
 };
 
 template <size_t S>
@@ -37,7 +41,14 @@ class InlineData {
  public:
   static constexpr bool Writable = true;
   InlineData() = default;
+  InlineData(std::initializer_list<float> init) : data_() {
+    std::copy(init.begin(), init.size() <= S ? init.end() : init.begin() + S,
+              data_.begin());
+  }
   explicit InlineData(std::array<float, S> data) : data_(std::move(data)) {}
+  explicit InlineData(std::span<const float, S> data) {
+    std::copy(data.begin(), data.end(), data_.begin());
+  }
 
  protected:
   std::array<float, S> data_;
@@ -119,13 +130,23 @@ class Matrix final : private Base {
  public:
   class Iterator {
    public:
+    using difference_type = std::ptrdiff_t;
+    using value_type = int;
+
     explicit Iterator(size_t pos, const Matrix* matrix)
         : pos_(pos), matrix_(matrix) {}
-    bool operator==(Iterator it) const { return it.pos_ == pos_; }
 
-    Iterator operator++() {
+    bool operator==(const Iterator& it) const { return it.pos_ == pos_; }
+
+    Iterator& operator++() {
       pos_ += 1;
       return *this;
+    }
+
+    Iterator operator++(int) {
+      Iterator res = &this;
+      pos_ += 1;
+      return this;
     }
 
     float operator*() const { return matrix_->data(pos_ / C, pos_ % C); }
@@ -135,6 +156,7 @@ class Matrix final : private Base {
     const Matrix* matrix_;
   };
   using value_type = float;
+  constexpr static bool writeable() { return Base::Writable; }
 
   Matrix() = default;
 
@@ -142,10 +164,25 @@ class Matrix final : private Base {
   Matrix(std::initializer_list<std::array<float, C>> init)
       : Base(impl::FlattenInitializer<R, C, RowWise>(std::move(init))) {}
 
+  template <bool B = writeable()>
+  explicit Matrix(std::enable_if_t<B, std::span<float>> span)
+      : Base(span.template first<C * R>()) {}
+
   explicit Matrix(std::span<const float> data)
       : Base(data.template first<C * R>()) {}
+  explicit Matrix(const float* data)
+      : Base(std::span<const float, C * R>(data, C * R)) {}
 
-  template <bool W = Base::Writable>
+  template <bool D, typename S>
+  Matrix(const Matrix<R, C, D, S>& other) {
+    for (size_t r = 0; r < R; ++r) {
+      for (size_t c = 0; c < C; ++c) {
+        data(r, c) = other.data(r, c);
+      }
+    }
+  }
+
+  template <bool W = Matrix::writeable()>
   explicit Matrix(std::enable_if_t<W, std::array<float, C * R>> data)
       : Base(data) {}
 
@@ -176,22 +213,19 @@ class Matrix final : private Base {
 
   constexpr size_t rows() const { return R; }
 
-  constexpr static bool fast_row_scan() { return RowWise; }
-  constexpr static bool fast_column_scan() { return !RowWise; }
-  constexpr static bool read_only() { return Base::Writable; }
-
-  Matrix<C, R, !RowWise, impl::ReadOnlyData<C * R>> transposed() const {
-    return Matrix<C, R, !RowWise, impl::ReadOnlyData<C * R>>(this->data_);
+  constexpr static bool fast_row_scan() { return RowWise || C == 1 || R == 1; }
+  constexpr static bool fast_column_scan() {
+    return !RowWise || R == 1 || C == 1;
   }
 
-  template <bool IR = RowWise>
-  std::enable_if_t<IR, std::span<const float, C>> Row(size_t row) const {
-    return std::span<const float, C>(this->data_.data() + row * C, C);
+  Matrix<C, R, !RowWise, impl::DataRef<C * R, false>> transposed() const {
+    return Matrix<C, R, !RowWise, impl::DataRef<C * R, false>>(this->data_);
   }
 
-  template <bool IC = !RowWise>
-  std::enable_if_t<IC, std::span<const float, R>> Column(size_t column) const {
-    return std::span<const float, R>(this->data_.data() + column * R, R);
+  Matrix<C, R, !RowWise, impl::DataRef<C * R, writeable()>> transposed() {
+    std::conditional_t<writeable(), std::span<float>, std::span<const float>>
+        s = this->data_;
+    return Matrix<C, R, !RowWise, impl::DataRef<C * R, writeable()>>(s);
   }
 
   template <bool D2, typename T>
@@ -217,7 +251,17 @@ class Matrix final : private Base {
     return true;
   }
 
-  operator std::span<const float, R * C>() const { return this->data_; }
+  template <bool D, typename S>
+  Matrix& operator+=(const Matrix<R, C, D, S>& other) {
+    for (size_t row = 0; row < R; ++row) {
+      for (size_t column = 0; column < C; ++column) {
+        data(row, column) += other.data(row, column);
+      }
+    }
+    return *this;
+  }
+
+  std::span<const float, R * C> span() const { return this->data_; }
 
   details::StridedIterator Row(size_t row) const {
     if constexpr (fast_row_scan()) {
@@ -265,12 +309,6 @@ class Matrix final : private Base {
 };
 
 template <size_t R, size_t C>
-using RowMatrixView = Matrix<R, C, true, impl::ReadOnlyData<R * C>>;
-
-template <size_t R, size_t C>
-using ColumnMatrixView = Matrix<R, C, false, impl::ReadOnlyData<R * C>>;
-
-template <size_t R, size_t C>
 using RowMatrix = Matrix<R, C, true, impl::InlineData<R * C>>;
 
 template <size_t R, size_t C>
@@ -281,6 +319,28 @@ template <size_t IR, size_t ICWR, size_t WC, bool ID, bool WD, typename IS,
 auto operator*(const Matrix<IR, ICWR, ID, IS>& a,
                const Matrix<ICWR, WC, WD, WS>& b) {
   return impl::MultiplicationResult(a, b);
+}
+
+template <size_t R, size_t C, bool RowWise, typename Col>
+  requires std::is_convertible_v<Col, std::span<const float>>
+auto AsMatrixView(Col data) {
+  constexpr bool Writable = std::is_convertible_v<Col, std::span<float>>;
+  return Matrix<R, C, RowWise, impl::DataRef<R * C, Writable>>(data);
+}
+
+template <size_t R, size_t C, bool RowWise>
+auto AsMatrixView(std::array<float, R * C>& data) {
+  return AsMatrixView<R, C, RowWise>(std::span<float>(data));
+}
+
+template <size_t R, size_t C, typename Ar>
+auto AsRowMatrixView(Ar&& data) {
+  return AsMatrixView<R, C, true>(std::forward<Ar>(data));
+}
+
+template <size_t R, size_t C, typename Ar>
+auto AsColumnMatrixView(Ar&& data) {
+  return AsMatrixView<R, C, false>(std::forward<Ar>(data));
 }
 
 }  // namespace uchen::math

@@ -142,7 +142,7 @@ TEST(AttentionLayerContextTest, ValuesCalculation) {
 TEST(SoftmaxTest, TwoByTwo) {
   std::array<float, 6> m = {0, 1, 1, 0, .1, .1};
   math::RowMatrix<2, 3> o;
-  impl::Softmax(math::ColumnMatrixView<2, 3>(m), o);
+  impl::Softmax(math::AsColumnMatrixView<2, 3>(m), o);
   EXPECT_THAT(o,
               ::testing::ElementsAre(::testing::FloatNear(0.269, 0.001),
                                      ::testing::FloatNear(0.731, 0.001), .5f,

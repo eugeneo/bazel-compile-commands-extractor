@@ -17,12 +17,13 @@
 namespace uchen::math::testing {
 namespace {
 
-template <size_t R, size_t C, bool Dir>
-std::unique_ptr<Matrix<R, C, Dir, impl::InlineData<R * C>>> numbers() {
+template <size_t R, size_t C, bool Dir = true>
+std::unique_ptr<Matrix<R, C, Dir, impl::InlineData<R * C>>> numbers(
+    int start = 0, int inc = 1) {
   auto matrix = std::make_unique<Matrix<R, C, Dir, impl::InlineData<R * C>>>();
   for (size_t r = 0; r < R; ++r) {
     for (size_t c = 0; c < C; ++c) {
-      matrix->data(r, c) = r * C + c;
+      matrix->data(r, c) = (r * C + c) * inc + start;
     }
   }
   return matrix;
@@ -97,9 +98,9 @@ TEST(MatrixTest, AbslStrCat) {
   EXPECT_EQ(absl::StrCat(RowMatrix<2, 2>(k)), "[2, 2]{ {0.0001, 2} {3, 4} }");
   EXPECT_EQ(absl::StrCat(ColumnMatrix<2, 2>(k)),
             "[2, 2]{ {0.0001, 3} {2, 4} }");
-  EXPECT_EQ(absl::StrCat(RowMatrixView<2, 2>(k)),
+  EXPECT_EQ(absl::StrCat(AsRowMatrixView<2, 2>(k)),
             "[2, 2]{ {0.0001, 2} {3, 4} }");
-  EXPECT_EQ(absl::StrCat(ColumnMatrixView<2, 2>(k)),
+  EXPECT_EQ(absl::StrCat(AsColumnMatrixView<2, 2>(k)),
             "[2, 2]{ {0.0001, 3} {2, 4} }");
 }
 
@@ -107,8 +108,8 @@ TEST(MatrixMulTest, Simple) {
   auto inputs = Pack<3, 2>({{1, 2}, {3, 4}, {5, 6}});
   auto weights = PackT<2, 2>({{1, 2}, {3, 4}});
   math::RowMatrix<3, 2> result;
-  math::impl::Mul(math::RowMatrixView<3, 2>{inputs},
-                  math::ColumnMatrixView<2, 2>{weights}, result);
+  math::impl::Mul(math::AsRowMatrixView<3, 2>(inputs),
+                  AsColumnMatrixView<2, 2>(weights), result);
   EXPECT_THAT(result, ::testing::ElementsAre(7, 10, 15, 22, 23, 34));
 }
 
@@ -259,6 +260,77 @@ TEST(MatrixMulTest, IterateTransposedColMatrix) {
   EXPECT_EQ(*it2++, 4);
   EXPECT_EQ(*it2++, 5);
   EXPECT_EQ(*it2++, 6);
+  m.data(2, 0) = 42;
+  EXPECT_EQ(mp.data(0, 2), 42);
+}
+
+TEST(MatrixAddTest, Add) {
+  ColumnMatrix<10, 2> m1(
+      {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20});
+  ColumnMatrix<10, 2> m2(
+      {20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1});
+  m1 += m2;
+  EXPECT_THAT(m1, ::testing::Each(21));
+}
+
+TEST(MatrixAddTest, AddTransposed) {
+  ColumnMatrix<10, 2> m1 = *numbers<10, 2>(0);
+  RowMatrix<10, 2> m2 = *numbers<10, 2>(20, -1);
+  m1 += m2;
+  EXPECT_THAT(m1, ::testing::Each(20));
+}
+
+TEST(MatrixAddTest, AddToTransposed) {
+  RowMatrix<10, 2> m1 = *numbers<10, 2>(0);
+  ColumnMatrix<10, 2> m2 = *numbers<10, 2>(20, -1);
+  m1 += m2;
+  EXPECT_THAT(m1, ::testing::Each(20));
+}
+
+TEST(MatrixTest, AssignTransposed) {
+  RowMatrix<4, 4> m1 = numbers<4, 4, true>()->transposed();
+  ColumnMatrix<4, 4> m2 = m1;
+  EXPECT_THAT(m2, ::testing::ElementsAre(0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14,
+                                         3, 7, 11, 15));
+}
+
+TEST(MatrixTest, InitializerListRow) {
+  RowMatrix<3, 3> m = {{1, 2, 3}};
+  EXPECT_THAT(m, ::testing::ElementsAre(1, 2, 3, 0, 0, 0, 0, 0, 0));
+  RowMatrix<2, 2> m2 = {{1, 2}, {3, 4}, {5, 6}};
+  EXPECT_THAT(m2, ::testing::ElementsAre(1, 2, 3, 4));
+}
+
+TEST(MatrixTest, InitializerListColumn) {
+  ColumnMatrix<3, 3> m = {{1, 2, 3}};
+  EXPECT_THAT(m, ::testing::ElementsAre(1, 0, 0, 2, 0, 0, 3, 0, 0));
+  ColumnMatrix<2, 2> m2 = {{1, 2}, {3, 4}, {5, 6}};
+  EXPECT_THAT(m2, ::testing::ElementsAre(1, 3, 2, 4));
+}
+
+TEST(MatrixTest, VectorsTraversibleBothWays) {
+  ColumnMatrix<2, 1> m;
+  EXPECT_TRUE(m.fast_column_scan());
+  EXPECT_TRUE(m.fast_row_scan());
+  RowMatrix<1, 2> m2;
+  EXPECT_TRUE(m2.fast_column_scan());
+  EXPECT_TRUE(m2.fast_row_scan());
+}
+
+TEST(MatrixTest, WrapInRowView) {
+  std::array<float, 4> arr = {1, 2, 3, 4};
+  Matrix view = AsRowMatrixView<2, 2>(arr);
+  view.data(0, 1) = 20;
+  view.data(1, 1) = 30;
+  EXPECT_THAT(arr, ::testing::ElementsAre(1, 20, 3, 30));
+}
+
+TEST(MatrixTest, WrapInColumnView) {
+  std::array<float, 4> arr = {1, 2, 3, 4};
+  Matrix view = AsColumnMatrixView<2, 2>(arr);
+  view.data(0, 1) = 20;
+  view.data(1, 1) = 30;
+  EXPECT_THAT(arr, ::testing::ElementsAre(1, 2, 20, 30));
 }
 
 TEST(MatrixTest, InitRowMatrix) {

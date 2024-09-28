@@ -81,23 +81,22 @@ class AttentionLayerContext {
   Vector<float, Ts * W> Calculate(const Vector<float, Ts * W>& input,
                                   const Parameters<PC(Ts, W)>& parameters) {
     std::span s = parameters;
-    math::RowMatrixView<Ts, W> im{input};
+    math::Matrix im = math::AsRowMatrixView<Ts, W>(input);
     // Compuing the keys, queries and values
     //
     // Weights are transposed. They come from the parameter store so the order
     // there does not matter. Pretransposing them allows for more efficient
     // matrix multiplication. Cache lines and such.
     //
-    keys_ = im * math::ColumnMatrixView<W, W>{s};
+    keys_ = im * math::AsColumnMatrixView<W, W>(s);
     queries_ =
-        im * math::ColumnMatrixView<W, W>{s.template subspan<W * W, W * W>()};
-    values_ = im * math::ColumnMatrixView<W, W>{
-                       s.template subspan<2 * W * W, W * W>()};
+        im * math::AsColumnMatrixView<W, W>(s.template subspan<W * W, W * W>());
+    values_ = im * math::AsColumnMatrixView<W, W>(
+                       s.template subspan<2 * W * W, W * W>());
     attention_ = keys_.transposed() * queries_;
     Softmax(attention_, attention_softmax_);
     output_matrix_ = values_ * attention_softmax_;
-    std::span<const float, Ts * W> span = output_matrix_;
-    return {span, nullptr};
+    return {output_matrix_.span(), nullptr};
   }
 
   auto keys() const { return keys_; }
