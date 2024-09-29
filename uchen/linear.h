@@ -7,6 +7,7 @@
 
 #include "model.h"
 #include "uchen/layer_traits.h"
+#include "uchen/math/matrix.h"
 #include "uchen/memory.h"
 #include "uchen/parameters.h"
 #include "uchen/vector.h"
@@ -21,38 +22,19 @@ struct Linear {
   Vector<typename Input::value_type, Outputs> operator()(
       const input_t& inputs,
       const Parameters<(Input::elements + 1) * Outputs>& parameters,
-      memory::LayerContext<
-          memory::ArrayStore<typename Input::value_type, Outputs>>* context =
-          nullptr) const {
-    std::span<typename Input::value_type> data;
-    std::unique_ptr<memory::Deletable> store;
-    if (context == nullptr) {
-      auto s = memory::ArrayStore<typename Input::value_type,
-                                  Outputs>::NewInstance();
-      data = s->data();
-      store = std::move(s);
-    } else {
-      data = context->GetScratchArea()->data();
-    }
-    Mul<input_t::elements>(inputs.data(), parameters.data(), data.data());
-    return Vector<typename Input::value_type, Outputs>(
-        data.template first<Outputs>(), std::move(store));
-  }
+      memory::LayerContext<math::ColumnMatrix<Outputs, 1>>* context) const {
+    DCHECK_NE(context, nullptr);
+    math::ColumnMatrix<Outputs, 1>* area = context->GetScratchArea();
+    math::Matrix x =
+        math::AsColumnMatrixView<Input::elements, 1>(inputs.data());
+    math::Matrix a = math::AsColumnMatrixView<Outputs, Input::elements>(
+        parameters.template starting<Outputs>());
+    math::ColumnMatrix<Outputs, 1> b(parameters.data());
 
- private:
-  template <size_t Is>
-  void Mul(std::span<const typename input_t::value_type, Is> inputs,
-           const float* __restrict p,
-           typename input_t::value_type* __restrict outputs) const {
-    for (size_t i = 0; i < Outputs; ++i) {
-      outputs[i] = static_cast<typename input_t::value_type>(*p++);
-    }
-    for (size_t i = 0; i < Is; ++i) {
-      for (size_t j = 0; j < Outputs; ++j) {
-        outputs[j] +=
-            static_cast<typename input_t::value_type>((*p++) * inputs[i]);
-      }
-    }
+    *area = a * x;
+    *area += b;
+
+    return Vector<typename Input::value_type, Outputs>(area->span(), nullptr);
   }
 };
 
@@ -79,8 +61,9 @@ inline constexpr Layer<LinearLayerDesc<Outputs>> Linear;
 
 template <typename Input, size_t Outputs>
 struct LayerTraits<Linear<Input, Outputs>, Input>
-    : public VectorOutputLayer<Vector<typename Input::value_type, Outputs>,
-                               (Input::elements + 1) * Outputs> {};
+    : public LayerTraitFields<Vector<typename Input::value_type, Outputs>,
+                              (Input::elements + 1) * Outputs,
+                              math::ColumnMatrix<Outputs, 1>> {};
 
 }  // namespace uchen
 

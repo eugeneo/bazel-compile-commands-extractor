@@ -30,12 +30,11 @@ TEST(ModelGradientsTest, Basic) {
 }
 
 TEST(ModelGradientsTest, GradientCalculator) {
-  Model m = layers::Input<Vector<_Float16, 2>> | layers::Linear<3>;
+  Model m = layers::Input<Vector<float, 2>> | layers::Linear<3>;
   ModelParameters parameters(&m, 1);
-  EXPECT_THAT(m({_Float16(.5), _Float16(1.5)}, parameters),
-              ::testing::ElementsAre(3, 3, 3));
-  SquaredLoss<_Float16, 3> loss_fn;
-  Vector<_Float16, 2> input = {_Float16(.5f), _Float16(1.5f)};
+  EXPECT_THAT(m({.5, 1.5}, parameters), ::testing::ElementsAre(3, 3, 3));
+  SquaredLoss<float, 3> loss_fn;
+  Vector<float, 2> input = {.5f, 1.5f};
   ForwardPassResult fp(&m, input, parameters);
   EXPECT_THAT(fp.result(), ::testing::ElementsAre(3, 3, 3));
   EXPECT_NEAR(loss_fn.Loss(fp.result(), {2, 3, 4}), 0.666, 0.001);

@@ -1,8 +1,8 @@
 #include <sys/stat.h>
 
+#include <array>
 #include <memory>
 #include <type_traits>
-#include <vector>
 
 #include <benchmark/benchmark.h>
 
@@ -14,14 +14,17 @@
 
 namespace {
 
+using uchen::math::ColumnMatrix;
+using uchen::math::Matrix;
+using uchen::math::RowMatrix;
+
 template <size_t T, size_t E, bool D1, bool D2, bool D3>
 static void MatrixMul(benchmark::State& state) {
-  std::vector<float> data1(T * E, 1);
-  std::vector<float> data2(E * E, 2);
-  std::vector<float> inp(T * E);
-  uchen::math::Matrix s1 = uchen::math::AsMatrixView<T, E, D1>(data1);
-  uchen::math::Matrix s2 = uchen::math::AsMatrixView<E, E, D2>(data2);
-  uchen::math::Matrix<T, E, D3, uchen::math::impl::InlineData<T * E>> s3;
+  auto data1 = std::make_unique<std::array<float, T * E>>();
+  auto data2 = std::make_unique<std::array<float, E * E>>();
+  Matrix s1 = uchen::math::AsMatrixView<T, E, D1>(*data1);
+  Matrix s2 = uchen::math::AsMatrixView<E, E, D2>(*data2);
+  Matrix<T, E, D3, uchen::math::impl::InlineData<T * E>> s3;
   for (auto _ : state) {
     s3 = s1 * s2;
   }
@@ -30,24 +33,22 @@ static void MatrixMul(benchmark::State& state) {
 
 template <size_t Ts, size_t W>
 static void Attention(benchmark::State& state) {
-  std::vector<float> inp(Ts * W * 10);
+  auto inp = std::make_unique<std::array<float, Ts * W * 10>>();
   auto context =
       std::make_unique<uchen::text::impl::AttentionLayerContext<Ts, W>>();
   for (auto _ : state) {
-    context->Calculate({std::span<const float, Ts * W>(inp), nullptr},
-                       {inp, nullptr});
+    context->Calculate(
+        {std::span<const float>(*inp).template first<Ts * W>(), nullptr},
+        {*inp, nullptr});
   }
 }
 
-template <size_t R, size_t C, bool InputRowMatrix, bool OutputRowMatrix>
+template <size_t R, size_t C, bool IRM, bool ORM>
 static void Softmax(benchmark::State& state) {
-  std::vector<float> inp(R * C);
-  std::conditional_t<OutputRowMatrix, uchen::math::RowMatrix<R, C>,
-                     uchen::math::ColumnMatrix<R, C>>
-      m;
+  auto inp = std::make_unique<std::array<float, R * C>>();
+  std::conditional_t<ORM, RowMatrix<R, C>, ColumnMatrix<R, C>> m;
   for (auto _ : state) {
-    uchen::text::impl::Softmax(
-        uchen::math::AsMatrixView<R, C, InputRowMatrix>(inp), m);
+    uchen::text::impl::Softmax(uchen::math::AsMatrixView<R, C, IRM>(*inp), m);
   }
 }
 
@@ -60,14 +61,14 @@ static void Softmax(benchmark::State& state) {
 // Basic matrix multiplication
 //
 // Intel:
-// MatrixMul<true, true, true>       8938244 ns      9341070 ns           73
-// MatrixMul<true, true, false>      7928008 ns      8271660 ns           86
-// MatrixMul<true, false, true>       910378 ns       935351 ns          820
-// MatrixMul<true, false, false>      954830 ns       981023 ns          733
-// MatrixMul<false, true, true>     22166944 ns     22775042 ns           31
-// MatrixMul<false, true, false>    22268403 ns     22879052 ns           31
-// MatrixMul<false, false, true>    19996987 ns     20545556 ns           34
-// MatrixMul<false, false, false>   19924482 ns     20470982 ns           33
+// MatrixMul<true, true, true>       8689184 ns      8707145 ns           75
+// MatrixMul<true, true, false>      8075967 ns      8092755 ns           85
+// MatrixMul<true, false, true>       829380 ns       831104 ns          800
+// MatrixMul<true, false, false>      946785 ns       948748 ns          749
+// MatrixMul<false, true, true>     22973108 ns     23020847 ns           30
+// MatrixMul<false, true, false>     1410829 ns      1413762 ns          488
+// MatrixMul<false, false, true>    19336350 ns     20383197 ns           34
+// MatrixMul<false, false, false>    1296503 ns      1440532 ns          475
 //
 // M2
 // MatrixMul<true, true, true>       4292635 ns      4270220 ns          164
@@ -90,10 +91,10 @@ BENCHMARK(MatrixMul<1024, 128, false, false, false>);
 // Softmax with transposed input
 //
 // Intel
-// Softmax<true, true>               5543567 ns      5695601 ns          121
-// Softmax<false, false>             1639096 ns      1684063 ns          412
-// Softmax<true, false>              3791407 ns      3895417 ns          187
-// Softmax<false, true>              3489755 ns      3585479 ns          185
+// Softmax<true, true>               4962351 ns      5513696 ns          125
+// Softmax<false, false>             1464461 ns      1627181 ns          418
+// Softmax<true, false>              3367877 ns      3742072 ns          190
+// Softmax<false, true>              3106320 ns      3451473 ns          201
 //
 // M2
 // Softmax<true, true>               3193718 ns      3187404 ns          218
@@ -108,7 +109,7 @@ BENCHMARK(Softmax<1024, 512, false, true>);
 // Full attention layer
 //
 // Intel
-// Attention<1024, 128>                         5443749 ns      5591674 ns 99
+// Attention<1024, 128>                         5327569 ns      5919524 ns 113
 // M2
 // Attention<1024, 128>                         4748398 ns      4742020 ns 148
 BENCHMARK(Attention<1024, 128>);

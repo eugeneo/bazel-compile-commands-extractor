@@ -3,12 +3,16 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <memory>
 #include <span>
 #include <type_traits>
+#include <utility>
 
 #include "uchen/layer_traits.h"
 #include "uchen/layers.h"
 #include "uchen/linear.h"
+#include "uchen/math/matrix.h"
+#include "uchen/memory.h"
 #include "uchen/model.h"
 #include "uchen/parameters.h"
 #include "uchen/softmax.h"
@@ -34,19 +38,18 @@ Vector<float, I::elements> ComputeGradients(
         parameter_gradients,
     const void* /* area */) {
   // Biases
-  for (size_t i = 0; i < O; ++i) {
-    parameter_gradients[i] = output_gradients[i];
-  }
-  auto store = memory::ArrayStore<float, I::elements>::NewInstance();
-  std::span result = store->data();
-  // Weights
-  for (size_t i = 0; i < I::elements; ++i) {
-    for (size_t j = 0; j < O; j++) {
-      parameter_gradients[(i + 1) * O + j] = input[i] * output_gradients[j];
-      result[i] += output_gradients[j] * parameters[(i + 1) * O + j];
-    }
-  }
-  return Vector<float, I::elements>(std::move(store));
+  std::copy(output_gradients.begin(), output_gradients.end(),
+            parameter_gradients.begin());
+  math::Matrix og = math::AsColumnMatrixView<1, O>(output_gradients.data());
+  math::Matrix pars = math::AsColumnMatrixView<O, I::elements>(
+      std::span(parameters).subspan(O));
+  math::Matrix x = math::AsColumnMatrixView<1, I::elements>(input);
+  math::AsColumnMatrixView<O, I::elements>(parameter_gradients.subspan(O)) =
+      og.transposed() * x;
+  auto input_grads = std::make_unique<
+      memory::DeletableAnything<math::ColumnMatrix<1, I::elements>>>(og * pars);
+  std::span s = input_grads->get().span();
+  return Vector<float, I::elements>(s, std::move(input_grads));
 }
 
 template <typename V>

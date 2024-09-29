@@ -18,6 +18,20 @@ class Deletable {
   virtual ~Deletable() = default;
 };
 
+template <typename V>
+class DeletableAnything : public Deletable {
+ public:
+  DeletableAnything() = default;
+  template <typename... Args>
+  DeletableAnything(Args&&... args) : v_(std::forward<Args...>(args...)) {}
+
+  V& operator->() { return v_; }
+  V& get() { return v_; }
+
+ private:
+  V v_;
+};
+
 template <typename V, size_t C>
 class alignas(8) ArrayStore final : public memory::Deletable {
  public:

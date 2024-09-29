@@ -1,16 +1,17 @@
 /*
-BM_Linear<100, 200>         1137 ns         1137 ns       574866
-BM_Linear<2500, 8>          2233 ns         2233 ns       318964
-BM_Linear<8, 2500>          1505 ns         1505 ns       460403
-BM_Linear<4000, 2000>    1329577 ns      1329568 ns          486
-BM_Linear<1000000, 8>    1369289 ns      1369281 ns          471
-BM_Linear<8, 1000000>    2493554 ns      2493547 ns          296
+BM_Linear<100, 200>         1234 ns         1287 ns       535760
+BM_Linear<2500, 8>         21924 ns         5363 ns       129795
+BM_Linear<8, 2500>          1763 ns         1761 ns       399947
+BM_Linear<4000, 2000>    1372382 ns      1371082 ns          513
+BM_Linear<1000000, 8>    3000006 ns      2997185 ns          234
+BM_Linear<8, 1000000>    2248145 ns      2246022 ns          314
 */
 
 #include "uchen/linear.h"
 
 #include <cstddef>
 #include <iterator>
+#include <memory>
 #include <type_traits>
 #include <vector>
 
@@ -21,6 +22,7 @@ BM_Linear<8, 1000000>    2493554 ns      2493547 ns          296
 
 #include "uchen/layer_traits.h"
 #include "uchen/layers.h"
+#include "uchen/math/matrix.h"
 #include "uchen/model.h"
 #include "uchen/parameters.h"
 
@@ -31,6 +33,9 @@ static uchen::ModelParameters<M>* params;
 
 template <size_t Is, size_t Os, typename D = float>
 static void BM_Linear(benchmark::State& state) {
+  auto ar = std::make_unique<uchen::math::ColumnMatrix<Os, 1>>();
+  uchen::internal::InferenceLayerContext<uchen::math::ColumnMatrix<Os, 1>> ctx(
+      ar.get());
   uchen::Linear<uchen::Vector<D, Is>, Os> layer;
   uchen::Vector<D, Is> input;
   constexpr size_t C =
@@ -40,7 +45,7 @@ static void BM_Linear(benchmark::State& state) {
             std::back_inserter(parameter_data));
   uchen::Parameters<C> parameters(parameter_data);
   for (auto _ : state) {
-    benchmark::DoNotOptimize(layer(input, parameters));
+    benchmark::DoNotOptimize(layer(input, parameters, &ctx));
   }
 }
 

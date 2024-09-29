@@ -13,6 +13,7 @@ cc_library(
         "//uchen:runtime",
         "//uchen:softmax",
         "//uchen/input:text",
+        "//uchen/math:matrix",
         "@abseil-cpp//absl/log",
     ],
 )

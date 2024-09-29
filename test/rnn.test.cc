@@ -2,28 +2,18 @@
 
 #include <array>
 #include <cctype>
-#include <concepts>
 #include <cstddef>
-#include <iterator>
 #include <memory>
-#include <numeric>
 #include <optional>
-#include <ranges>
 #include <span>
-#include <tuple>
-#include <type_traits>
 #include <utility>
-#include <valarray>
 #include <vector>
 
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
-#include "absl/log/log.h"
-#include "absl/strings/str_format.h"
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "test/test_lib.h"
 #include "uchen/layers.h"
 #include "uchen/model.h"
 #include "uchen/parameters.h"
@@ -122,7 +112,8 @@ TEST(RnnTest, Model) {
   auto out =
       m({},
         {&m, {.1, -.1, .2, -.2, .3, -.3, .4, -.4, .5, -.5, .6, -.6, .7, -.7}});
-  EXPECT_THAT(out, ::testing::ElementsAre(.635, -.635));
+  EXPECT_THAT(out, ::testing::ElementsAre(::testing::FloatEq(.635),
+                                          ::testing::FloatEq(-.635)));
 }
 
 TEST(RnnTest, SpanInput) {

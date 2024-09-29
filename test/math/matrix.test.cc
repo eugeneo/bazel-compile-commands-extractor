@@ -1,6 +1,7 @@
 #include "uchen/math/matrix.h"
 
 #include <array>
+#include <cstdio>
 #include <iterator>
 #include <memory>
 
@@ -348,6 +349,25 @@ TEST(MatrixTest, InitColumnMatrix) {
   EXPECT_THAT(m, ::testing::ElementsAre(1, 0, 2, 0, 0, 0));
   m = {{1, 2}, {3, 4}, {5, 6}, {7, 8}};
   EXPECT_THAT(m, ::testing::ElementsAre(1, 4, 2, 5, 3, 6));
+}
+
+TEST(MatrixTest, AssignToView) {
+  std::array<float, 6> data;
+  AsRowMatrixView<3, 2>(data) = ColumnMatrix<3, 2>({{1, 2}, {3, 4}, {5, 6}});
+  EXPECT_THAT(data, ::testing::ElementsAre(1, 4, 2, 5, 3, 6));
+}
+
+TEST(MatrixTest, AssignToAlignedView) {
+  std::array<float, 6> data;
+  AsColumnMatrixView<3, 2>(data) = ColumnMatrix<3, 2>({{1, 2}, {3, 4}, {5, 6}});
+  EXPECT_THAT(data, ::testing::ElementsAre(1, 2, 3, 4, 5, 6));
+}
+
+TEST(MatrixTest, AssignProductToView) {
+  std::array<float, 3> data = {1, 2, 3};
+  RowMatrix<1, 2> m = {{1, 2}};
+  AsRowMatrixView<1, 1>(data) = m * m.transposed();
+  EXPECT_THAT(data, ::testing::ElementsAre(5, 2, 3));
 }
 
 }  // namespace

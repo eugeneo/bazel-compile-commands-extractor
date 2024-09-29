@@ -17,7 +17,7 @@ cc_library(
     ],
     visibility = ["//visibility:public"],
     deps = [
-        "//uchen:runtime",
+        # "//uchen:runtime",
         "@abseil-cpp//absl/strings:str_format",
     ],
 )

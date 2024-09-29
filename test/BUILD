@@ -19,6 +19,7 @@ cc_test(
         ":test_lib",
         "//uchen:runtime",
         "//uchen:softmax",
+        "//uchen/math:matrix",
         "@abseil-cpp//absl/log",
         "@abseil-cpp//absl/log:initialize",
         "@googletest//:gtest_main",

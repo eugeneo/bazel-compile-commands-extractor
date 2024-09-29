@@ -14,7 +14,6 @@
 #include "absl/strings/str_format.h"
 
 #include "uchen/math/matrix_iterator.h"
-#include "uchen/vector.h"
 
 namespace uchen::math {
 
@@ -27,6 +26,8 @@ template <size_t S, bool W = false>
 class DataRef {
  public:
   static constexpr bool Writable = W;
+  static constexpr bool Continuos = true;
+
   using Span =
       std::conditional_t<W, std::span<float, S>, std::span<const float, S>>;
 
@@ -40,6 +41,8 @@ template <size_t S>
 class InlineData {
  public:
   static constexpr bool Writable = true;
+  static constexpr bool Continuos = true;
+
   InlineData() = default;
   InlineData(std::initializer_list<float> init) : data_() {
     std::copy(init.begin(), init.size() <= S ? init.end() : init.begin() + S,
@@ -175,11 +178,7 @@ class Matrix final : private Base {
 
   template <bool D, typename S>
   Matrix(const Matrix<R, C, D, S>& other) {
-    for (size_t r = 0; r < R; ++r) {
-      for (size_t c = 0; c < C; ++c) {
-        data(r, c) = other.data(r, c);
-      }
-    }
+    *this = other;
   }
 
   template <bool W = Matrix::writeable()>
@@ -187,13 +186,73 @@ class Matrix final : private Base {
       : Base(data) {}
 
   template <size_t ICWR, bool ID, bool WD, typename IS, typename WS>
-  Matrix(impl::MultiplicationResult<R, ICWR, C, ID, WD, IS, WS>&& result) {
+  Matrix(const impl::MultiplicationResult<R, ICWR, C, ID, WD, IS, WS>& result) {
     for (size_t row = 0; row < R; ++row) {
       for (size_t column = 0; column < C; ++column) {
         data(row, column) = impl::DotProduct(result.a_->Row(row),
                                              result.b_->Column(column), ICWR);
       }
     }
+  }
+
+  template <bool RWise, typename B>
+  Matrix& operator=(const Matrix<R, C, RWise, B>& other) {
+    if constexpr (Base::Continuos && B::Continuos && RowWise == RWise) {
+      std::span other_store = other.span();
+      std::copy(other_store.begin(), other_store.end(), this->data_.begin());
+    } else {
+      for (size_t r = 0; r < R; ++r) {
+        for (size_t c = 0; c < C; ++c) {
+          data(r, c) = other.data(r, c);
+        }
+      }
+    }
+    return *this;
+  }
+
+  template <size_t P>
+  size_t mul(const auto& a, const auto& b, size_t inner, size_t col) {
+    for (; col + P - 1 < C; ++col) {
+      std::array<float, P> multipliers;
+      for (size_t i = 0; i < P; ++i) {
+        multipliers[i] = b.data(inner, col + i);
+      }
+      for (size_t row = 0; row < R; ++row) {
+        for (size_t i = 0; i < P; ++i) {
+          data(row, col + i) += a.data(row, inner) * multipliers[i];
+        }
+      }
+    }
+    // LOG(INFO) << P << " " << col;
+    return col;
+  }
+
+  template <size_t ICWR, bool ID, bool WD, typename IS, typename WS>
+  Matrix& operator=(
+      const impl::MultiplicationResult<R, ICWR, C, ID, WD, IS, WS>& result) {
+    const auto& a = *result.a_;
+    const auto& b = *result.b_;
+    if constexpr (std::remove_cvref_t<decltype(a)>::fast_column_scan() &&
+                  fast_column_scan()) {
+      std::fill(this->data_.begin(), this->data_.end(), 0);
+      for (size_t inner = 0; inner < ICWR; ++inner) {
+        size_t col = 0;
+        if constexpr (fast_row_scan()) {
+          // col = mul<16>(a, b, inner, col);
+          col = mul<8>(a, b, inner, col);
+          col = mul<4>(a, b, inner, col);
+        }
+        mul<1>(a, b, inner, col);
+      }
+    } else {
+      for (size_t row = 0; row < R; ++row) {
+        for (size_t column = 0; column < C; ++column) {
+          data(row, column) =
+              impl::DotProduct(a.Row(row), b.Column(column), ICWR);
+        }
+      }
+    }
+    return *this;
   }
 
   float data(size_t row, size_t col) const {
@@ -328,8 +387,9 @@ auto AsMatrixView(Col data) {
   return Matrix<R, C, RowWise, impl::DataRef<R * C, Writable>>(data);
 }
 
-template <size_t R, size_t C, bool RowWise>
-auto AsMatrixView(std::array<float, R * C>& data) {
+template <size_t R, size_t C, bool RowWise, size_t L>
+  requires(L >= R * C)
+auto AsMatrixView(std::array<float, L>& data) {
   return AsMatrixView<R, C, RowWise>(std::span<float>(data));
 }
 
@@ -346,7 +406,6 @@ auto AsColumnMatrixView(Ar&& data) {
 }  // namespace uchen::math
 
 namespace std {
-
 template <size_t R, size_t C, bool RowWise, typename Base>
 std::ostream& operator<<(std::ostream& os,
                          const uchen::math::Matrix<R, C, RowWise, Base>& m) {

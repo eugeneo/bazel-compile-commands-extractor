@@ -5,6 +5,7 @@
 
 #include "absl/functional/any_invocable.h"
 
+#include "uchen/math/matrix.h"
 #include "uchen/parameters.h"
 #include "uchen/training/backprop.h"
 #include "uchen/training/parameter_gradients.h"
@@ -18,6 +19,10 @@ template <typename V, size_t E>
 struct Materializer<Vector<V, E>> {
   static Vector<V, E> materialize(memory::ArrayStore<V, E>* store) {
     return Vector<V, E>(store->data());
+  }
+
+  static Vector<float, E> materialize(math::ColumnMatrix<E, 1>* store) {
+    return Vector<float, E>(store->span(), nullptr);
   }
 };
 

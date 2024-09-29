@@ -1,20 +1,12 @@
 #include "uchen/training/backprop.h"
 
 #include <array>
-#include <cstddef>
-#include <iterator>
-#include <limits>
 #include <span>
 #include <string>
-#include <tuple>
-#include <type_traits>
-#include <valarray>
 #include <vector>
 
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
-#include "absl/log/log.h"
-#include "absl/strings/str_format.h"
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
@@ -23,7 +15,6 @@
 #include "uchen/linear.h"
 #include "uchen/model.h"
 #include "uchen/parameters.h"
-#include "uchen/training/loss.h"
 #include "uchen/vector.h"
 
 namespace uchen::training::testing {
@@ -39,8 +30,11 @@ TEST(Backprop, LinearClear) {
                                parameters.layer_parameters<0>(),
                                parameter_gradients, nullptr),
               ::testing::ElementsAre(10, 6));
-  EXPECT_THAT(parameter_gradients,
-              ::testing::ElementsAre(5, 6, 10, 12, 15, 18));
+  EXPECT_THAT(
+      parameter_gradients,
+      ::testing::ElementsAre(::testing::FloatEq(5), ::testing::FloatEq(6),
+                             ::testing::FloatEq(10), ::testing::FloatEq(12),
+                             ::testing::FloatEq(15), ::testing::FloatEq(18)));
 }
 
 TEST(Backprop, LinearParameter) {

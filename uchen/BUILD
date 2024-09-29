@@ -27,6 +27,7 @@ cc_library(
     visibility = ["//visibility:public"],
     deps = [
         ":utils",
+        "//uchen/math:matrix",
         "@abseil-cpp//absl/log:check",
     ],
 )
