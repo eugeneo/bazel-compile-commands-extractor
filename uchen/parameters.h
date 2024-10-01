@@ -318,6 +318,7 @@ class ModelParameters {
   ModelParameters(const Model* model, std::shared_ptr<Store> parameters)
       : model_(model), parameters_(std::move(parameters)) {
     DCHECK_NE(parameters_, nullptr);
+    DCHECK_NE(model_, nullptr);
   }
 
   internal::ModelParametersIterator<Model> begin() const {

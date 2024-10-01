@@ -19,3 +19,12 @@ build:asan --copt=-fno-omit-frame-pointer
 build:asan --copt=-DADDRESS_SANITIZER  # used by absl
 build:asan --linkopt=-fsanitize=address
 build:asan --action_env=ASAN_OPTIONS=detect_leaks=1:color=always
+
+build:ubsan --strip=never
+build:ubsan --copt=-fsanitize=undefined --copt=-fsanitize-trap=undefined
+build:ubsan --copt=-O0
+build:ubsan --copt=-g
+build:ubsan --copt=-fno-omit-frame-pointer
+# build:ubsan --copt=-DADDRESS_SANITIZER  # used by absl
+build:ubsan --linkopt=-fsanitize=undefined
+# build:ubsan --action_env=ASAN_OPTIONS=detect_leaks=1:color=always

@@ -108,14 +108,14 @@ ParameterGradients<Model> operator-(const ModelParameters<Model>& a,
 }
 
 template <typename Model>
-ModelParameters<Model> operator+(const ModelParameters<Model>& parameter,
+ModelParameters<Model> operator+(const ModelParameters<Model>& parameters,
                                  const ParameterGradients<Model>& gradients) {
   std::shared_ptr<std::vector<float>> result =
-      std::make_shared<std::vector<float>>(*parameter.store());
+      std::make_shared<std::vector<float>>(*parameters.store());
   for (size_t i = 0; i < Model::all_parameters_count(); i++) {
     (*result)[i] += gradients[i];
   }
-  return ModelParameters<Model>(nullptr, result);
+  return ModelParameters<Model>(parameters.model(), result);
 }
 
 template <typename Model>
@@ -126,7 +126,7 @@ ModelParameters<Model> operator-(const ModelParameters<Model>& parameters,
   for (size_t i = 0; i < Model::all_parameters_count(); i++) {
     span[i] -= gradients[i];
   }
-  return ModelParameters<Model>(nullptr, std::move(result));
+  return ModelParameters<Model>(parameters.model(), std::move(result));
 }
 
 }  // namespace uchen::training
