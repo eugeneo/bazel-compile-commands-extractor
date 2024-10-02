@@ -21,30 +21,6 @@ StridedIterator operator-(std::ptrdiff_t dist, StridedIterator it) {
   return it -= dist;
 }
 
-bool operator!=(StridedIterator it1, StridedIterator it2) {
-  return it1 <=> it2 != 0;
-}
-
-bool operator==(StridedIterator it1, StridedIterator it2) {
-  return it1 <=> it2 == 0;
-}
-
-bool operator<(StridedIterator it1, StridedIterator it2) {
-  return it1 <=> it2 < 0;
-}
-
-bool operator<=(StridedIterator it1, StridedIterator it2) {
-  return it1 <=> it2 <= 0;
-}
-
-bool operator>(StridedIterator it1, StridedIterator it2) {
-  return it1 <=> it2 > 0;
-}
-
-bool operator>=(StridedIterator it1, StridedIterator it2) {
-  return it1 <=> it2 >= 0;
-}
-
-static_assert(std::random_access_iterator<StridedIterator>, "Error");
+static_assert(std::random_access_iterator<StridedIterator>);
 
 }  // namespace uchen::math::details

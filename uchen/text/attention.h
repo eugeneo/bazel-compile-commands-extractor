@@ -20,7 +20,8 @@ namespace uchen {
 namespace text {
 namespace impl {
 
-template <size_t R, size_t C, bool D1, bool D2, typename S1, typename S2>
+template <size_t R, size_t C, typename D1, typename D2, typename S1,
+          typename S2>
   requires S2::Writable
 void Softmax(const math::Matrix<R, C, D1, S1>& input,
              math::Matrix<R, C, D2, S2>& output) {
@@ -30,7 +31,7 @@ void Softmax(const math::Matrix<R, C, D1, S1>& input,
     std::array<float, SuperscalarStride> max;
     std::fill(max.begin(), max.end(), -std::numeric_limits<float>::max());
     // DO NOT read row-wise input by columns. Kills the performance!
-    constexpr size_t split = D1 ? 0 : R - (R % 4);
+    constexpr size_t split = D1::FastRow ? 0 : R - (R % 4);
     for (size_t row = 0; row < split; row += SuperscalarStride) {
       for (size_t i = 0; i < SuperscalarStride; ++i) {
         max[i] = std::max(max[i], input.data(row, column));

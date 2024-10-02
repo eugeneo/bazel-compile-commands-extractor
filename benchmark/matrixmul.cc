@@ -18,13 +18,17 @@ using uchen::math::ColumnMatrix;
 using uchen::math::Matrix;
 using uchen::math::RowMatrix;
 
+template <bool B>
+using L = std::conditional_t<B, uchen::math::MatrixLayout::Row,
+                             uchen::math::MatrixLayout::Column>;
+
 template <size_t T, size_t E, bool D1, bool D2, bool D3>
 static void MatrixMul(benchmark::State& state) {
   auto data1 = std::make_unique<std::array<float, T * E>>();
   auto data2 = std::make_unique<std::array<float, E * E>>();
-  Matrix s1 = uchen::math::AsMatrixView<T, E, D1>(*data1);
-  Matrix s2 = uchen::math::AsMatrixView<E, E, D2>(*data2);
-  Matrix<T, E, D3, uchen::math::impl::InlineData<T * E>> s3;
+  Matrix s1 = uchen::math::AsMatrixView<T, E, L<D1>>(*data1);
+  Matrix s2 = uchen::math::AsMatrixView<E, E, L<D2>>(*data2);
+  Matrix<T, E, L<D3>, uchen::math::impl::InlineData<T * E>> s3;
   for (auto _ : state) {
     s3 = s1 * s2;
   }
@@ -48,7 +52,8 @@ static void Softmax(benchmark::State& state) {
   auto inp = std::make_unique<std::array<float, R * C>>();
   std::conditional_t<ORM, RowMatrix<R, C>, ColumnMatrix<R, C>> m;
   for (auto _ : state) {
-    uchen::text::impl::Softmax(uchen::math::AsMatrixView<R, C, IRM>(*inp), m);
+    uchen::text::impl::Softmax(uchen::math::AsMatrixView<R, C, L<IRM>>(*inp),
+                               m);
   }
 }
 

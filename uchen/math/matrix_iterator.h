@@ -53,13 +53,15 @@ class StridedIterator final {
     return *this;
   }
 
-  std::strong_ordering operator<=>(StridedIterator it) {
-    return data_ <=> it.data_;
-  }
-
   std::ptrdiff_t operator-(StridedIterator it) const {
     return data_ - it.data_;
   }
+
+  std::strong_ordering operator<=>(const StridedIterator& it) const {
+    return data_ <=> it.data_;
+  }
+
+  bool operator==(const StridedIterator& it) const = default;
 
  private:
   const float* data_ = nullptr;
@@ -70,12 +72,6 @@ StridedIterator operator+(StridedIterator it, std::ptrdiff_t dist);
 StridedIterator operator+(std::ptrdiff_t dist, StridedIterator it);
 StridedIterator operator-(StridedIterator it, std::ptrdiff_t dist);
 StridedIterator operator-(std::ptrdiff_t dist, StridedIterator it);
-bool operator!=(StridedIterator it1, StridedIterator it2);
-bool operator==(StridedIterator it1, StridedIterator it2);
-bool operator<(StridedIterator it1, StridedIterator it2);
-bool operator<=(StridedIterator it1, StridedIterator it2);
-bool operator>(StridedIterator it1, StridedIterator it2);
-bool operator>=(StridedIterator it1, StridedIterator it2);
 
 }  // namespace uchen::math::details
 

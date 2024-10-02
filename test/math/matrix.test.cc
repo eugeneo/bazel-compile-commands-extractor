@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <iterator>
 #include <memory>
+#include <type_traits>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -18,10 +19,12 @@
 namespace uchen::math::testing {
 namespace {
 
-template <size_t R, size_t C, bool Dir = true>
-std::unique_ptr<Matrix<R, C, Dir, impl::InlineData<R * C>>> numbers(
-    int start = 0, int inc = 1) {
-  auto matrix = std::make_unique<Matrix<R, C, Dir, impl::InlineData<R * C>>>();
+template <size_t R, size_t C, bool Dir = true,
+          typename L =
+              std::conditional_t<Dir, MatrixLayout::Row, MatrixLayout::Column>>
+std::unique_ptr<Matrix<R, C, L, impl::InlineData<R * C>>> numbers(int start = 0,
+                                                                  int inc = 1) {
+  auto matrix = std::make_unique<Matrix<R, C, L, impl::InlineData<R * C>>>();
   for (size_t r = 0; r < R; ++r) {
     for (size_t c = 0; c < C; ++c) {
       matrix->data(r, c) = (r * C + c) * inc + start;
@@ -30,9 +33,11 @@ std::unique_ptr<Matrix<R, C, Dir, impl::InlineData<R * C>>> numbers(
   return matrix;
 }
 
-template <size_t D, bool Dir>
-std::unique_ptr<Matrix<D, D, Dir, impl::InlineData<D * D>>> identity() {
-  auto matrix = std::make_unique<Matrix<D, D, Dir, impl::InlineData<D * D>>>();
+template <size_t D, bool Dir,
+          typename L =
+              std::conditional_t<Dir, MatrixLayout::Row, MatrixLayout::Column>>
+std::unique_ptr<Matrix<D, D, L, impl::InlineData<D * D>>> identity() {
+  auto matrix = std::make_unique<Matrix<D, D, L, impl::InlineData<D * D>>>();
   for (size_t i = 0; i < D; ++i) {
     matrix->data(i, i) = 1;
   }
@@ -108,9 +113,8 @@ TEST(MatrixTest, AbslStrCat) {
 TEST(MatrixMulTest, Simple) {
   auto inputs = Pack<3, 2>({{1, 2}, {3, 4}, {5, 6}});
   auto weights = PackT<2, 2>({{1, 2}, {3, 4}});
-  math::RowMatrix<3, 2> result;
-  math::impl::Mul(math::AsRowMatrixView<3, 2>(inputs),
-                  AsColumnMatrixView<2, 2>(weights), result);
+  math::RowMatrix<3, 2> result =
+      math::AsRowMatrixView<3, 2>(inputs) * AsColumnMatrixView<2, 2>(weights);
   EXPECT_THAT(result, ::testing::ElementsAre(7, 10, 15, 22, 23, 34));
 }
 
@@ -307,15 +311,6 @@ TEST(MatrixTest, InitializerListColumn) {
   EXPECT_THAT(m, ::testing::ElementsAre(1, 0, 0, 2, 0, 0, 3, 0, 0));
   ColumnMatrix<2, 2> m2 = {{1, 2}, {3, 4}, {5, 6}};
   EXPECT_THAT(m2, ::testing::ElementsAre(1, 3, 2, 4));
-}
-
-TEST(MatrixTest, VectorsTraversibleBothWays) {
-  ColumnMatrix<2, 1> m;
-  EXPECT_TRUE(m.fast_column_scan());
-  EXPECT_TRUE(m.fast_row_scan());
-  RowMatrix<1, 2> m2;
-  EXPECT_TRUE(m2.fast_column_scan());
-  EXPECT_TRUE(m2.fast_row_scan());
 }
 
 TEST(MatrixTest, WrapInRowView) {
