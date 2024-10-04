@@ -5,6 +5,14 @@ BM_Linear<8, 2500>          1763 ns         1761 ns       399947
 BM_Linear<4000, 2000>    1372382 ns      1371082 ns          513
 BM_Linear<1000000, 8>    3000006 ns      2997185 ns          234
 BM_Linear<8, 1000000>    2248145 ns      2246022 ns          314
+
+M2
+BM_Linear<100, 200>         3192 ns         3186 ns       220937
+BM_Linear<2500, 8>          3195 ns         3151 ns       224583
+BM_Linear<8, 2500>          1024 ns         1002 ns       698931
+BM_Linear<4000, 2000>    5758479 ns      5590016 ns          125
+BM_Linear<1000000, 8>    4347109 ns      4330687 ns          163
+BM_Linear<8, 1000000>     680755 ns       673311 ns         1064
 */
 
 #include "uchen/linear.h"

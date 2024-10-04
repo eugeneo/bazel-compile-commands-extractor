@@ -76,14 +76,14 @@ static void Softmax(benchmark::State& state) {
 // MatrixMul<false, false, false>    1296503 ns      1440532 ns          475
 //
 // M2
-// MatrixMul<true, true, true>       4292635 ns      4270220 ns          164
-// MatrixMul<true, true, false>      4368800 ns      4354944 ns          161
-// MatrixMul<true, false, true>       770160 ns       766267 ns          891
-// MatrixMul<true, false, false>      785158 ns       780336 ns          900
-// MatrixMul<false, true, true>     14410438 ns     14392490 ns           49
-// MatrixMul<false, true, false>    14108908 ns     14090490 ns           51
-// MatrixMul<false, false, true>    12882458 ns     12868220 ns           50
-// MatrixMul<false, false, false>   13232548 ns     13216558 ns           52
+// MatrixMul<true, true, true>       4482260 ns      4360472 ns          161
+// MatrixMul<true, true, false>      4721899 ns      4583463 ns          149
+// MatrixMul<true, false, true>       795760 ns       779737 ns          910
+// MatrixMul<true, false, false>      785776 ns       777341 ns          891
+// MatrixMul<false, true, true>     14186579 ns     13862469 ns           49
+// MatrixMul<false, true, false>    14270404 ns     14123020 ns           51
+// MatrixMul<false, false, true>    14101454 ns     13992596 ns           52
+// MatrixMul<false, false, false>   13538457 ns     13254673 ns           49
 BENCHMARK(MatrixMul<1024, 128, true, true, true>);
 BENCHMARK(MatrixMul<1024, 128, true, true, false>);
 BENCHMARK(MatrixMul<1024, 128, true, false, true>);
@@ -102,10 +102,10 @@ BENCHMARK(MatrixMul<1024, 128, false, false, false>);
 // Softmax<false, true>              3106320 ns      3451473 ns          201
 //
 // M2
-// Softmax<true, true>               3193718 ns      3187404 ns          218
-// Softmax<false, false>              911531 ns       908668 ns          786
-// Softmax<true, false>              1433161 ns      1431049 ns          487
-// Softmax<false, true>              2555982 ns      2553734 ns          274
+// Softmax<true, true>               3326134 ns      3274097 ns          216
+// Softmax<false, false>              960266 ns       931285 ns          751
+// Softmax<true, false>              1486267 ns      1464837 ns          473
+// Softmax<false, true>              2605659 ns      2573586 ns          273
 BENCHMARK(Softmax<1024, 512, true, true>);
 BENCHMARK(Softmax<1024, 512, false, false>);
 BENCHMARK(Softmax<1024, 512, true, false>);
@@ -116,7 +116,7 @@ BENCHMARK(Softmax<1024, 512, false, true>);
 // Intel
 // Attention<1024, 128>                         5327569 ns      5919524 ns 113
 // M2
-// Attention<1024, 128>                         4748398 ns      4742020 ns 148
+// Attention<1024, 128>                         5785825 ns      5743008 ns 122
 BENCHMARK(Attention<1024, 128>);
 
 int main(int argc, char** argv) {
