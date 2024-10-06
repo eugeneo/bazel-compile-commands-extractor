@@ -11,6 +11,7 @@
 
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
+#include "absl/log/log.h"  // IWYU pragma: keep
 #include "absl/strings/str_cat.h"
 
 #include "gmock/gmock.h"
@@ -20,8 +21,7 @@ namespace uchen::math::testing {
 namespace {
 
 template <size_t R, size_t C, bool Dir = true,
-          typename L =
-              std::conditional_t<Dir, MatrixLayout::Row, MatrixLayout::Column>>
+          typename L = std::conditional_t<Dir, RowLayout, ColumnLayout>>
 std::unique_ptr<Matrix<R, C, L, impl::InlineData<R * C>>> numbers(int start = 0,
                                                                   int inc = 1) {
   auto matrix = std::make_unique<Matrix<R, C, L, impl::InlineData<R * C>>>();
@@ -34,8 +34,7 @@ std::unique_ptr<Matrix<R, C, L, impl::InlineData<R * C>>> numbers(int start = 0,
 }
 
 template <size_t D, bool Dir,
-          typename L =
-              std::conditional_t<Dir, MatrixLayout::Row, MatrixLayout::Column>>
+          typename L = std::conditional_t<Dir, RowLayout, ColumnLayout>>
 std::unique_ptr<Matrix<D, D, L, impl::InlineData<D * D>>> identity() {
   auto matrix = std::make_unique<Matrix<D, D, L, impl::InlineData<D * D>>>();
   for (size_t i = 0; i < D; ++i) {
@@ -137,7 +136,7 @@ TEST(MatrixMulTest, RowByRowIdentity) {
 }
 
 TEST(MatrixMulTest, FromAttentionTest) {
-  static_assert(std::random_access_iterator<details::StridedIterator>, "Error");
+  static_assert(std::random_access_iterator<details::MatrixIterator>, "Error");
   RowMatrix<3, 2> keys({1, 2, 3, 4, 5, 6});
   RowMatrix<3, 2> queries({7, 8, 9, 10, 11, 12});
   RowMatrix<2, 2> attention = keys.transposed() * queries;

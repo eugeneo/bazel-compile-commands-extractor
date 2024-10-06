@@ -19,8 +19,8 @@ using uchen::math::Matrix;
 using uchen::math::RowMatrix;
 
 template <bool B>
-using L = std::conditional_t<B, uchen::math::MatrixLayout::Row,
-                             uchen::math::MatrixLayout::Column>;
+using L =
+    std::conditional_t<B, uchen::math::RowLayout, uchen::math::ColumnLayout>;
 
 template <size_t T, size_t E, bool D1, bool D2, bool D3>
 static void MatrixMul(benchmark::State& state) {

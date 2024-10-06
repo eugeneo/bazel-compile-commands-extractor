@@ -9,6 +9,7 @@ cc_library(
     hdrs = [
         "matrix.h",
         "matrix_iterator.h",
+        "matrix_layout.h",
     ],
     copts = [
         "-std=c++20",
@@ -17,7 +18,7 @@ cc_library(
     ],
     visibility = ["//visibility:public"],
     deps = [
-        # "//uchen:runtime",
+        "@abseil-cpp//absl/log:log",
         "@abseil-cpp//absl/strings:str_format",
     ],
 )

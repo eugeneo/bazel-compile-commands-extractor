@@ -5,22 +5,22 @@
 
 namespace uchen::math::details {
 
-StridedIterator operator+(StridedIterator it, std::ptrdiff_t dist) {
+MatrixIterator operator+(MatrixIterator it, std::ptrdiff_t dist) {
   return it += dist;
 }
 
-StridedIterator operator+(std::ptrdiff_t dist, StridedIterator it) {
+MatrixIterator operator+(std::ptrdiff_t dist, MatrixIterator it) {
   return it += dist;
 }
 
-StridedIterator operator-(StridedIterator it, std::ptrdiff_t dist) {
+MatrixIterator operator-(MatrixIterator it, std::ptrdiff_t dist) {
   return it -= dist;
 }
 
-StridedIterator operator-(std::ptrdiff_t dist, StridedIterator it) {
+MatrixIterator operator-(std::ptrdiff_t dist, MatrixIterator it) {
   return it -= dist;
 }
 
-static_assert(std::random_access_iterator<StridedIterator>);
+static_assert(std::random_access_iterator<MatrixIterator>);
 
 }  // namespace uchen::math::details
