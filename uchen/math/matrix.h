@@ -31,11 +31,16 @@ class MatrixForModification {
 
 class MatrixBase {
  public:
+  explicit MatrixBase(Layout layout) : layout_(std::move(layout)) {}
   virtual ~MatrixBase() = default;
   virtual details::MatrixIterator Column(size_t column) const = 0;
   virtual details::MatrixIterator Row(size_t row) const = 0;
-  virtual size_t Columns() const = 0;
-  virtual size_t Rows() const = 0;
+  size_t Columns() const { return layout_.columns(); };
+  size_t Rows() const { return layout_.columns(); }
+  Layout layout() const { return layout_; }
+
+ protected:
+  Layout layout_;
 };
 
 namespace impl {
@@ -149,26 +154,29 @@ class Matrix final : public MatrixBase, private Base {
   using value_type = float;
   constexpr static bool writeable() { return Base::Writable; }
 
-  Matrix() = default;
+  Matrix() : MatrixBase(Lt{R, C}) {}
   explicit Matrix(std::span<const float> data)
-      : Base(data.template first<C * R>()) {}
+      : MatrixBase(Lt{R, C}), Base(data.template first<C * R>()) {}
   template <typename L, typename S>
-  Matrix(const Matrix<R, C, L, S>& other) {
+  Matrix(const Matrix<R, C, L, S>& other) : MatrixBase(Lt{R, C}) {
     *this = other;
   }
   template <bool W = Base::Writable>
     requires W
   Matrix(std::initializer_list<std::array<float, C>> init)
-      : Base(impl::FlattenInitializer<R, C, Lt>(std::move(init))) {}
+      : MatrixBase(Lt{R, C}),
+        Base(impl::FlattenInitializer<R, C, Lt>(std::move(init))) {}
   template <bool W = writeable()>
     requires W
-  explicit Matrix(std::span<float> span) : Base(span.template first<C * R>()) {}
+  explicit Matrix(std::span<float> span)
+      : MatrixBase(Lt{R, C}), Base(span.template first<C * R>()) {}
   template <bool W = Matrix::writeable()>
     requires W
-  explicit Matrix(const std::array<float, C * R>& data) : Base(data) {}
+  explicit Matrix(const std::array<float, C * R>& data)
+      : MatrixBase(Lt{R, C}), Base(data) {}
   template <bool W = Matrix::writeable()>
     requires W
-  Matrix(const impl::MultiplicationResult& result) {
+  Matrix(const impl::MultiplicationResult& result) : MatrixBase(Lt{R, C}) {
     *this = result;
   }
 
@@ -190,13 +198,10 @@ class Matrix final : public MatrixBase, private Base {
   template <bool W = writeable()>
     requires W
   Matrix& operator=(const impl::MultiplicationResult& result) {
+    std::fill(this->data_.begin(), this->data_.end(), 0);
     result.Apply(MatrixForModification(this->data_, layout_));
     return *this;
   }
-
-  size_t Columns() const override { return C; }
-
-  size_t Rows() const override { return R; }
 
   float data(size_t row, size_t col) const {
     return this->data_[layout_.FlatIndex(row, col)];
@@ -288,9 +293,6 @@ class Matrix final : public MatrixBase, private Base {
     }
     absl::Format(&sink, " }");
   }
-
- private:
-  Lt layout_{R, C};
 };
 
 template <size_t R, size_t C>

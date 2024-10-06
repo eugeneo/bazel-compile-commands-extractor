@@ -62,34 +62,37 @@ float DotProduct(details::MatrixIterator row, details::MatrixIterator col,
     return Product(row, col).InnerLoop(items);
   }
 }
+
+void fmadd(const Layout& layout, const size_t column, float* __restrict__ data,
+           const float* __restrict__ acol, const float m) {
+  size_t row = layout.rows();
+  // while (row > 16) {
+  //   const size_t r = layout.rows() - row;
+  //   for (size_t i = 0; i < 16; ++i) {
+  //     data[layout.FlatIndex(r + i, column)] += (*acol++) * m;
+  //   }
+  //   row -= 64;
+  // }
+  for (; row > 0; --row) {
+    data[layout.FlatIndex(layout.rows() - row, column)] += (*acol++) * m;
+  }
+}
+
 }  // namespace
-void Multiply(std::span<float> data, const RowLayout& layout,
-              const MatrixBase* a, const MatrixBase* b) {
-  for (size_t column = 0; column < b->Columns(); ++column) {
-    for (size_t row = 0; row < a->Rows(); ++row) {
-      data[layout.FlatIndex(row, column)] =
-          impl::DotProduct(a->Row(row), b->Column(column), a->Columns());
-    }
-  }
-}
-
-void Multiply(std::span<float> data, const ColumnLayout& layout,
-              const MatrixBase* a, const MatrixBase* b) {
-  for (size_t column = 0; column < b->Columns(); ++column) {
-    for (size_t row = 0; row < a->Rows(); ++row) {
-      data[layout.FlatIndex(row, column)] =
-          impl::DotProduct(a->Row(row), b->Column(column), a->Columns());
-    }
-  }
-}
-
-// }  // namespace
 
 void MultiplicationResult::Apply(
     const MatrixForModification& destination) const {
-  Layout layout = destination.layout();
-  std::span data = destination.data();
-  if (layout.row_increment() == 1) {
+  const Layout layout = destination.layout();
+  float* __restrict__ data = destination.data().data();
+  if (a_->Columns() > 1 && a_->layout().row_increment() == 1) {
+    Layout l = destination.layout();
+    for (size_t column = 0; column < l.columns(); ++column) {
+      auto b_col = b_->Column(column);
+      for (size_t s = 0; s < a_->Columns(); ++s) {
+        fmadd(layout, column, data, a_->Column(s).ptr(), *b_col++);
+      }
+    }
+  } else if (layout.row_increment() == 1) {
     for (size_t row = 0; row < layout.rows(); ++row) {
       for (size_t column = 0; column < layout.columns(); ++column) {
         data[layout.FlatIndex(row, column)] =
