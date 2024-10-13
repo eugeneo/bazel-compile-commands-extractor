@@ -9,6 +9,7 @@
 #include <span>
 #include <type_traits>
 
+#include "absl/log/log.h"  // IWYU pragma: keep
 #include "absl/strings/str_cat.h"
 #include "absl/strings/str_format.h"
 
@@ -42,6 +43,13 @@ class MatrixBase {
  protected:
   Layout layout_;
 };
+
+template <typename M, size_t R, size_t C>
+concept MatrixLike = requires(const M& r) {
+  { r.Rows } -> std::convertible_to<size_t>;
+  { r.Columns } -> std::convertible_to<size_t>;
+  { r.data(0, 0) } -> std::convertible_to<float>;
+} && M::Rows == R && M::Columns == C;
 
 namespace impl {
 
@@ -80,16 +88,95 @@ class InlineData {
   std::array<float, S> data_;
 };
 
-class MultiplicationResult {
+class OperationResult {
+ public:
+  virtual void Apply(const MatrixForModification& dest) const = 0;
+  virtual ~OperationResult() = default;
+};
+
+class MultiplicationResult : public OperationResult {
  public:
   MultiplicationResult(const MatrixBase& a, const MatrixBase& b)
       : a_(&a), b_(&b) {}
 
-  void Apply(const MatrixForModification& dest) const;
+  void Apply(const MatrixForModification& dest) const override;
 
  private:
   const MatrixBase* a_;
   const MatrixBase* b_;
+};
+
+template <typename A, typename B>
+concept CompatibleMatrices = (A::Rows == B::Rows && A::Columns == B::Columns);
+
+template <typename A, typename B>
+  requires CompatibleMatrices<A, B>
+class Addition final {
+ public:
+  constexpr static size_t Rows = A::Rows;
+  constexpr static size_t Columns = A::Columns;
+
+  Addition(const A& a, const B& b) : a_(a), b_(b) {}
+
+  float data(size_t row, size_t col) const {
+    return a_.data(row, col) + b_.data(row, col);
+  }
+
+ private:
+  const A& a_;
+  const B& b_;
+};
+
+template <typename A, typename B>
+  requires(A::Rows == B::Rows && A::Columns == B::Columns)
+class Substraction final {
+ public:
+  constexpr static size_t Rows = A::Rows;
+  constexpr static size_t Columns = A::Columns;
+
+  Substraction(const A& a, const B& b) : a_(a), b_(b) {}
+
+  float data(size_t row, size_t col) const {
+    return a_.data(row, col) - b_.data(row, col);
+  }
+
+ private:
+  const A& a_;
+  const B& b_;
+};
+
+template <typename M>
+class ScalarMul {
+ public:
+  constexpr static size_t Rows = M::Rows;
+  constexpr static size_t Columns = M::Columns;
+
+  ScalarMul(const M& m, float scalar) : m_(m), scalar_(scalar) {}
+
+  float data(size_t row, size_t col) const {
+    return m_.data(row, col) * scalar_;
+  }
+
+ private:
+  const M& m_;
+  float scalar_;
+};
+
+template <typename M>
+class ScalarDiv {
+ public:
+  constexpr static size_t Rows = M::Rows;
+  constexpr static size_t Columns = M::Columns;
+
+  ScalarDiv(const M& m, float scalar) : m_(m), scalar_(scalar) {}
+
+  float data(size_t row, size_t col) const {
+    return m_.data(row, col) / scalar_;
+  }
+
+ private:
+  const M& m_;
+  float scalar_;
 };
 
 template <size_t R, size_t C, typename L>
@@ -152,15 +239,13 @@ class Matrix final : public MatrixBase, private Base {
     const Matrix* matrix_;
   };
   using value_type = float;
+  static constexpr size_t Rows = R;
+  static constexpr size_t Columns = C;
   constexpr static bool writeable() { return Base::Writable; }
 
   Matrix() : MatrixBase(Lt{R, C}) {}
   explicit Matrix(std::span<const float> data)
       : MatrixBase(Lt{R, C}), Base(data.template first<C * R>()) {}
-  template <typename L, typename S>
-  Matrix(const Matrix<R, C, L, S>& other) : MatrixBase(Lt{R, C}) {
-    *this = other;
-  }
   template <bool W = Base::Writable>
     requires W
   Matrix(std::initializer_list<std::array<float, C>> init)
@@ -176,7 +261,12 @@ class Matrix final : public MatrixBase, private Base {
       : MatrixBase(Lt{R, C}), Base(data) {}
   template <bool W = Matrix::writeable()>
     requires W
-  Matrix(const impl::MultiplicationResult& result) : MatrixBase(Lt{R, C}) {
+  Matrix(const impl::OperationResult& result) : MatrixBase(Lt{R, C}) {
+    *this = result;
+  }
+  template <bool W = Matrix::writeable()>
+    requires W
+  Matrix(const MatrixLike<R, C> auto& result) : MatrixBase(Lt{R, C}) {
     *this = result;
   }
 
@@ -195,9 +285,18 @@ class Matrix final : public MatrixBase, private Base {
     return *this;
   }
 
+  Matrix& operator=(const MatrixLike<R, C> auto& other) {
+    for (size_t r = 0; r < R; ++r) {
+      for (size_t c = 0; c < C; ++c) {
+        data(r, c) = other.data(r, c);
+      }
+    }
+    return *this;
+  }
+
   template <bool W = writeable()>
     requires W
-  Matrix& operator=(const impl::MultiplicationResult& result) {
+  Matrix& operator=(const impl::OperationResult& result) {
     std::fill(this->data_.begin(), this->data_.end(), 0);
     result.Apply(MatrixForModification(this->data_, layout_));
     return *this;
@@ -255,12 +354,42 @@ class Matrix final : public MatrixBase, private Base {
     return true;
   }
 
-  template <typename L, typename S>
-  Matrix& operator+=(const Matrix<R, C, L, S>& other) {
+  template <bool W = writeable()>
+    requires W
+  Matrix& operator+=(const MatrixLike<R, C> auto& other) {
     for (size_t row = 0; row < R; ++row) {
       for (size_t column = 0; column < C; ++column) {
         data(row, column) += other.data(row, column);
       }
+    }
+    return *this;
+  }
+
+  template <bool W = writeable()>
+    requires W
+  Matrix& operator-=(const MatrixLike<R, C> auto& other) {
+    for (size_t row = 0; row < R; ++row) {
+      for (size_t column = 0; column < C; ++column) {
+        data(row, column) -= other.data(row, column);
+      }
+    }
+    return *this;
+  }
+
+  template <bool W = writeable()>
+    requires W
+  Matrix& operator*=(float other) {
+    for (float& v : this->data_) {
+      v *= other;
+    }
+    return *this;
+  }
+
+  template <bool W = writeable()>
+    requires W
+  Matrix& operator/=(float other) {
+    for (float& v : this->data_) {
+      v /= other;
     }
     return *this;
   }
@@ -306,6 +435,33 @@ template <size_t IR, size_t ICWR, size_t WC, typename ID, typename WD,
 auto operator*(const Matrix<IR, ICWR, ID, IS>& a,
                const Matrix<ICWR, WC, WD, WS>& b) {
   return impl::MultiplicationResult(a, b);
+}
+
+template <typename A, typename B>
+  requires impl::CompatibleMatrices<A, B>
+auto operator+(const A& a, const B& b) {
+  return impl::Addition(a, b);
+}
+
+template <typename A, typename B>
+  requires impl::CompatibleMatrices<A, B>
+auto operator-(const A& a, const B& b) {
+  return impl::Substraction(a, b);
+}
+
+template <typename M>
+auto operator*(const M& m, float scalar) {
+  return impl::ScalarMul(m, scalar);
+}
+
+template <typename M>
+auto operator*(float scalar, const M& m) {
+  return impl::ScalarMul(m, scalar);
+}
+
+template <typename M>
+auto operator/(const M& m, float scalar) {
+  return impl::ScalarDiv(m, scalar);
 }
 
 template <size_t R, size_t C, typename Layout, typename Col>

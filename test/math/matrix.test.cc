@@ -3,8 +3,6 @@
 #include <array>
 #include <cstdio>
 #include <iterator>
-#include <memory>
-#include <type_traits>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -15,82 +13,11 @@
 #include "absl/strings/str_cat.h"
 
 #include "gmock/gmock.h"
+#include "test/math/matrix-utils.h"
 #include "uchen/math/matrix_iterator.h"
 
 namespace uchen::math::testing {
 namespace {
-
-template <size_t R, size_t C, bool Dir = true,
-          typename L = std::conditional_t<Dir, RowLayout, ColumnLayout>>
-std::unique_ptr<Matrix<R, C, L, impl::InlineData<R * C>>> numbers(int start = 0,
-                                                                  int inc = 1) {
-  auto matrix = std::make_unique<Matrix<R, C, L, impl::InlineData<R * C>>>();
-  for (size_t r = 0; r < R; ++r) {
-    for (size_t c = 0; c < C; ++c) {
-      matrix->data(r, c) = (r * C + c) * inc + start;
-    }
-  }
-  return matrix;
-}
-
-template <size_t D, bool Dir,
-          typename L = std::conditional_t<Dir, RowLayout, ColumnLayout>>
-std::unique_ptr<Matrix<D, D, L, impl::InlineData<D * D>>> identity() {
-  auto matrix = std::make_unique<Matrix<D, D, L, impl::InlineData<D * D>>>();
-  for (size_t i = 0; i < D; ++i) {
-    matrix->data(i, i) = 1;
-  }
-  return matrix;
-}
-
-template <size_t Rows, size_t Cols>
-std::array<float, Rows * Cols> Pack(
-    std::initializer_list<std::array<float, Cols>> weights) {
-  std::array<float, Rows * Cols> packed;
-  auto it = packed.begin();
-  for (const auto& row : weights) {
-    std::copy(row.begin(), row.end(), it);
-    it += Cols;
-  }
-  return packed;
-}
-
-template <size_t Rows, size_t Cols>
-std::array<float, Rows*(Cols + 1)> Pack(
-    std::array<float, Rows> biases,
-    std::initializer_list<std::array<float, Cols>> weights) {
-  std::array<float, Rows*(Cols + 1)> packed;
-  std::copy(biases.begin(), biases.end(), packed.begin());
-  auto packed_weights = Pack<Rows, Cols>(weights);
-  std::copy(packed_weights.begin(), packed_weights.end(),
-            packed.begin() + Rows);
-  return packed;
-}
-
-template <size_t Rows, size_t Cols>
-std::array<float, Rows*(Cols)> PackT(
-    std::initializer_list<std::array<float, Cols>> weights) {
-  std::array<float, Rows*(Cols)> packed;
-  size_t col = 0;
-  for (const auto& weights_row : weights) {
-    for (size_t j = 0; j < weights_row.size(); j++) {
-      packed[j * Cols + col] = weights_row[j];
-    }
-    col += 1;
-  }
-  return packed;
-}
-
-template <typename... Args>
-auto JoinArrays(Args... args) {
-  std::array<float, (std::tuple_size_v<Args> + ...)> result;
-  auto it = result.begin();
-  for (const auto& a : {args...}) {
-    std::copy(a.begin(), a.end(), it);
-    it += a.size();
-  }
-  return result;
-}
 
 TEST(MatrixTest, Transpose) {
   RowMatrix<3, 2> m({1, 2, 3, 4, 5, 6});
@@ -121,18 +48,18 @@ TEST(MatrixMulTest, ColumnByColumnIdentity) {
   constexpr size_t Size = 200;
   auto matrix = numbers<Size, Size, false>();
   auto id = identity<Size, false>();
-  ColumnMatrix<Size, Size> result = *matrix * *id;
+  ColumnMatrix<Size, Size> result = matrix * id;
   // Check if the result is the same as the original matrix
-  EXPECT_EQ(result, *matrix);
+  EXPECT_EQ(result, matrix);
 }
 
 TEST(MatrixMulTest, RowByRowIdentity) {
   constexpr size_t Size = 200;
   auto matrix = numbers<Size, Size, true>();
   auto id = identity<Size, true>();
-  RowMatrix<Size, Size> result = *matrix * *id;
+  RowMatrix<Size, Size> result = matrix * id;
   // Check if the result is the same as the original matrix
-  EXPECT_EQ(result, *matrix);
+  EXPECT_EQ(result, matrix);
 }
 
 TEST(MatrixMulTest, FromAttentionTest) {
@@ -278,21 +205,21 @@ TEST(MatrixAddTest, Add) {
 }
 
 TEST(MatrixAddTest, AddTransposed) {
-  ColumnMatrix<10, 2> m1 = *numbers<10, 2>(0);
-  RowMatrix<10, 2> m2 = *numbers<10, 2>(20, -1);
+  ColumnMatrix<10, 2> m1 = numbers<10, 2>(0);
+  RowMatrix<10, 2> m2 = numbers<10, 2>(20, -1);
   m1 += m2;
   EXPECT_THAT(m1, ::testing::Each(20));
 }
 
 TEST(MatrixAddTest, AddToTransposed) {
-  RowMatrix<10, 2> m1 = *numbers<10, 2>(0);
-  ColumnMatrix<10, 2> m2 = *numbers<10, 2>(20, -1);
+  RowMatrix<10, 2> m1 = numbers<10, 2>(0);
+  ColumnMatrix<10, 2> m2 = numbers<10, 2>(20, -1);
   m1 += m2;
   EXPECT_THAT(m1, ::testing::Each(20));
 }
 
 TEST(MatrixTest, AssignTransposed) {
-  RowMatrix<4, 4> m1 = numbers<4, 4, true>()->transposed();
+  RowMatrix<4, 4> m1 = numbers<4, 4, true>().transposed();
   ColumnMatrix<4, 4> m2 = m1;
   EXPECT_THAT(m2, ::testing::ElementsAre(0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14,
                                          3, 7, 11, 15));
