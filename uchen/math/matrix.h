@@ -58,31 +58,28 @@ concept MatrixLikeWithSize = MatrixLike<M> && M::Rows == R && M::Columns == C;
 namespace impl {
 
 template <size_t S, bool W = false>
-class DataRef {
+class DataRef : public MatrixBase {
  public:
   static constexpr bool Writable = W;
 
   using Span =
       std::conditional_t<W, std::span<float, S>, std::span<const float, S>>;
 
-  explicit DataRef(Span data) : data_(data) {}
+  explicit DataRef(Layout layout, Span data)
+      : MatrixBase(layout), data_(data) {}
 
  protected:
   Span data_;
 };
 
 template <size_t S>
-class InlineData {
+class InlineData : public MatrixBase {
  public:
   static constexpr bool Writable = true;
 
-  InlineData() = default;
-  InlineData(std::initializer_list<float> init) : data_() {
-    std::copy(init.begin(), init.size() <= S ? init.end() : init.begin() + S,
-              data_.begin());
-  }
-  explicit InlineData(std::array<float, S> data) : data_(std::move(data)) {}
-  explicit InlineData(std::span<const float, S> data) {
+  InlineData(Layout layout) : MatrixBase(layout) {}
+  explicit InlineData(Layout layout, std::span<const float, S> data)
+      : MatrixBase(layout) {
     std::copy(data.begin(), data.end(), data_.begin());
   }
 
@@ -134,8 +131,7 @@ class ElementWiseOpAssign : public OperationResult {
 template <typename Op>
 class AnyOrderOp final : public OperationResult {
  public:
-  AnyOrderOp(const OperationResult& a, float arg2)
-      : a_(a), arg2_(arg2) {}
+  AnyOrderOp(const OperationResult& a, float arg2) : a_(a), arg2_(arg2) {}
 
   void Apply(const MatrixForModification& dest) const override {
     a_.Apply(dest);
@@ -224,7 +220,8 @@ constexpr std::array<float, R * C> FlattenInitializer(
 }  // namespace impl
 
 template <size_t R, size_t C, typename Lt, typename Base>
-class Matrix final : public MatrixBase, private Base {
+  requires std::is_base_of_v<MatrixBase, Base>
+class Matrix final : public Base {
  public:
   class Iterator {
    public:
@@ -253,35 +250,37 @@ class Matrix final : public MatrixBase, private Base {
     size_t pos_;
     const Matrix* matrix_;
   };
+
   using value_type = float;
   static constexpr size_t Rows = R;
   static constexpr size_t Columns = C;
   constexpr static bool writeable() { return Base::Writable; }
 
-  Matrix() : MatrixBase(Lt{R, C}) {}
+  template <bool W = Base::Writable>
+    requires W
+  Matrix() : Base(Lt{R, C}) {}
   explicit Matrix(std::span<const float> data)
-      : MatrixBase(Lt{R, C}), Base(data.template first<C * R>()) {}
+      : Base(Lt{R, C}, data.template first<C * R>()) {}
   template <bool W = Base::Writable>
     requires W
   Matrix(std::initializer_list<std::array<float, C>> init)
-      : MatrixBase(Lt{R, C}),
-        Base(impl::FlattenInitializer<R, C, Lt>(std::move(init))) {}
+      : Base(Lt{R, C}, impl::FlattenInitializer<R, C, Lt>(std::move(init))) {}
   template <bool W = writeable()>
     requires W
   explicit Matrix(std::span<float> span)
-      : MatrixBase(Lt{R, C}), Base(span.template first<C * R>()) {}
+      : Base(Lt{R, C}, span.template first<C * R>()) {}
   template <bool W = Matrix::writeable()>
     requires W
   explicit Matrix(const std::array<float, C * R>& data)
-      : MatrixBase(Lt{R, C}), Base(data) {}
+      : Base(Lt{R, C}, data) {}
   template <bool W = Matrix::writeable()>
     requires W
-  Matrix(const impl::OperationResult& result) : MatrixBase(Lt{R, C}) {
+  Matrix(const impl::OperationResult& result) : Base(Lt{R, C}) {
     *this = result;
   }
   template <bool W = Matrix::writeable()>
     requires W
-  Matrix(const MatrixLikeWithSize<R, C> auto& result) : MatrixBase(Lt{R, C}) {
+  Matrix(const MatrixLikeWithSize<R, C> auto& result) : Base(Lt{R, C}) {
     *this = result;
   }
 
@@ -313,18 +312,18 @@ class Matrix final : public MatrixBase, private Base {
     requires W
   Matrix& operator=(const impl::OperationResult& result) {
     std::fill(this->data_.begin(), this->data_.end(), 0);
-    result.Apply(MatrixForModification(this->data_, layout_));
+    result.Apply(MatrixForModification(this->data_, this->layout_));
     return *this;
   }
 
   float data(size_t row, size_t col) const {
-    return this->data_[layout_.FlatIndex(row, col)];
+    return this->data_[this->layout_.FlatIndex(row, col)];
   }
 
   template <bool W = Base::Writable>
     requires W
   float& data(size_t row, size_t col) {
-    return this->data_[layout_.FlatIndex(row, col)];
+    return this->data_[this->layout_.FlatIndex(row, col)];
   }
 
   Iterator begin() const { return Iterator(0, this); }
@@ -400,11 +399,11 @@ class Matrix final : public MatrixBase, private Base {
   std::span<const float, R * C> span() const { return this->data_; }
 
   details::MatrixIterator Row(size_t row) const override {
-    return layout_.RowIterator(this->data_, row);
+    return this->layout_.RowIterator(this->data_, row);
   }
 
   details::MatrixIterator Column(size_t column) const override {
-    return layout_.ColumnIterator(this->data_, column);
+    return this->layout_.ColumnIterator(this->data_, column);
   }
 
   template <typename Sink>
