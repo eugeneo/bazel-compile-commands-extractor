@@ -9,8 +9,8 @@
 #include "uchen/math/matrix_iterator.h"
 #include "uchen/math/matrix_layout.h"
 
-namespace uchen::math::impl {
-
+namespace uchen::math {
+namespace impl {
 namespace {
 
 template <typename It1, typename It2>
@@ -108,5 +108,22 @@ void MultiplicationResult::Apply(
     }
   }
 }
+}  // namespace impl
 
-}  // namespace uchen::math::impl
+impl::MultiplicationResult operator*(const MatrixBase& a, const MatrixBase& b) {
+  return impl::MultiplicationResult(a, b);
+}
+
+impl::MmulTimesScalar operator*(const impl::OperationResult& op, float m) {
+  return impl::MmulTimesScalar(op, m);
+}
+
+impl::MmulTimesScalar operator*(float m, const impl::OperationResult& op) {
+  return impl::MmulTimesScalar(op, m);
+}
+
+impl::MmulDivScalar operator/(const impl::OperationResult& op, float m) {
+  return impl::MmulDivScalar(op, m);
+}
+
+}  // namespace uchen::math

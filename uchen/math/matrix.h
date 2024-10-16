@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <functional>
 #include <initializer_list>
 #include <ostream>
 #include <span>
@@ -44,12 +45,15 @@ class MatrixBase {
   Layout layout_;
 };
 
-template <typename M, size_t R, size_t C>
+template <typename M>
 concept MatrixLike = requires(const M& r) {
   { r.Rows } -> std::convertible_to<size_t>;
   { r.Columns } -> std::convertible_to<size_t>;
   { r.data(0, 0) } -> std::convertible_to<float>;
-} && M::Rows == R && M::Columns == C;
+};
+
+template <typename M, size_t R, size_t C>
+concept MatrixLikeWithSize = MatrixLike<M> && M::Rows == R && M::Columns == C;
 
 namespace impl {
 
@@ -57,7 +61,6 @@ template <size_t S, bool W = false>
 class DataRef {
  public:
   static constexpr bool Writable = W;
-  static constexpr bool Continuos = true;
 
   using Span =
       std::conditional_t<W, std::span<float, S>, std::span<const float, S>>;
@@ -72,7 +75,6 @@ template <size_t S>
 class InlineData {
  public:
   static constexpr bool Writable = true;
-  static constexpr bool Continuos = true;
 
   InlineData() = default;
   InlineData(std::initializer_list<float> init) : data_() {
@@ -106,77 +108,90 @@ class MultiplicationResult : public OperationResult {
   const MatrixBase* b_;
 };
 
+template <MatrixLike B, typename Op>
+class ElementWiseOpAssign : public OperationResult {
+ public:
+  ElementWiseOpAssign(const OperationResult& a, const B& b) : a_(a), b_(b) {}
+
+  void Apply(const MatrixForModification& dest) const override {
+    a_.Apply(dest);
+    std::span data = dest.data();
+    Layout layout = dest.layout();
+    for (size_t r = 0; r < layout.rows(); ++r) {
+      for (size_t c = 0; c < layout.columns(); ++c) {
+        data[layout.FlatIndex(r, c)] =
+            op_(data[layout.FlatIndex(r, c)], b_.data(r, c));
+      }
+    }
+  }
+
+ private:
+  const OperationResult& a_;
+  const B& b_;
+  Op op_;
+};
+
+template <typename Op>
+class AnyOrderOp final : public OperationResult {
+ public:
+  AnyOrderOp(const OperationResult& a, float arg2)
+      : a_(a), arg2_(arg2) {}
+
+  void Apply(const MatrixForModification& dest) const override {
+    a_.Apply(dest);
+    std::span data = dest.data();
+    for (float& v : data) {
+      v = op_(v, arg2_);
+    }
+  }
+
+ private:
+  const OperationResult& a_;
+  float arg2_;
+  Op op_;
+};
+
+using MmulTimesScalar = AnyOrderOp<std::multiplies<void>>;
+using MmulDivScalar = AnyOrderOp<std::divides<void>>;
+
 template <typename A, typename B>
 concept CompatibleMatrices = (A::Rows == B::Rows && A::Columns == B::Columns);
 
-template <typename A, typename B>
+template <typename A, typename B, typename Op>
   requires CompatibleMatrices<A, B>
-class Addition final {
+class StructuredElementWise final {
  public:
   constexpr static size_t Rows = A::Rows;
   constexpr static size_t Columns = A::Columns;
 
-  Addition(const A& a, const B& b) : a_(a), b_(b) {}
+  StructuredElementWise(const A& a, const B& b) : a_(a), b_(b) {}
 
   float data(size_t row, size_t col) const {
-    return a_.data(row, col) + b_.data(row, col);
+    return op_(a_.data(row, col), b_.data(row, col));
   }
 
  private:
   const A& a_;
   const B& b_;
+  Op op_;
 };
 
-template <typename A, typename B>
-  requires(A::Rows == B::Rows && A::Columns == B::Columns)
-class Substraction final {
- public:
-  constexpr static size_t Rows = A::Rows;
-  constexpr static size_t Columns = A::Columns;
-
-  Substraction(const A& a, const B& b) : a_(a), b_(b) {}
-
-  float data(size_t row, size_t col) const {
-    return a_.data(row, col) - b_.data(row, col);
-  }
-
- private:
-  const A& a_;
-  const B& b_;
-};
-
-template <typename M>
-class ScalarMul {
+template <typename M, typename Op>
+class UnorderedElementWise {
  public:
   constexpr static size_t Rows = M::Rows;
   constexpr static size_t Columns = M::Columns;
 
-  ScalarMul(const M& m, float scalar) : m_(m), scalar_(scalar) {}
+  UnorderedElementWise(const M& m, float scalar) : m_(m), scalar_(scalar) {}
 
   float data(size_t row, size_t col) const {
-    return m_.data(row, col) * scalar_;
+    return op_(m_.data(row, col), scalar_);
   }
 
  private:
   const M& m_;
   float scalar_;
-};
-
-template <typename M>
-class ScalarDiv {
- public:
-  constexpr static size_t Rows = M::Rows;
-  constexpr static size_t Columns = M::Columns;
-
-  ScalarDiv(const M& m, float scalar) : m_(m), scalar_(scalar) {}
-
-  float data(size_t row, size_t col) const {
-    return m_.data(row, col) / scalar_;
-  }
-
- private:
-  const M& m_;
-  float scalar_;
+  Op op_;
 };
 
 template <size_t R, size_t C, typename L>
@@ -266,13 +281,13 @@ class Matrix final : public MatrixBase, private Base {
   }
   template <bool W = Matrix::writeable()>
     requires W
-  Matrix(const MatrixLike<R, C> auto& result) : MatrixBase(Lt{R, C}) {
+  Matrix(const MatrixLikeWithSize<R, C> auto& result) : MatrixBase(Lt{R, C}) {
     *this = result;
   }
 
   template <typename RL, typename B>
   Matrix& operator=(const Matrix<R, C, RL, B>& other) {
-    if constexpr (Base::Continuos && B::Continuos && Lt::template CanCopy<RL>) {
+    if constexpr (Lt::template CanCopy<RL>) {
       std::span other_store = other.span();
       std::copy(other_store.begin(), other_store.end(), this->data_.begin());
     } else {
@@ -285,7 +300,7 @@ class Matrix final : public MatrixBase, private Base {
     return *this;
   }
 
-  Matrix& operator=(const MatrixLike<R, C> auto& other) {
+  Matrix& operator=(const MatrixLikeWithSize<R, C> auto& other) {
     for (size_t r = 0; r < R; ++r) {
       for (size_t c = 0; c < C; ++c) {
         data(r, c) = other.data(r, c);
@@ -356,41 +371,29 @@ class Matrix final : public MatrixBase, private Base {
 
   template <bool W = writeable()>
     requires W
-  Matrix& operator+=(const MatrixLike<R, C> auto& other) {
-    for (size_t row = 0; row < R; ++row) {
-      for (size_t column = 0; column < C; ++column) {
-        data(row, column) += other.data(row, column);
-      }
-    }
+  Matrix& operator+=(const MatrixLikeWithSize<R, C> auto& other) {
+    *this = *this + other;
     return *this;
   }
 
   template <bool W = writeable()>
     requires W
-  Matrix& operator-=(const MatrixLike<R, C> auto& other) {
-    for (size_t row = 0; row < R; ++row) {
-      for (size_t column = 0; column < C; ++column) {
-        data(row, column) -= other.data(row, column);
-      }
-    }
+  Matrix& operator-=(const MatrixLikeWithSize<R, C> auto& other) {
+    *this = *this - other;
     return *this;
   }
 
   template <bool W = writeable()>
     requires W
-  Matrix& operator*=(float other) {
-    for (float& v : this->data_) {
-      v *= other;
-    }
+  Matrix& operator*=(float scalar) {
+    *this = *this * scalar;
     return *this;
   }
 
   template <bool W = writeable()>
     requires W
-  Matrix& operator/=(float other) {
-    for (float& v : this->data_) {
-      v /= other;
-    }
+  Matrix& operator/=(float scalar) {
+    *this = *this / scalar;
     return *this;
   }
 
@@ -425,44 +428,58 @@ class Matrix final : public MatrixBase, private Base {
 };
 
 template <size_t R, size_t C>
-using RowMatrix = Matrix<R, C, RowLayout, impl::InlineData<R * C>>;
+using RowMatrix = Matrix<R, C, RowMajor, impl::InlineData<R * C>>;
 
 template <size_t R, size_t C>
-using ColumnMatrix = Matrix<R, C, ColumnLayout, impl::InlineData<R * C>>;
+using ColumnMatrix = Matrix<R, C, ColumnMajor, impl::InlineData<R * C>>;
 
-template <size_t IR, size_t ICWR, size_t WC, typename ID, typename WD,
-          typename IS, typename WS>
-auto operator*(const Matrix<IR, ICWR, ID, IS>& a,
-               const Matrix<ICWR, WC, WD, WS>& b) {
-  return impl::MultiplicationResult(a, b);
-}
+impl::MultiplicationResult operator*(const MatrixBase& a, const MatrixBase& b);
 
 template <typename A, typename B>
   requires impl::CompatibleMatrices<A, B>
 auto operator+(const A& a, const B& b) {
-  return impl::Addition(a, b);
+  return impl::StructuredElementWise<A, B, std::plus<void>>(a, b);
 }
 
 template <typename A, typename B>
   requires impl::CompatibleMatrices<A, B>
 auto operator-(const A& a, const B& b) {
-  return impl::Substraction(a, b);
+  return impl::StructuredElementWise<A, B, std::minus<void>>(a, b);
 }
 
-template <typename M>
-auto operator*(const M& m, float scalar) {
-  return impl::ScalarMul(m, scalar);
+template <MatrixLike A>
+auto operator*(const A& m, float scalar) {
+  return impl::UnorderedElementWise<A, std::multiplies<void>>(m, scalar);
 }
 
-template <typename M>
-auto operator*(float scalar, const M& m) {
-  return impl::ScalarMul(m, scalar);
+template <MatrixLike A>
+auto operator*(float scalar, const A& m) {
+  return impl::UnorderedElementWise<A, std::multiplies<void>>(m, scalar);
 }
 
-template <typename M>
-auto operator/(const M& m, float scalar) {
-  return impl::ScalarDiv(m, scalar);
+template <MatrixLike A>
+auto operator/(const A& m, float scalar) {
+  return impl::UnorderedElementWise<A, std::divides<void>>(m, scalar);
 }
+
+template <MatrixLike B>
+auto operator+(const impl::OperationResult& op, const B& m) {
+  return impl::ElementWiseOpAssign<B, std::plus<void>>(op, m);
+}
+
+template <MatrixLike B>
+auto operator-(const impl::OperationResult& op, const B& m) {
+  return impl::ElementWiseOpAssign<B, std::minus<void>>(op, m);
+}
+
+template <MatrixLike B>
+auto operator+(const B& m, const impl::OperationResult& op) {
+  return impl::ElementWiseOpAssign<B, std::plus<void>>(op, m);
+}
+
+impl::MmulTimesScalar operator*(const impl::OperationResult& op, float m);
+impl::MmulTimesScalar operator*(float m, const impl::OperationResult& op);
+impl::MmulDivScalar operator/(const impl::OperationResult& op, float m);
 
 template <size_t R, size_t C, typename Layout, typename Col>
   requires std::is_convertible_v<Col, std::span<const float>>
@@ -479,18 +496,16 @@ auto AsMatrixView(std::array<float, L>& data) {
 
 template <size_t R, size_t C, typename Ar>
 auto AsRowMatrixView(Ar&& data) {
-  return AsMatrixView<R, C, RowLayout>(std::forward<Ar>(data));
+  return AsMatrixView<R, C, RowMajor>(std::forward<Ar>(data));
 }
 
 template <size_t R, size_t C, typename Ar>
 auto AsColumnMatrixView(Ar&& data) {
-  return AsMatrixView<R, C, ColumnLayout>(std::forward<Ar>(data));
+  return AsMatrixView<R, C, ColumnMajor>(std::forward<Ar>(data));
 }
-
 }  // namespace uchen::math
 
 namespace std {
-
 template <size_t R, size_t C, typename L, typename Base>
 std::ostream& operator<<(std::ostream& os,
                          const uchen::math::Matrix<R, C, L, Base>& m) {

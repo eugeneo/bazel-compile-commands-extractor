@@ -38,6 +38,27 @@ cc_binary(
 )
 
 cc_binary(
+    name = "matrix",
+    srcs = ["matrix.cc"],
+    deps = [
+        "//uchen:runtime",
+        "//uchen/text:attention",
+        "@abseil-cpp//absl/functional:any_invocable",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:check",
+        "@abseil-cpp//absl/log:initialize",
+        "@google_benchmark//:benchmark_main",
+    ],
+    copts = [
+        "-std=c++20",
+        "-march=native",
+        "-fno-exceptions",
+        "-fno-rtti",
+    ],
+)
+
+
+cc_binary(
     name = "matrixmul",
     srcs = ["matrixmul.cc"],
     deps = [

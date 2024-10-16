@@ -29,10 +29,9 @@ struct Linear {
         math::AsColumnMatrixView<Input::elements, 1>(inputs.data());
     math::Matrix a = math::AsColumnMatrixView<Outputs, Input::elements>(
         parameters.template starting<Outputs>());
-    *area = a * x;
-    *area += math::AsColumnMatrixView<Outputs, 1>(
+    math::Matrix b = math::AsColumnMatrixView<Outputs, 1>(
         std::span<const float>(parameters.data(), Outputs));
-
+    *area = a * x + b;
     return Vector<typename Input::value_type, Outputs>(area->span(), nullptr);
   }
 };

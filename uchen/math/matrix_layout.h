@@ -8,7 +8,7 @@
 
 namespace uchen::math {
 
-class ColumnLayout;
+class ColumnMajor;
 
 class Layout {
  public:
@@ -46,9 +46,9 @@ class Layout {
   size_t column_increment_;
 };
 
-class RowLayout final : public Layout {
+class RowMajor final : public Layout {
  public:
-  using Transposed = ColumnLayout;
+  using Transposed = ColumnMajor;
   static constexpr bool FastColumn = false;
   static constexpr bool FastRow = true;
   static constexpr bool ContinuosRow = true;
@@ -57,12 +57,12 @@ class RowLayout final : public Layout {
   template <typename L>
   static constexpr bool CanCopy = L::ContinuosRow;
 
-  RowLayout(size_t rows, size_t columns) : Layout(rows, columns, columns, 1) {}
+  RowMajor(size_t rows, size_t columns) : Layout(rows, columns, columns, 1) {}
 };
 
-class ColumnLayout final : public Layout {
+class ColumnMajor final : public Layout {
  public:
-  using Transposed = RowLayout;
+  using Transposed = RowMajor;
   static constexpr bool FastColumn = true;
   static constexpr bool FastRow = false;
   static constexpr bool ContinuosRow = false;
@@ -71,7 +71,7 @@ class ColumnLayout final : public Layout {
   template <typename L>
   static constexpr bool CanCopy = L::ContinuosColumn;
 
-  ColumnLayout(size_t rows, size_t columns) : Layout(rows, columns, 1, rows) {}
+  ColumnMajor(size_t rows, size_t columns) : Layout(rows, columns, 1, rows) {}
 };
 
 }  // namespace uchen::math

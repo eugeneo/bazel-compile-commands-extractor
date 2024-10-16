@@ -13,65 +13,100 @@
 namespace uchen::math::testing {
 namespace {
 
-TEST(MatrixAddTest, AddAssign) {
+TEST(MatrixArithmTest, AddAssign) {
   Matrix m1 = numbers<2, 3>();
   Matrix m3 = numbers<3, 2>();
   m1 += m3.transposed();
   EXPECT_THAT(m1, ::testing::ElementsAre(0, 3, 6, 4, 7, 10));
 }
 
-TEST(MatrixAddTest, Add) {
+TEST(MatrixArithmTest, Add) {
   Matrix m1 = numbers<2, 3>();
   Matrix m3 = numbers<3, 2>();
   RowMatrix<2, 3> matrix = m1 + m3.transposed();
   EXPECT_THAT(matrix, ::testing::ElementsAre(0, 3, 6, 4, 7, 10));
 }
 
-TEST(MatrixAddTest, Add4) {
+TEST(MatrixArithmTest, Add4) {
   Matrix m1 = numbers<2, 3, false>();
   Matrix m3 = numbers<3, 2, false>();
   ColumnMatrix<2, 3> matrix = m1 + m3.transposed() + m1 + m3.transposed();
   EXPECT_THAT(matrix, ::testing::ElementsAre(0, 6, 12, 8, 14, 20));
 }
 
-TEST(MatrixAddTest, AddAssign3) {
+TEST(MatrixArithmTest, AddAssign3) {
   Matrix m1 = numbers<2, 3, false>();
   Matrix m3 = numbers<3, 2, false>();
   m1 += m3.transposed() + m1 + m3.transposed();
   EXPECT_THAT(m1, ::testing::ElementsAre(0, 6, 12, 8, 14, 20));
 }
 
-TEST(MatrixAddTest, Brackets) {
+TEST(MatrixArithmTest, Brackets) {
   Matrix m1 = numbers<2, 3, false>();
   Matrix m3 = numbers<3, 2, false>();
   ColumnMatrix<2, 3> matrix = (m1 + m3.transposed()) + (m1 - m3.transposed());
   EXPECT_THAT(matrix, ::testing::ElementsAre(0, 2, 4, 6, 8, 10));
 }
 
-TEST(MatrixAddTest, SubAssign) {
+TEST(MatrixArithmTest, SubAssign) {
   Matrix m1 = numbers<2, 3, false>();
   Matrix m3 = numbers<3, 2, false>();
   m1 -= m1 - m3.transposed();
   EXPECT_EQ(m1, m3.transposed());
 }
 
-TEST(MatrixAddTest, ScalarMulAssign) {
+TEST(MatrixArithmTest, ScalarMulAssign) {
   Matrix m1 = numbers<2, 3, false>();
   m1 *= 5;
   EXPECT_THAT(m1, ::testing::ElementsAre(0, 5, 10, 15, 20, 25));
 }
 
-TEST(MatrixAddTest, Mul) {
+TEST(MatrixArithmTest, Mul) {
   Matrix m1 = numbers<2, 3, false>();
   Matrix m3 = numbers<3, 2, false>();
   ColumnMatrix<2, 3> matrix = 2 * (m1 - m3.transposed()) * 5;
   EXPECT_THAT(matrix, ::testing::ElementsAre(0, -10, -20, 20, 10, 0));
 }
 
-TEST(MatrixAddTest, DivAssign) {
+TEST(MatrixArithmTest, DivAssign) {
   Matrix m1 = numbers<2, 3, false>();
   m1 /= 2;
   EXPECT_THAT(m1, ::testing::ElementsAre(0, .5, 1, 1.5, 2, 2.5));
+}
+
+TEST(MatrixArithmTest, MultAdd) {
+  Matrix m1 = numbers<2, 2, false>();
+  Matrix m3 = numbers<2, 2, false>().transposed();
+  ColumnMatrix<2, 2> matrix = m1 * m3 + (m1 + m3);
+  EXPECT_THAT(matrix, ::testing::ElementsAre(1, 6, 6, 19));
+}
+
+TEST(MatrixArithmTest, MultSub) {
+  Matrix m1 = numbers<2, 2, false>();
+  Matrix m3 = numbers<2, 2, false>().transposed();
+  ColumnMatrix<2, 2> matrix = m1 * m3 - (m1 + m3);
+  EXPECT_THAT(matrix, ::testing::ElementsAre(1, 0, 0, 7));
+}
+
+TEST(MatrixArithmTest, MultMult) {
+  Matrix m1 = numbers<2, 2, false>();
+  Matrix m3 = numbers<2, 2, false>().transposed();
+  RowMatrix<2, 2> matrix = m1 * m3 * 2;
+  EXPECT_THAT(matrix, ::testing::ElementsAre(2, 6, 6, 26));
+}
+
+
+TEST(MatrixArithmTest, MultDiv) {
+  Matrix m1 = numbers<2, 2, false>();
+  Matrix m3 = numbers<2, 2, false>().transposed();
+  RowMatrix<2, 2> matrix = m1 * m3 / 2;
+  EXPECT_THAT(matrix, ::testing::ElementsAre(.5, 1.5, 1.5, 6.5));
+}
+
+TEST(MatrixArithmTest, DivAligned) {
+  Matrix m1 = numbers<2, 2, true>();
+  RowMatrix<2, 2> m = m1 / 2;
+  EXPECT_THAT(m, ::testing::ElementsAre(0, .5, 1, 1.5));
 }
 
 }  // namespace

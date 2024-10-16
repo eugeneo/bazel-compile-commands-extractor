@@ -7,8 +7,8 @@
 
 namespace uchen::math::testing {
 
-template <size_t R, size_t C, bool Dir = true,
-          typename L = std::conditional_t<Dir, RowLayout, ColumnLayout>>
+template <size_t R, size_t C, bool RM = true,
+          typename L = std::conditional_t<RM, RowMajor, ColumnMajor>>
 Matrix<R, C, L, impl::InlineData<R * C>> numbers(int start = 0, int inc = 1) {
   Matrix<R, C, L, impl::InlineData<R * C>> matrix;
   for (size_t r = 0; r < R; ++r) {
@@ -20,7 +20,7 @@ Matrix<R, C, L, impl::InlineData<R * C>> numbers(int start = 0, int inc = 1) {
 }
 
 template <size_t D, bool Dir,
-          typename L = std::conditional_t<Dir, RowLayout, ColumnLayout>>
+          typename L = std::conditional_t<Dir, RowMajor, ColumnMajor>>
 Matrix<D, D, L, impl::InlineData<D * D>> identity() {
   Matrix<D, D, L, impl::InlineData<D * D>> matrix;
   for (size_t i = 0; i < D; ++i) {
