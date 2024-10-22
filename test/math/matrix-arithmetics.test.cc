@@ -95,7 +95,6 @@ TEST(MatrixArithmTest, MultMult) {
   EXPECT_THAT(matrix, ::testing::ElementsAre(2, 6, 6, 26));
 }
 
-
 TEST(MatrixArithmTest, MultDiv) {
   Matrix m1 = numbers<2, 2, false>();
   Matrix m3 = numbers<2, 2, false>().transposed();

@@ -8,6 +8,8 @@
 
 namespace uchen::math {
 
+enum class MatrixOrder { RowMajor, ColumnMajor };
+
 class ColumnMajor;
 
 class Layout {
@@ -38,6 +40,12 @@ class Layout {
   }
 
   constexpr size_t row_increment() const { return row_increment_; }
+
+  bool compatible_with(Layout order) const {
+    return order == *this;
+  }
+
+  bool operator==(const Layout& other) const = default;
 
  protected:
   size_t rows_;

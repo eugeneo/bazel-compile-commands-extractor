@@ -3,6 +3,7 @@
 
 #include <compare>
 #include <cstddef>
+#include <iterator>
 
 namespace uchen::math::details {
 
@@ -10,9 +11,12 @@ class MatrixIterator final {
  public:
   using difference_type = std::ptrdiff_t;
   using value_type = const float;
+  using iterator_category = std::forward_iterator_tag;
 
   MatrixIterator(const float* data, std::ptrdiff_t stride)
-      : data_(data), stride_(stride) {}
+      : data_(data), stride_(stride) {
+    static_assert(std::forward_iterator<MatrixIterator>);
+  }
 
   MatrixIterator() = default;
   MatrixIterator(const MatrixIterator& iterator) = default;
@@ -74,6 +78,42 @@ MatrixIterator operator+(MatrixIterator it, std::ptrdiff_t dist);
 MatrixIterator operator+(std::ptrdiff_t dist, MatrixIterator it);
 MatrixIterator operator-(MatrixIterator it, std::ptrdiff_t dist);
 MatrixIterator operator-(std::ptrdiff_t dist, MatrixIterator it);
+
+template <typename M>
+class NewIterator {
+ public:
+  using difference_type = std::ptrdiff_t;
+  using value_type = const float;
+
+  explicit NewIterator() = default;
+
+  NewIterator(const M& m, size_t ind) : m_(m), ind_(ind) {}
+
+  const float operator*() const {
+    return m_.Get(ind_, (ind_ % M::Columns) * M::Rows + ind_ / M::Columns);
+  }
+
+  NewIterator& operator++() {
+    ++ind_;
+    return *this;
+  }
+
+  NewIterator operator++(int) {
+    NewIterator it = *this;
+    ++ind_;
+    return it;
+  }
+
+  std::strong_ordering operator<=>(const NewIterator& it) const {
+    return ind_ <=> it.ind_;
+  }
+
+  bool operator==(const NewIterator& it) const { return ind_ == it.ind_; }
+
+ private:
+  const M& m_;
+  size_t ind_;
+};
 
 }  // namespace uchen::math::details
 

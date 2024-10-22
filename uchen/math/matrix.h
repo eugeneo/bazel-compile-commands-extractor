@@ -1,14 +1,19 @@
 #ifndef UCHEN_MATH_MATRIX_H
 #define UCHEN_MATH_MATRIX_H
 
+#include <sys/types.h>
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <initializer_list>
+#include <optional>
 #include <ostream>
 #include <span>
 #include <type_traits>
+#include <utility>
 
 #include "absl/log/log.h"  // IWYU pragma: keep
 #include "absl/strings/str_cat.h"
@@ -35,11 +40,14 @@ class MatrixBase {
  public:
   explicit MatrixBase(Layout layout) : layout_(std::move(layout)) {}
   virtual ~MatrixBase() = default;
-  virtual details::MatrixIterator Column(size_t column) const = 0;
-  virtual details::MatrixIterator Row(size_t row) const = 0;
-  size_t Columns() const { return layout_.columns(); };
-  size_t Rows() const { return layout_.columns(); }
+  virtual details::MatrixIterator Column(uint32_t column) const = 0;
+  virtual details::MatrixIterator Row(uint32_t row) const = 0;
+  uint32_t Columns() const { return layout_.columns(); };
+  uint32_t Rows() const { return layout_.columns(); }
   Layout layout() const { return layout_; }
+  bool compatible_with(Layout layout) const {
+    return layout_.compatible_with(layout);
+  }
 
  protected:
   Layout layout_;
@@ -47,12 +55,12 @@ class MatrixBase {
 
 template <typename M>
 concept MatrixLike = requires(const M& r) {
-  { r.Rows } -> std::convertible_to<size_t>;
-  { r.Columns } -> std::convertible_to<size_t>;
-  { r.data(0, 0) } -> std::convertible_to<float>;
+  { r.Rows } -> std::convertible_to<uint32_t>;
+  { r.Columns } -> std::convertible_to<uint32_t>;
+  { r.Get(0, 0) } -> std::convertible_to<float>;
 };
 
-template <typename M, size_t R, size_t C>
+template <typename M, uint32_t R, uint32_t C>
 concept MatrixLikeWithSize = MatrixLike<M> && M::Rows == R && M::Columns == C;
 
 namespace impl {
@@ -105,6 +113,46 @@ class MultiplicationResult : public OperationResult {
   const MatrixBase* b_;
 };
 
+template <typename A, typename B>
+concept CompatibleMatrices = (A::Rows == B::Rows && A::Columns == B::Columns);
+
+template <typename M, typename Op>
+class ElementWiseXScalar {
+ public:
+  constexpr static size_t Rows = M::Rows;
+  constexpr static size_t Columns = M::Columns;
+
+  ElementWiseXScalar(const M& m, float scalar) : m_(m), arg_(scalar) {}
+
+  float Get(size_t row_major_index, size_t col_major_index) const {
+    return op_(m_.Get(row_major_index, col_major_index), arg_);
+  }
+
+ private:
+  const M& m_;
+  float arg_;
+  Op op_;
+};
+
+template <typename M, CompatibleMatrices<M> Arg, typename Op>
+class ElementWiseXMatrix {
+ public:
+  constexpr static size_t Rows = M::Rows;
+  constexpr static size_t Columns = M::Columns;
+
+  ElementWiseXMatrix(const M& m, const Arg& arg) : m_(m), arg_(arg) {}
+
+  float Get(size_t row_major_index, size_t col_major_index) const {
+    return op_(m_.Get(row_major_index, col_major_index),
+               arg_.Get(row_major_index, col_major_index));
+  }
+
+ private:
+  const M& m_;
+  const Arg& arg_;
+  Op op_;
+};
+
 template <MatrixLike B, typename Op>
 class ElementWiseOpAssign : public OperationResult {
  public:
@@ -114,10 +162,12 @@ class ElementWiseOpAssign : public OperationResult {
     a_.Apply(dest);
     std::span data = dest.data();
     Layout layout = dest.layout();
-    for (size_t r = 0; r < layout.rows(); ++r) {
-      for (size_t c = 0; c < layout.columns(); ++c) {
-        data[layout.FlatIndex(r, c)] =
-            op_(data[layout.FlatIndex(r, c)], b_.data(r, c));
+    size_t cols = layout.columns();
+    size_t rows = layout.rows();
+    for (size_t r = 0; r < rows; ++r) {
+      for (size_t c = 0; c < cols; ++c) {
+        data[layout.FlatIndex(r, c)] = op_(data[layout.FlatIndex(r, c)],
+                                           b_.Get(r * cols + c, c * rows + r));
       }
     }
   }
@@ -150,46 +200,6 @@ class AnyOrderOp final : public OperationResult {
 using MmulTimesScalar = AnyOrderOp<std::multiplies<void>>;
 using MmulDivScalar = AnyOrderOp<std::divides<void>>;
 
-template <typename A, typename B>
-concept CompatibleMatrices = (A::Rows == B::Rows && A::Columns == B::Columns);
-
-template <typename A, typename B, typename Op>
-  requires CompatibleMatrices<A, B>
-class StructuredElementWise final {
- public:
-  constexpr static size_t Rows = A::Rows;
-  constexpr static size_t Columns = A::Columns;
-
-  StructuredElementWise(const A& a, const B& b) : a_(a), b_(b) {}
-
-  float data(size_t row, size_t col) const {
-    return op_(a_.data(row, col), b_.data(row, col));
-  }
-
- private:
-  const A& a_;
-  const B& b_;
-  Op op_;
-};
-
-template <typename M, typename Op>
-class UnorderedElementWise {
- public:
-  constexpr static size_t Rows = M::Rows;
-  constexpr static size_t Columns = M::Columns;
-
-  UnorderedElementWise(const M& m, float scalar) : m_(m), scalar_(scalar) {}
-
-  float data(size_t row, size_t col) const {
-    return op_(m_.data(row, col), scalar_);
-  }
-
- private:
-  const M& m_;
-  float scalar_;
-  Op op_;
-};
-
 template <size_t R, size_t C, typename L>
 constexpr std::array<float, R * C> FlattenInitializer(
     std::initializer_list<std::array<float, C>> init) {
@@ -217,43 +227,70 @@ constexpr std::array<float, R * C> FlattenInitializer(
   return result;
 }
 
+template <typename T, size_t R, size_t C>
+struct LayoutFunctions;
+
+template <uint32_t R, uint32_t C>
+struct LayoutFunctions<RowMajor, R, C> {
+  float ColumnMajor(std::span<const float> data, size_t i) const {
+    return data[(i % R) * C + i / R];
+  }
+
+  float RowMajor(std::span<const float> data, size_t i) const {
+    return data[i];
+  }
+
+  void Fill(std::span<float> dest, const MatrixLikeWithSize<R, C> auto& src) {
+    for (uint32_t r = 0; r < R; ++r) {
+      for (uint32_t c = 0; c < C; ++c) {
+        size_t row_major_index = r * C + c;
+        size_t col_major_index = c * R + r;
+        dest[row_major_index] = src.Get(row_major_index, col_major_index);
+      }
+    }
+  }
+
+  float Get(std::span<const float> data, size_t row_major_index,
+            size_t /* col_major_index */) const {
+    return data[row_major_index];
+  }
+};
+
+template <size_t R, size_t C>
+struct LayoutFunctions<ColumnMajor, R, C> {
+  float ColumnMajor(std::span<const float> data, size_t i) const {
+    return data[i];
+  }
+
+  float RowMajor(std::span<const float> data, size_t i) const {
+    return data[(i % C) * R + i / C];
+  }
+
+  void Fill(std::span<float> dest, const MatrixLikeWithSize<R, C> auto& src) {
+    for (uint32_t c = 0; c < C; ++c) {
+      for (uint32_t r = 0; r < R; ++r) {
+        size_t row_major_index = r * C + c;
+        size_t col_major_index = c * R + r;
+        dest[col_major_index] = src.Get(row_major_index, col_major_index);
+      }
+    }
+  }
+
+  float Get(std::span<const float> data, size_t /* row_major_index */,
+            size_t col_major_index) const {
+    return data[col_major_index];
+  }
+};
+
 }  // namespace impl
 
-template <size_t R, size_t C, typename Lt, typename Base>
+template <uint32_t R, uint32_t C, typename Lt, typename Base>
   requires std::is_base_of_v<MatrixBase, Base>
 class Matrix final : public Base {
  public:
-  class Iterator {
-   public:
-    using difference_type = std::ptrdiff_t;
-    using value_type = int;
-
-    explicit Iterator(size_t pos, const Matrix* matrix)
-        : pos_(pos), matrix_(matrix) {}
-
-    bool operator==(const Iterator& it) const { return it.pos_ == pos_; }
-
-    Iterator& operator++() {
-      pos_ += 1;
-      return *this;
-    }
-
-    Iterator operator++(int) {
-      Iterator res = &this;
-      pos_ += 1;
-      return this;
-    }
-
-    float operator*() const { return matrix_->data(pos_ / C, pos_ % C); }
-
-   private:
-    size_t pos_;
-    const Matrix* matrix_;
-  };
-
   using value_type = float;
-  static constexpr size_t Rows = R;
-  static constexpr size_t Columns = C;
+  static constexpr uint32_t Rows = R;
+  static constexpr uint32_t Columns = C;
   constexpr static bool writeable() { return Base::Writable; }
 
   template <bool W = Base::Writable>
@@ -284,26 +321,19 @@ class Matrix final : public Base {
     *this = result;
   }
 
-  template <typename RL, typename B>
-  Matrix& operator=(const Matrix<R, C, RL, B>& other) {
-    if constexpr (Lt::template CanCopy<RL>) {
-      std::span other_store = other.span();
-      std::copy(other_store.begin(), other_store.end(), this->data_.begin());
-    } else {
-      for (size_t r = 0; r < R; ++r) {
-        for (size_t c = 0; c < C; ++c) {
-          data(r, c) = other.data(r, c);
-        }
-      }
-    }
-    return *this;
+  float Get(size_t row_major_index, size_t col_major_index) const {
+    return lt_fns_.Get(this->data_, row_major_index, col_major_index);
   }
 
+  template <bool W = writeable()>
+    requires W
   Matrix& operator=(const MatrixLikeWithSize<R, C> auto& other) {
-    for (size_t r = 0; r < R; ++r) {
-      for (size_t c = 0; c < C; ++c) {
-        data(r, c) = other.data(r, c);
-      }
+    auto fast_copy_span = fast_copy(other);
+    if (fast_copy_span.has_value()) {
+      std::span other_store = *fast_copy_span;
+      std::copy(other_store.begin(), other_store.end(), this->data_.begin());
+    } else {
+      lt_fns_.Fill(this->data_, other);
     }
     return *this;
   }
@@ -326,9 +356,9 @@ class Matrix final : public Base {
     return this->data_[this->layout_.FlatIndex(row, col)];
   }
 
-  Iterator begin() const { return Iterator(0, this); }
+  auto begin() const { return details::NewIterator(*this, 0); }
 
-  Iterator end() const { return Iterator(R * C, this); }
+  auto end() const { return details::NewIterator(*this, R * C); }
 
   Matrix<C, R, typename Lt::Transposed, impl::DataRef<C * R, false>>
   transposed() const {
@@ -398,20 +428,22 @@ class Matrix final : public Base {
 
   std::span<const float, R * C> span() const { return this->data_; }
 
-  details::MatrixIterator Row(size_t row) const override {
+  float operator[](size_t i) const { return this->data_[i]; }
+
+  details::MatrixIterator Row(uint32_t row) const override {
     return this->layout_.RowIterator(this->data_, row);
   }
 
-  details::MatrixIterator Column(size_t column) const override {
+  details::MatrixIterator Column(uint32_t column) const override {
     return this->layout_.ColumnIterator(this->data_, column);
   }
 
   template <typename Sink>
   friend void AbslStringify(Sink& sink, const Matrix& p) {
     absl::Format(&sink, "[%ld, %ld]{", R, C);
-    for (size_t r = 0; r < std::min(R, 3ul); ++r) {
+    for (uint32_t r = 0; r < std::min(R, 3u); ++r) {
       absl::Format(&sink, " {");
-      for (size_t c = 0; c < std::min(C, 3ul); ++c) {
+      for (uint32_t c = 0; c < std::min(C, 3u); ++c) {
         absl::Format(&sink, "%s%g", c == 0 ? "" : ", ", p.data(r, c));
       }
       if (C > 3) {
@@ -424,6 +456,24 @@ class Matrix final : public Base {
     }
     absl::Format(&sink, " }");
   }
+
+ private:
+  std::optional<std::span<float, R * C>> fast_copy(
+      const MatrixLikeWithSize<R, C> auto& other) {
+    return std::nullopt;
+  }
+
+  template <typename RL, typename B>
+  std::optional<std::span<const float, R * C>> fast_copy(
+      const Matrix<R, C, RL, B>& other) {
+    if constexpr (std::is_same_v<Lt, RL>) {
+      return other.span();
+    } else {
+      return std::nullopt;
+    }
+  }
+
+  impl::LayoutFunctions<Lt, R, C> lt_fns_;
 };
 
 template <size_t R, size_t C>
@@ -434,31 +484,29 @@ using ColumnMatrix = Matrix<R, C, ColumnMajor, impl::InlineData<R * C>>;
 
 impl::MultiplicationResult operator*(const MatrixBase& a, const MatrixBase& b);
 
-template <typename A, typename B>
-  requires impl::CompatibleMatrices<A, B>
+template <typename A, impl::CompatibleMatrices<A> B>
 auto operator+(const A& a, const B& b) {
-  return impl::StructuredElementWise<A, B, std::plus<void>>(a, b);
+  return impl::ElementWiseXMatrix<A, B, std::plus<void>>(a, b);
 }
 
-template <typename A, typename B>
-  requires impl::CompatibleMatrices<A, B>
+template <typename A, impl::CompatibleMatrices<A> B>
 auto operator-(const A& a, const B& b) {
-  return impl::StructuredElementWise<A, B, std::minus<void>>(a, b);
+  return impl::ElementWiseXMatrix<A, B, std::minus<void>>(a, b);
 }
 
 template <MatrixLike A>
 auto operator*(const A& m, float scalar) {
-  return impl::UnorderedElementWise<A, std::multiplies<void>>(m, scalar);
+  return impl::ElementWiseXScalar<A, std::multiplies<void>>(m, scalar);
 }
 
 template <MatrixLike A>
 auto operator*(float scalar, const A& m) {
-  return impl::UnorderedElementWise<A, std::multiplies<void>>(m, scalar);
+  return impl::ElementWiseXScalar<A, std::multiplies<void>>(m, scalar);
 }
 
 template <MatrixLike A>
 auto operator/(const A& m, float scalar) {
-  return impl::UnorderedElementWise<A, std::divides<void>>(m, scalar);
+  return impl::ElementWiseXScalar<A, std::divides<void>>(m, scalar);
 }
 
 template <MatrixLike B>
@@ -505,7 +553,8 @@ auto AsColumnMatrixView(Ar&& data) {
 }  // namespace uchen::math
 
 namespace std {
-template <size_t R, size_t C, typename L, typename Base>
+
+template <uint32_t R, uint32_t C, typename L, typename Base>
 std::ostream& operator<<(std::ostream& os,
                          const uchen::math::Matrix<R, C, L, Base>& m) {
   os << absl::StrCat(m);

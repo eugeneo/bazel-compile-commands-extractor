@@ -2,7 +2,6 @@
 
 #include <array>
 #include <cstdio>
-#include <iterator>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -63,7 +62,6 @@ TEST(MatrixMulTest, RowByRowIdentity) {
 }
 
 TEST(MatrixMulTest, FromAttentionTest) {
-  static_assert(std::random_access_iterator<details::MatrixIterator>, "Error");
   RowMatrix<3, 2> keys({1, 2, 3, 4, 5, 6});
   RowMatrix<3, 2> queries({7, 8, 9, 10, 11, 12});
   RowMatrix<2, 2> attention = keys.transposed() * queries;
