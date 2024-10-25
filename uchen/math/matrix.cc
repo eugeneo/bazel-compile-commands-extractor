@@ -89,7 +89,9 @@ void MultiplicationResult::Apply(
     for (size_t column = 0; column < l.columns(); ++column) {
       auto b_col = b_->Column(column);
       for (size_t s = 0; s < a_->Columns(); ++s) {
-        fmadd(layout, column, data, a_->Column(s).ptr(), *b_col++);
+        float f = *b_col;
+        b_col++;
+        fmadd(layout, column, data, a_->Column(s).ptr(), f);
       }
     }
   } else if (layout.row_increment() == 1) {

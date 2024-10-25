@@ -48,6 +48,7 @@ class MatrixBase {
   bool compatible_with(Layout layout) const {
     return layout_.compatible_with(layout);
   }
+  virtual float data(uint32_t row, uint32_t column) const = 0;
 
  protected:
   Layout layout_;
@@ -227,7 +228,7 @@ constexpr std::array<float, R * C> FlattenInitializer(
   return result;
 }
 
-template <typename T, size_t R, size_t C>
+template <typename T, uint32_t R, uint32_t C>
 struct LayoutFunctions;
 
 template <uint32_t R, uint32_t C>
@@ -256,7 +257,7 @@ struct LayoutFunctions<RowMajor, R, C> {
   }
 };
 
-template <size_t R, size_t C>
+template <uint32_t R, uint32_t C>
 struct LayoutFunctions<ColumnMajor, R, C> {
   float ColumnMajor(std::span<const float> data, size_t i) const {
     return data[i];
@@ -346,13 +347,13 @@ class Matrix final : public Base {
     return *this;
   }
 
-  float data(size_t row, size_t col) const {
+  float data(uint32_t row, uint32_t col) const override {
     return this->data_[this->layout_.FlatIndex(row, col)];
   }
 
   template <bool W = Base::Writable>
     requires W
-  float& data(size_t row, size_t col) {
+  float& data(uint32_t row, uint32_t col) {
     return this->data_[this->layout_.FlatIndex(row, col)];
   }
 

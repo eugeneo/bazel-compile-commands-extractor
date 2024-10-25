@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <span>
 #include <type_traits>
@@ -20,7 +21,7 @@ namespace uchen {
 namespace text {
 namespace impl {
 
-template <size_t R, size_t C, typename D1, typename D2, typename S1,
+template <uint32_t R, uint32_t C, typename D1, typename D2, typename S1,
           typename S2>
   requires S2::Writable
 void Softmax(const math::Matrix<R, C, D1, S1>& input,

@@ -76,29 +76,29 @@ TEST(MatrixArithmTest, DivAssign) {
 
 TEST(MatrixArithmTest, MultAdd) {
   Matrix m1 = numbers<2, 2, false>();
-  Matrix m3 = numbers<2, 2, false>().transposed();
-  ColumnMatrix<2, 2> matrix = m1 * m3 + (m1 + m3);
+  Matrix m3 = numbers<2, 2, false>();
+  ColumnMatrix<2, 2> matrix = m1 * m3.transposed() + (m1 + m3.transposed());
   EXPECT_THAT(matrix, ::testing::ElementsAre(1, 6, 6, 19));
 }
 
 TEST(MatrixArithmTest, MultSub) {
   Matrix m1 = numbers<2, 2, false>();
-  Matrix m3 = numbers<2, 2, false>().transposed();
-  ColumnMatrix<2, 2> matrix = m1 * m3 - (m1 + m3);
+  Matrix m3 = numbers<2, 2, false>();
+  ColumnMatrix<2, 2> matrix = m1 * m3.transposed() - (m1 + m3.transposed());
   EXPECT_THAT(matrix, ::testing::ElementsAre(1, 0, 0, 7));
 }
 
 TEST(MatrixArithmTest, MultMult) {
   Matrix m1 = numbers<2, 2, false>();
-  Matrix m3 = numbers<2, 2, false>().transposed();
-  RowMatrix<2, 2> matrix = m1 * m3 * 2;
+  Matrix m3 = numbers<2, 2, false>();
+  RowMatrix<2, 2> matrix = m1 * m3.transposed() * 2;
   EXPECT_THAT(matrix, ::testing::ElementsAre(2, 6, 6, 26));
 }
 
 TEST(MatrixArithmTest, MultDiv) {
   Matrix m1 = numbers<2, 2, false>();
-  Matrix m3 = numbers<2, 2, false>().transposed();
-  RowMatrix<2, 2> matrix = m1 * m3 / 2;
+  Matrix m3 = numbers<2, 2, false>();
+  RowMatrix<2, 2> matrix = m1 * m3.transposed() / 2;
   EXPECT_THAT(matrix, ::testing::ElementsAre(.5, 1.5, 1.5, 6.5));
 }
 
