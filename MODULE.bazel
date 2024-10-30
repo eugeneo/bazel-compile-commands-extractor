@@ -15,7 +15,7 @@ bazel_dep(name = "google_benchmark", version = "1.8.3")
 git_override(
     module_name = "google_benchmark",
     remote = "https://github.com/google/benchmark.git",
-    commit = "761305ec3b33abf30e08d50eb829e19a802581cc",
+    commit = "d99cdd7356de97b3056684d6b511189778d8a247",
 )
 
 # Dev dependencies
