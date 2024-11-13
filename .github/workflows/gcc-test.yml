@@ -1,0 +1,72 @@
+name: GCC
+
+on:
+  pull_request:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  gcc12-tests:
+    name: 12 Tests
+    runs-on: ubuntu-latest
+    container: gcc:12.4.0
+
+    steps:
+    - uses: actions/checkout@v4
+    - name: Install Bazelisk
+      run: |
+        apt update && apt upgrade -y && apt install curl -y && \
+        curl -sSfL https://github.com/bazelbuild/bazelisk/releases/download/v1.23.0/bazelisk-linux-amd64 -o /usr/local/bin/bazel && \
+        echo "0fe572d6550898756ac1fa7f71d0a0d39532cf4cd9f74564697af1a088d8e292  /usr/local/bin/bazel" | sha256sum -c - && \
+        chmod +x /usr/local/bin/bazel
+    - name: Build
+      run: bazel test //test/...
+
+  setup-gcc13:
+    name: 13 Setup
+    runs-on: ubuntu-latest
+    container: gcc:13.3.0
+
+    steps:
+    - name: Install Bazelisk
+      run: |
+        apt update && apt upgrade -y && apt install curl -y && \
+        curl -sSfL https://github.com/bazelbuild/bazelisk/releases/download/v1.23.0/bazelisk-linux-amd64 -o /usr/local/bin/bazel && \
+        echo "0fe572d6550898756ac1fa7f71d0a0d39532cf4cd9f74564697af1a088d8e292  /usr/local/bin/bazel" | sha256sum -c - && \
+        chmod +x /usr/local/bin/bazel
+
+  gcc13-tests:
+    name: 13 Tests
+    runs-on: ubuntu-latest
+    needs: setup-gcc13
+
+    steps:
+    - uses: actions/checkout@v4
+    - name: Build
+      run: bazel test //test/...
+
+  gcc13-asan-tests:
+    name: 13 ASAN Tests
+    runs-on: ubuntu-latest
+    needs: setup-gcc13
+
+    steps:
+    - uses: actions/checkout@v4
+    - name: Build
+      run: bazel test --config=asan //test/...
+
+  gcc14-tests:
+    name: 14 Tests
+    runs-on: ubuntu-latest
+    container: gcc:14.2.0
+
+    steps:
+    - uses: actions/checkout@v4
+    - name: Install Bazelisk
+      run: |
+        apt update && apt upgrade -y && apt install curl -y && \
+        curl -sSfL https://github.com/bazelbuild/bazelisk/releases/download/v1.23.0/bazelisk-linux-amd64 -o /usr/local/bin/bazel && \
+        echo "0fe572d6550898756ac1fa7f71d0a0d39532cf4cd9f74564697af1a088d8e292  /usr/local/bin/bazel" | sha256sum -c - && \
+        chmod +x /usr/local/bin/bazel
+    - name: Build
+      run: bazel test //test/...
