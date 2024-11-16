@@ -85,19 +85,21 @@ class FlatStore final : public Store,
                         public std::enable_shared_from_this<FlatStore<Model>> {
  public:
   FlatStore() = default;
-  FlatStore(const float init) : FlatStore() {
-    std::fill(data_.begin(), data_.end(), init);
-  }
-  FlatStore(std::initializer_list<const float> init)
-      : FlatStore(init.begin(), init.end()) {
-    std::copy(std::make_move_iterator(init.begin()),
-              std::make_move_iterator(init.end()), data_.begin());
+  FlatStore(const float init) { std::fill(data_.begin(), data_.end(), init); }
+  FlatStore(std::initializer_list<const float> init) {
+    data_.fill(0.f);
+    for (size_t i = 0; i < std::min(init.size(), Model::all_parameters_count());
+         ++i) {
+      data_[i] = init.begin()[i];
+    }
   }
   FlatStore(std::span<const float> init)
-      : FlatStore(init.begin(), init.end()) {}
-  FlatStore(std::forward_iterator auto begin, std::forward_iterator auto end)
-      : FlatStore() {
-    std::copy(begin, end, data_.begin());
+      : FlatStore(init.begin(),
+                  std::min(init.end(),
+                           init.begin() + Model::all_parameters_count())) {}
+  FlatStore(std::forward_iterator auto begin, std::forward_iterator auto end) {
+    data_.fill(0.f);
+    std::copy(begin, end, data_.data());
   }
 
   virtual std::pair<std::span<const float>, std::shared_ptr<memory::Deletable>>
