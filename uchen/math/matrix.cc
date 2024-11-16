@@ -63,8 +63,8 @@ float DotProduct(details::MatrixIterator row, details::MatrixIterator col,
   }
 }
 
-void fmadd(const Layout& layout, const size_t column, float* __restrict__ data,
-           const float* __restrict__ acol, const float m) {
+void fmadd(const Layout& layout, const size_t column, float* data,
+           const float* acol, const float m) {
   size_t row = layout.rows();
   // while (row > 16) {
   //   const size_t r = layout.rows() - row;
@@ -83,7 +83,7 @@ void fmadd(const Layout& layout, const size_t column, float* __restrict__ data,
 void MultiplicationResult::Apply(
     const MatrixForModification& destination) const {
   const Layout layout = destination.layout();
-  float* __restrict__ data = destination.data().data();
+  float* data = destination.data().data();
   if (a_->Columns() > 1 && a_->layout().row_increment() == 1) {
     Layout l = destination.layout();
     for (size_t column = 0; column < l.columns(); ++column) {

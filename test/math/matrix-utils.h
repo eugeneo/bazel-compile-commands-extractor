@@ -23,6 +23,8 @@ template <size_t D, bool Dir,
           typename L = std::conditional_t<Dir, RowMajor, ColumnMajor>>
 Matrix<D, D, L, impl::InlineData<D * D>> identity() {
   Matrix<D, D, L, impl::InlineData<D * D>> matrix;
+  std::span<float> data = matrix.span();
+  std::fill(data.begin(), data.end(), 0.f);
   for (size_t i = 0; i < D; ++i) {
     matrix.data(i, i) = 1;
   }

@@ -1,9 +1,11 @@
-build --define=grpc_no_xds=true
 build --enable_runfiles
 
 startup --windows_enable_symlinks
 
 common --enable_platform_specific_config
+
+build:windows_opt --compilation_mode=opt
+build:windows_dbg --compilation_mode=dbg
 
 build:windows --cxxopt='/std:c++20'
 build:linux   --cxxopt=-std=c++20 --cxxopt=-Wall --cxxopt=-Werror --cxxopt=-fno-exceptions

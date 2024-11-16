@@ -205,7 +205,7 @@ template <size_t R, size_t C, typename L>
 constexpr std::array<float, R * C> FlattenInitializer(
     std::initializer_list<std::array<float, C>> init) {
   std::array<float, R * C> result;
-  std::fill(result.begin(), result.end(), 0);
+  std::fill(result.begin(), result.end(), 0.f);
   if constexpr (L::ContinuosRow) {
     size_t r = 0;
     for (const std::array<float, C>& row : init) {
@@ -342,7 +342,7 @@ class Matrix final : public Base {
   template <bool W = writeable()>
     requires W
   Matrix& operator=(const impl::OperationResult& result) {
-    std::fill(this->data_.begin(), this->data_.end(), 0);
+    std::fill(this->data_.begin(), this->data_.end(), 0.f);
     result.Apply(MatrixForModification(this->data_, this->layout_));
     return *this;
   }
@@ -378,7 +378,7 @@ class Matrix final : public Base {
 
   template <typename L, typename T>
   bool operator==(const Matrix<R, C, L, T>& another) const {
-    const float* __restrict__ p = this->data_.data();
+    const float* p = this->data_.data();
     if constexpr (Lt::FastRow) {
       for (size_t r = 0; r < R; ++r) {
         for (size_t c = 0; c < C; ++c) {
@@ -428,6 +428,7 @@ class Matrix final : public Base {
   }
 
   std::span<const float, R * C> span() const { return this->data_; }
+  std::span<float, R * C> span() { return this->data_; }
 
   float operator[](size_t i) const { return this->data_[i]; }
 

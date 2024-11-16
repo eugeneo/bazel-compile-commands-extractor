@@ -1,8 +1,6 @@
 #ifndef UCHEN_TEXT_ATTENTION_H
 #define UCHEN_TEXT_ATTENTION_H
 
-#include <strings.h>
-
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>

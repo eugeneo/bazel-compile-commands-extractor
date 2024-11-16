@@ -37,7 +37,7 @@ struct TestInput {
 
   std::optional<Vector<float, 1>> Next() {
     if (--ind > 0) {
-      return std::make_optional<Vector<float, 1>>(ind);
+      return std::make_optional<Vector<float, 1>>(static_cast<float>(ind));
     }
     return std::nullopt;
   }

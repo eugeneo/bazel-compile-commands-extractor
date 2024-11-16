@@ -51,16 +51,17 @@ class LayerIndexes {
     if (index >= indexes_.back()) {
       return Model::kLayers;
     }
-    auto start = indexes_.begin(), end = indexes_.end();
+    size_t start = 0;
+    size_t end = indexes_.size() - 1;
     while (end - start > 1) {
-      auto mid = std::midpoint(start, end);
-      if (index >= *mid) {
+      size_t mid = std::midpoint(start, end);
+      if (index >= indexes_[mid]) {
         start = mid;
-      } else if (index < *mid) {
+      } else if (index < indexes_[mid]) {
         end = mid;
       }
     }
-    return start - indexes_.begin();
+    return start;
   }
 
  private:
@@ -198,7 +199,7 @@ class ModelParametersIterator {
 
  private:
   const ModelParameters<Model>* parameters_;
-  ssize_t index_;
+  size_t index_;
 };
 
 template <typename Model>
@@ -245,7 +246,9 @@ class Parameters {
              std::span<const float, 0> /* nothing */) {}
   Parameters(std::span<const float> data,
              std::shared_ptr<const memory::Deletable> data_ref = nullptr)
-      : data_(data), ref_(std::move(data_ref)) {}
+      : data_(data.template first<Size>()), ref_(std::move(data_ref)) {
+    DCHECK_GE(data.size(), Size);
+  }
   Parameters(const Parameters& other) : data_(other.data_), ref_(other.ref_) {}
 
   constexpr size_t size() const { return Len; }

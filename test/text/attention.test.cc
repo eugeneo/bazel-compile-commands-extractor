@@ -103,9 +103,11 @@ TEST(AttentionTest, DISABLED_StacksOnEmbeddings) {
 
 TEST(AttentionLayerContextTest, ValuesCalculation) {
   impl::AttentionLayerContext<3, 2> context;
-  std::array parameters = JoinArrays(PackT<2, 2>({{.8, .9}, {1.1, 1.2}}),
-                                     PackT<2, 2>({{2, 4}, {6, 8}}),
-                                     PackT<2, 2>({{.5, .6}, {1.5, 1.6}}));
+  std::array parameters = JoinArrays(
+      PackT<2, 2>({{.8, .9}, {1.1, 1.2}}), PackT<2, 2>({{2, 4}, {6, 8}}),
+      PackT<2, 2>({{.5, .6}, {1.5, 1.6}}), std::array<float, 4>{0},
+      std::array<float, 4>{0}, std::array<float, 4>{0},
+      std::array<float, 4>{0});
   std::array input = Pack<3, 2>({{.1, .2}, {1.3, 1.4}, {.5, .6}});
   Vector result = context.Calculate({input, nullptr}, {parameters, nullptr});
   EXPECT_THAT(context.keys(), ::testing::ElementsAre(.3, .33, 2.58, 2.85,
