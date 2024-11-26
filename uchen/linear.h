@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 
+#include <array>
 #include <memory>
 
 #include "model.h"
@@ -22,17 +23,17 @@ struct Linear {
   Vector<typename Input::value_type, Outputs> operator()(
       const input_t& inputs,
       const Parameters<(Input::elements + 1) * Outputs>& parameters,
-      memory::LayerContext<math::ColumnMatrix<Outputs, 1>>* context) const {
+      memory::LayerContext<std::array<float, Outputs>>* context) const {
     DCHECK_NE(context, nullptr);
-    math::ColumnMatrix<Outputs, 1>* area = context->GetScratchArea();
-    math::Matrix x =
-        math::AsColumnMatrixView<Input::elements, 1>(inputs.data());
-    math::Matrix a = math::AsColumnMatrixView<Outputs, Input::elements>(
+    std::array<float, Outputs>* area = context->GetScratchArea();
+    math::Matrix x = math::AsColumnMajorView<Input::elements>(inputs.data());
+    math::Matrix a = math::AsColumnMajorView<Outputs, Input::elements>(
         parameters.template starting<Outputs>());
-    math::Matrix b = math::AsColumnMatrixView<Outputs, 1>(
+    math::Matrix b = math::AsColumnMajorView<Outputs>(
         std::span<const float>(parameters.data(), Outputs));
-    *area = a * x + b;
-    return Vector<typename Input::value_type, Outputs>(area->span(), nullptr);
+    math::Matrix y = math::AsColumnMajorView<Outputs>(std::span<float>(*area));
+    y = a * x + b;
+    return Vector<typename Input::value_type, Outputs>(*area, nullptr);
   }
 };
 
@@ -61,7 +62,7 @@ template <typename Input, size_t Outputs>
 struct LayerTraits<Linear<Input, Outputs>, Input>
     : public LayerTraitFields<Vector<typename Input::value_type, Outputs>,
                               (Input::elements + 1) * Outputs,
-                              math::ColumnMatrix<Outputs, 1>> {};
+                              std::array<float, Outputs>> {};
 
 }  // namespace uchen
 

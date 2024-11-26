@@ -2,8 +2,8 @@
 #define UCHEN_BACKPROP_H_
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
-#include <memory>
 #include <span>
 #include <type_traits>
 #include <utility>
@@ -40,15 +40,18 @@ Vector<float, I::elements> ComputeGradients(
   // Biases
   std::copy(output_gradients.begin(), output_gradients.end(),
             parameter_gradients.begin());
-  math::Matrix og = math::AsColumnMatrixView<1, O>(output_gradients.data());
-  math::Matrix pars = math::AsColumnMatrixView<O, I::elements>(
-      std::span(parameters).subspan(O));
-  math::Matrix x = math::AsColumnMatrixView<1, I::elements>(input);
-  math::AsColumnMatrixView<O, I::elements>(parameter_gradients.subspan(O)) =
+  math::Matrix og = math::AsColumnMajorView<1, O>(output_gradients.data());
+  math::Matrix pars =
+      math::AsColumnMajorView<O, I::elements>(std::span(parameters).subspan(O));
+  math::Matrix x = math::AsColumnMajorView<1, I::elements>(input);
+  auto input_grads =
+      memory::DeletableAnything<std::array<float, I::elements>>::NewInstance();
+
+  math::AsColumnMajorView<1, I::elements>(input_grads->get()) = og * pars;
+  math::AsColumnMajorView<O, I::elements>(parameter_gradients.subspan(O)) =
       og.transposed() * x;
-  auto input_grads = std::make_unique<
-      memory::DeletableAnything<math::ColumnMatrix<1, I::elements>>>(og * pars);
-  std::span s = input_grads->get().span();
+
+  std::span s = input_grads->get();
   return Vector<float, I::elements>(s, std::move(input_grads));
 }
 

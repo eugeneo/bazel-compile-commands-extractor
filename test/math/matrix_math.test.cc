@@ -1,0 +1,60 @@
+#include <cstdint>
+
+#include <gmock/gmock.h>
+#include <gtest/gtest.h>
+
+#include "absl/log/globals.h"
+#include "absl/log/initialize.h"
+
+#include "gmock/gmock.h"
+#include "uchen/math/matrix.h"
+
+namespace uchen::math::testing {
+namespace {
+
+TEST(MatrixMathTest, Add) {
+  RowMajorMatrix<3, 2> a = MakeMatrix<3, 2>(+[](size_t c) { return 1.f; });
+  auto b = MakeMatrix<3, 2>(+[](uint32_t r, uint32_t c) { return r * 2 + c; });
+  RowMajorMatrix<3, 2> c = a + b;
+  EXPECT_THAT(c, ::testing::ElementsAre(1, 2, 3, 4, 5, 6));
+}
+
+TEST(MatrixMathTest, Multiply) {
+  Matrix a = MakeMatrix<3, 2>(+[](size_t c) -> float { return c + 1; });
+  Matrix b = MakeMatrix<2, 2>(+[](uint32_t r, uint32_t c) {
+    return static_cast<float>(r == c) * 0.1f;
+  });
+  RowMajorMatrix<3, 2> c = a * b;
+  EXPECT_THAT(c, ::testing::ElementsAre(.1, .2, .3, .4, .5, .6));
+}
+
+TEST(MatrixMathTest, Linear) {
+  Matrix x = MakeMatrix<1, 3>(+[](size_t c) -> float { return c + 1; });
+  Matrix w = MakeMatrix<3, 2>(+[](size_t i) -> float { return i * 0.1f; });
+  Matrix b = MakeMatrix<1, 2>(+[](size_t i) -> float { return 2 - i; });
+  RowMajorMatrix<1, 2> y = x * w + b;
+  EXPECT_THAT(y, ::testing::ElementsAre(1.6 + 2, 2.2 + 1));
+}
+
+TEST(MatrixMathTest, ColumnMajorMultiply) {
+  ColumnMajorMatrix<2, 2> a =
+      MakeMatrix<2, 2>(+[](size_t c) { return (c + 1.f) / 10.f; });
+  EXPECT_EQ(a.GetRowMajor(1), .2f);
+  EXPECT_THAT(a, ::testing::ElementsAre(.1f, .2f, .3f, .4f));
+  ColumnMajorMatrix<2, 2> b =
+      MakeMatrix<2, 2>(+[](size_t c) { return (c + 5.f) / 10.f; });
+  ColumnMajorMatrix<2, 2> c = a * b;
+  EXPECT_THAT(c, ::testing::ElementsAre(
+                     ::testing::FloatEq(.19f), ::testing::FloatEq(.22f),
+                     ::testing::FloatEq(.43f), ::testing::FloatEq(.5f)));
+}
+
+}  // namespace
+}  // namespace uchen::math::testing
+
+int main() {
+  absl::InitializeLog();
+  absl::SetStderrThreshold(absl::LogSeverity::kInfo);
+  ::testing::InitGoogleTest();
+  return RUN_ALL_TESTS();
+}

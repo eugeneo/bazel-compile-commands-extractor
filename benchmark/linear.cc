@@ -19,8 +19,6 @@ BM_Linear<8, 1000000>     680755 ns       673311 ns         1064
 
 #include <cstddef>
 #include <iterator>
-#include <memory>
-#include <type_traits>
 #include <vector>
 
 #include <benchmark/benchmark.h>
@@ -30,7 +28,6 @@ BM_Linear<8, 1000000>     680755 ns       673311 ns         1064
 
 #include "uchen/layer_traits.h"
 #include "uchen/layers.h"
-#include "uchen/math/matrix.h"
 #include "uchen/model.h"
 #include "uchen/parameters.h"
 

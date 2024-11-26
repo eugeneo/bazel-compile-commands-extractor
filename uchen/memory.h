@@ -28,6 +28,10 @@ class DeletableAnything : public Deletable {
   V& operator->() { return v_; }
   V& get() { return v_; }
 
+  static std::unique_ptr<DeletableAnything> NewInstance() {
+    return std::make_unique<DeletableAnything>();
+  }
+
  private:
   V v_;
 };

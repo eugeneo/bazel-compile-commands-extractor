@@ -1,11 +1,11 @@
 #ifndef UCHEN_TRAINING_MODEL_GRADIENTS_H
 #define UCHEN_TRAINING_MODEL_GRADIENTS_H
 
+#include <array>
 #include <utility>
 
 #include "absl/functional/any_invocable.h"
 
-#include "uchen/math/matrix.h"
 #include "uchen/parameters.h"
 #include "uchen/training/backprop.h"
 #include "uchen/training/parameter_gradients.h"
@@ -21,8 +21,8 @@ struct Materializer<Vector<V, E>> {
     return Vector<V, E>(store->data());
   }
 
-  static Vector<float, E> materialize(math::ColumnMatrix<E, 1>* store) {
-    return Vector<float, E>(store->span(), nullptr);
+  static Vector<float, E> materialize(std::array<float, E>* store) {
+    return Vector<float, E>(*store, nullptr);
   }
 };
 

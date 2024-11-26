@@ -15,7 +15,6 @@
 #include "gtest/gtest.h"
 #include "test/test_lib.h"
 #include "uchen/linear.h"
-#include "uchen/math/matrix.h"
 #include "uchen/model.h"
 #include "uchen/parameters.h"
 #include "uchen/softmax.h"
@@ -29,8 +28,8 @@ TEST(LayersTest, LinearThreeInputsOneOutput) {
   Linear<Vector<float, 3>, 1> model;
   std::array<float, 4> data = {4, -1, 2, -3};
   Parameters<4> params(data);
-  math::ColumnMatrix<1, 1> m;
-  internal::InferenceLayerContext<math::ColumnMatrix<1, 1>> ctx(&m);
+  std::array<float, 1> m;
+  internal::InferenceLayerContext ctx(&m);
   EXPECT_THAT(model({1, -2, 3}, params, &ctx),
               ::testing::ElementsAre(-1 - 4 - 9 + 4));
 }
@@ -38,8 +37,8 @@ TEST(LayersTest, LinearThreeInputsOneOutput) {
 TEST(LayersTest, LinearTwoInputsThreeOutputs) {
   Linear<Vector<float, 2>, 3> model;
   std::array<float, 9> parameters = {-3, -6, 9, -1, -4, 7, 2, 5, -8};
-  math::ColumnMatrix<3, 1> m;
-  internal::InferenceLayerContext<math::ColumnMatrix<3, 1>> ctx(&m);
+  std::array<float, 3> m;
+  internal::InferenceLayerContext ctx(&m);
   EXPECT_THAT(model({1, -2}, Parameters<9>(parameters), &ctx),
               ::testing::ElementsAre(-1 - 4 - 3, -4 - 10 - 6, 7 + 16 + 9));
 }
