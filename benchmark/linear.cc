@@ -17,6 +17,7 @@ BM_Linear<8, 1000000>     680755 ns       673311 ns         1064
 
 #include "uchen/linear.h"
 
+#include <array>
 #include <cstddef>
 #include <iterator>
 #include <vector>
@@ -38,9 +39,8 @@ static uchen::ModelParameters<M>* params;
 
 template <size_t Is, size_t Os, typename D = float>
 static void BM_Linear(benchmark::State& state) {
-  auto ar = std::make_unique<uchen::math::ColumnMatrix<Os, 1>>();
-  uchen::internal::InferenceLayerContext<uchen::math::ColumnMatrix<Os, 1>> ctx(
-      ar.get());
+  auto ar = std::make_unique<std::array<float, Os>>();
+  uchen::internal::InferenceLayerContext ctx(ar.get());
   uchen::Linear<uchen::Vector<D, Is>, Os> layer;
   uchen::Vector<D, Is> input;
   constexpr size_t C =

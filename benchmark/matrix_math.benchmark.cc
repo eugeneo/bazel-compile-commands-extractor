@@ -38,6 +38,42 @@ void BM_Matrix(benchmark::State& state) {
   }
 }
 
+/*
+GCC:
+BM_OptimalMul            1461973 ns      1580574 ns          444
+Clang:
+BM_OptimalMul            1593357 ns      1770386 ns          385
+*/
+void BM_OptimalMul(benchmark::State& state) {
+  constexpr size_t N = 256;
+  RowMajorMatrix<N, N> a =
+      MakeMatrix<N, N>([&](size_t i) { return static_cast<float>(i); });
+  ColumnMajorMatrix<N, N> b = MakeMatrix<N, N>(
+      [&](size_t r, size_t c) { return static_cast<float>(r == c); });
+  for (auto _ : state) {
+    RowMajorMatrix<N, N> c = a * b;
+    benchmark::DoNotOptimize(c.GetRowMajor(20));
+  }
+}
+
+/*
+GCC:
+BM_OptimalMulToColumn    1433332 ns      1549899 ns          448
+Clang:
+BM_OptimalMulToColumn    1601125 ns      1779030 ns          386
+*/
+void BM_OptimalMulToColumn(benchmark::State& state) {
+  constexpr size_t N = 256;
+  RowMajorMatrix<N, N> a =
+      MakeMatrix<N, N>([&](size_t i) { return static_cast<float>(i); });
+  ColumnMajorMatrix<N, N> b = MakeMatrix<N, N>(
+      [&](size_t r, size_t c) { return static_cast<float>(r == c); });
+  for (auto _ : state) {
+    ColumnMajorMatrix<N, N> c = a * b;
+    benchmark::DoNotOptimize(c.GetRowMajor(20));
+  }
+}
+
 //
 // clang
 // ----------------------------------------------------------
@@ -57,6 +93,8 @@ void BM_Matrix(benchmark::State& state) {
 
 BENCHMARK(BM_SpeedOfLight);
 BENCHMARK(BM_Matrix);
+BENCHMARK(BM_OptimalMul);
+BENCHMARK(BM_OptimalMulToColumn);
 
 }  // namespace
 }  // namespace uchen::math

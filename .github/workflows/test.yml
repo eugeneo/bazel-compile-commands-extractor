@@ -69,12 +69,13 @@ jobs:
     - name: Run tests
       run: bazel test --cxxopt="-Wall" --cxxopt="-Werror" //test/...
 
-  windows-tests:
-    name: Windows VC2022
-    runs-on: windows-latest
+  # Disabled until HWY issue is resolved
+  # windows-tests:
+  #   name: Windows VC2022
+  #   runs-on: windows-latest
 
-    steps:
-    - uses: actions/checkout@v4
-    - name: Run tests
-      run: bazel test --cxxopt="/WX" //test/...
+  #   steps:
+  #   - uses: actions/checkout@v4
+  #   - name: Run tests
+  #     run: bazel test --cxxopt="/WX" //test/...
 

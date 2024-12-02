@@ -8,9 +8,21 @@ cc_library(
         "matrix.h",
         "matrix_math.h",
     ],
-    visibility = ["//visibility:public"],
     deps = [
+        ":primitives",
         "@abseil-cpp//absl/log:log",
         "@abseil-cpp//absl/strings:str_format",
+    ],
+)
+
+cc_library(
+    name = "primitives",
+    srcs = ["primitives.cc"],
+    hdrs = ["primitives.h"],
+    deps = [
+        "@abseil-cpp//absl/log:check",
+        "@abseil-cpp//absl/log:log",
+        "@highway//:dot",
+        "@highway//:hwy",
     ],
 )

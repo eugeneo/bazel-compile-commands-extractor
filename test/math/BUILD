@@ -21,3 +21,16 @@ cc_test(
         "@googletest//:gtest",
     ],
 )
+
+cc_test(
+    name = "primitives_test",
+    size = "small",
+    srcs = ["primitives.test.cc"],
+    deps = [
+        "//uchen/math:matrix",
+        "//uchen/math:primitives",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest",
+    ],
+)

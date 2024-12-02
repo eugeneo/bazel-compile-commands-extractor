@@ -1,6 +1,7 @@
-#ifndef UCHEN_MATH_CORE_H
-#define UCHEN_MATH_CORE_H
+#ifndef UCHEN_MATH_MATRIX_H
+#define UCHEN_MATH_MATRIX_H
 
+#include <sys/stat.h>
 #include <sys/types.h>
 
 #include <algorithm>
@@ -19,11 +20,23 @@
 #include "absl/strings/str_format.h"
 
 #include "uchen/math/concepts.h"
+#include "uchen/math/primitives.h"
 
 namespace uchen::math {
 
-template <typename M>
+enum class MatrixTag {
+  kRowMajor,
+  kColumnMajor,
+};
+
+template <MatrixTag Tag, typename M>
 class MatrixIterator {
+ private:
+  using Deref =
+      std::conditional_t<Tag == MatrixTag::kRowMajor,
+                         decltype(std::declval<M>().GetRowMajor(0)),
+                         decltype(std::declval<M>().GetColumnMajor(0))>;
+
  public:
   using difference_type = std::ptrdiff_t;
   using value_type = float;
@@ -73,24 +86,17 @@ class MatrixIterator {
     return copy;
   }
 
-  float operator*() const { return matrix_->GetRowMajor(index_); }
-
-  template <typename Mat = M>
-    requires(requires(Mat m) {
-      { m.GetRowMajor(0) } -> std::assignable_from<float>;
-    })
-  float& operator*() {
-    return matrix_->GetRowMajor(index_);
+  Deref operator*() const {
+    if constexpr (Tag == MatrixTag::kRowMajor) {
+      return matrix_->GetRowMajor(index_);
+    } else {
+      return matrix_->GetColumnMajor(index_);
+    }
   }
 
  private:
   M* matrix_;
   size_t index_;
-};
-
-enum class MatrixTag {
-  kRowMajor,
-  kColumnMajor,
 };
 
 template <uint32_t R, uint32_t C, MatrixTag Tag, Indexable Store>
@@ -101,6 +107,7 @@ class Matrix {
   static constexpr uint32_t Columns = C;
   static constexpr bool RowWise = Tag != MatrixTag::kColumnMajor;
   static constexpr bool ColumnWise = Tag != MatrixTag::kRowMajor;
+  using StoreType = Store;
 
   using value_type = float;
 
@@ -112,72 +119,56 @@ class Matrix {
 
   template <MatrixTag T, Indexable S>
   constexpr Matrix(const Matrix<R, C, T, S>& other) {
-    std::copy(other.begin(), other.end(), begin());
+    CopyMatrix(other);
   }
 
   constexpr Matrix(const std::invocable<Matrix&> auto& fn) {
     std::invoke(fn, *this);
   }
 
-  auto begin() const {
-    if constexpr (kNativeIterator) {
-      return store_.begin();
-    } else {
-      return MatrixIterator(this, 0);
-    }
+  auto begin() const { return begin_iterator<MatrixTag::kRowMajor>(this); }
+
+  auto begin() { return begin_iterator<MatrixTag::kRowMajor>(this); }
+
+  auto begin_across() const {
+    return begin_iterator<MatrixTag::kColumnMajor>(this);
   }
 
-  auto begin() {
-    if constexpr (kNativeIterator) {
-      return store_.begin();
-    } else {
-      return MatrixIterator(this, 0);
-    }
+  auto begin_across() { return begin_iterator<MatrixTag::kColumnMajor>(this); }
+
+  auto end() const { return end_iterator<MatrixTag::kRowMajor>(this); }
+
+  auto end() { return end_iterator<MatrixTag::kRowMajor>(this); }
+
+  auto end_across() const {
+    return end_iterator<MatrixTag::kColumnMajor>(this);
   }
 
-  auto end() const {
-    if constexpr (kNativeIterator) {
-      return store_.end();
-    } else {
-      return MatrixIterator(this, R * C);
-    }
-  }
-
-  auto end() {
-    if constexpr (kNativeIterator) {
-      return store_.end();
-    } else {
-      return MatrixIterator(this, R * C);
-    }
-  }
+  auto end_across() { return end_iterator<MatrixTag::kColumnMajor>(this); }
 
   float GetRowMajor(size_t index) const {
-    if constexpr (Tag != MatrixTag::kColumnMajor) {
-      return store_[index];
-    } else {
-      size_t r = index / C;
-      size_t c = index % C;
-      return store_[r + c * R];
-    }
+    return store_[RowMajorIndexToNative(index)];
   }
 
-  template <typename Func = Store>
-    requires(requires(Func f) {
-      { f[0] } -> std::assignable_from<float>;
-    })
+  template <typename M = Matrix>
+    requires(Writable<typename M::StoreType>)
   float& GetRowMajor(size_t index) {
-    if constexpr (Tag != MatrixTag::kColumnMajor) {
-      return store_[index];
-    } else {
-      size_t r = index / C;
-      size_t c = index % C;
-      return store_[r + c * R];
-    }
+    return store_[RowMajorIndexToNative(index)];
+  }
+
+  float GetColumnMajor(size_t index) const {
+    return store_[ColumnMajorIndexToNative(index)];
+  }
+
+  template <typename M = Matrix>
+    requires(Writable<typename M::StoreType>)
+  float& GetColumnMajor(size_t index) {
+    return store_[ColumnMajorIndexToNative(index)];
   }
 
   template <MatrixTag T, Indexable S>
   Matrix& operator=(const Matrix<R, C, T, S>& other) {
-    std::copy(other.begin(), other.end(), begin());
+    CopyMatrix(other);
     return *this;
   }
 
@@ -216,6 +207,11 @@ class Matrix {
     return *this;
   }
 
+  template <MatrixTag T, Indexable S>
+  bool operator==(const Matrix<R, C, T, S>& other) const {
+    return std::equal(begin(), end(), other.begin());
+  }
+
   auto transposed() {
     constexpr MatrixTag T = Tag == MatrixTag::kRowMajor
                                 ? MatrixTag::kColumnMajor
@@ -229,34 +225,80 @@ class Matrix {
     }
   }
 
+  const Store& store() const { return store_; }
+  Store& store() { return store_; }
+
  private:
-  static constexpr size_t kNativeIterator =
+  static constexpr bool kNativeIterator =
       (Iterable<Store> && Tag == MatrixTag::kRowMajor) || (R == 1 || C == 1);
+
+  static constexpr size_t RowMajorIndexToNative(size_t index) {
+    return Tag == MatrixTag::kRowMajor ? index : index / C + index % C * R;
+  }
+
+  static constexpr size_t ColumnMajorIndexToNative(size_t index) {
+    return Tag == MatrixTag::kColumnMajor ? index : index / R + index % R * C;
+  }
+
+  template <MatrixTag T>
+  static auto begin_iterator(auto* matrix) {
+    if constexpr (Iterable<Store> && T == Tag) {
+      return matrix->store_.begin();
+    } else {
+      return MatrixIterator<T, std::remove_pointer_t<decltype(matrix)>>(matrix,
+                                                                        0);
+    }
+  }
+
+  template <MatrixTag T>
+  static auto end_iterator(auto* matrix) {
+    if constexpr (Iterable<Store> && T == Tag) {
+      return matrix->store_.end();
+    } else {
+      return MatrixIterator<T, std::remove_pointer_t<decltype(matrix)>>(matrix,
+                                                                        R * C);
+    }
+  }
+
+  template <MatrixTag T, Indexable S>
+  void CopyMatrix(const Matrix<R, C, T, S>& other) {
+    if constexpr (T == MatrixTag::kColumnMajor &&
+                  Tag == MatrixTag::kColumnMajor) {
+      std::copy(other.begin_across(), other.end_across(), begin_across());
+    } else {
+      std::copy(other.begin(), other.end(), begin());
+    }
+  }
 
   Store store_;
 };
 
 namespace details {
 
-template <size_t C, std::invocable<uint32_t, uint32_t> Fn>
+template <size_t C, std::invocable<uint32_t, uint32_t> Fn, MatrixTag Tag>
 class TwoArgIndexable {
  public:
   constexpr TwoArgIndexable(Fn&& fn) : fn_(std::forward<Fn>(fn)) {}
 
   float operator[](size_t i) const {
-    return std::invoke(fn_, static_cast<uint32_t>(i / C),
-                       static_cast<uint32_t>(i % C));
+    return std::invoke(fn_, Row(i), Column(i));
   }
   template <typename Func = Fn>
     requires(requires(Func f) {
       { std::invoke(f, 0, 0) } -> std::assignable_from<float>;
     })
   float& operator[](size_t i) {
-    return std::invoke(fn_, static_cast<uint32_t>(i / C),
-                       static_cast<uint32_t>(i % C));
+    return std::invoke(fn_, Row(i), Column(i));
   }
 
  private:
+  static constexpr uint32_t Row(size_t i) {
+    return static_cast<uint32_t>(Tag == MatrixTag::kRowMajor ? i / C : i % C);
+  }
+  static constexpr uint32_t Column(size_t i) {
+    return static_cast<uint32_t>(Tag == MatrixTag::kRowMajor ? i % C : i / C);
+  }
+
   Fn fn_;
 };
 
@@ -303,6 +345,45 @@ class Multiplication {
   const Matrix<RC, C, T2, S2>& b_;
 };
 
+template <uint32_t R, uint32_t RC, uint32_t C,
+          std::convertible_to<std::span<const float>> S1,
+          std::convertible_to<std::span<const float>> S2>
+class Multiplication<R, RC, C, MatrixTag::kRowMajor, S1,
+                     MatrixTag::kColumnMajor, S2> {
+ public:
+  Multiplication(const Matrix<R, RC, MatrixTag::kRowMajor, S1>* a,
+                 const Matrix<RC, C, MatrixTag::kColumnMajor, S2>* b)
+      : a_(*a), b_(*b) {}
+
+  template <typename S>
+  void operator()(Matrix<R, C, MatrixTag::kRowMajor, S>& result) const {
+    std::span<const float> a = a_.store();
+    std::span<const float> b = b_.store();
+    for (size_t row = 0; row < R; ++row) {
+      for (size_t column = 0; column < C; ++column) {
+        result.GetRowMajor(row * C + column) =
+            DotProduct(a.subspan(row * RC, RC), b.subspan(column * RC, RC));
+      }
+    }
+  }
+
+  template <typename S>
+  void operator()(Matrix<R, C, MatrixTag::kColumnMajor, S>& result) const {
+    std::span<const float> a = a_.store();
+    std::span<const float> b = b_.store();
+    for (size_t column = 0; column < C; ++column) {
+      for (size_t row = 0; row < R; ++row) {
+        result.GetColumnMajor(column * R + row) =
+            DotProduct(a.subspan(row * RC, RC), b.subspan(column * RC, RC));
+      }
+    }
+  }
+
+ private:
+  const Matrix<R, RC, MatrixTag::kRowMajor, S1>& a_;
+  const Matrix<RC, C, MatrixTag::kColumnMajor, S2>& b_;
+};
+
 }  // namespace details
 
 template <uint32_t R, uint32_t C>
@@ -321,8 +402,8 @@ auto MakeMatrix(Indexable auto&& fn) {
 template <uint32_t R, uint32_t C, MatrixTag Tag = MatrixTag::kRowMajor>
 auto MakeMatrix(std::invocable<uint32_t, uint32_t> auto&& fn) {
   using F = std::remove_cvref_t<decltype(fn)>;
-  return Matrix<R, C, Tag, details::TwoArgIndexable<C, F>>(
-      details::TwoArgIndexable<C, F>(std::forward<F>(fn)));
+  return Matrix<R, C, Tag, details::TwoArgIndexable<C, F, Tag>>(
+      details::TwoArgIndexable<C, F, Tag>(std::forward<F>(fn)));
 }
 
 template <uint32_t R, uint32_t C, MatrixTag Tag = MatrixTag::kRowMajor>
@@ -349,6 +430,25 @@ template <uint32_t R, uint32_t C = 1>
 Matrix<R, C, MatrixTag::kColumnMajor, std::span<const float>> AsColumnMajorView(
     std::span<const float> data) {
   return Matrix<R, C, MatrixTag::kColumnMajor, std::span<const float>>(data);
+}
+
+template <uint32_t R, uint32_t C = 1>
+Matrix<R, C, MatrixTag::kRowMajor, std::span<float>> AsRowMajorView(
+    std::array<float, R * C>& data) {
+  return Matrix<R, C, MatrixTag::kRowMajor, std::span<float>>(
+      std::span<float>(data));
+}
+
+template <uint32_t R, uint32_t C = 1>
+Matrix<R, C, MatrixTag::kRowMajor, std::span<float>> AsRowMajorView(
+    std::span<float> data) {
+  return Matrix<R, C, MatrixTag::kRowMajor, std::span<float>>(data);
+}
+
+template <uint32_t R, uint32_t C = 1>
+Matrix<R, C, MatrixTag::kRowMajor, std::span<const float>> AsRowMajorView(
+    std::span<const float> data) {
+  return Matrix<R, C, MatrixTag::kRowMajor, std::span<const float>>(data);
 }
 
 template <uint32_t R, uint32_t C, MatrixTag T1, Indexable S1, MatrixTag T2,
@@ -404,4 +504,4 @@ std::ostream& operator<<(std::ostream& stream,
 
 }  // namespace uchen::math
 
-#endif  // UCHEN_MATH_CORE_H
+#endif  // UCHEN_MATH_MATRIX_H
