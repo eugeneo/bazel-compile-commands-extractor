@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <functional>
 #include <ostream>
+#include <span>
 #include <type_traits>
 #include <utility>
 
@@ -99,9 +100,23 @@ class MatrixIterator {
   size_t index_;
 };
 
+class MatrixBase {
+ public:
+  virtual ~MatrixBase() = default;
+
+  virtual float GetRowMajor(size_t index) const = 0;
+  virtual float GetColumnMajor(size_t index) const = 0;
+};
+
+class WriteableMatrixBase : public MatrixBase {
+ public:
+  virtual void SetRowMajor(size_t index) = 0;
+  virtual void SetColumnMajor(size_t index) = 0;
+};
+
 template <uint32_t R, uint32_t C, MatrixTag Tag, Indexable Store>
   requires(R > 0 && C > 0)
-class Matrix {
+class Matrix final : public MatrixBase {
  public:
   static constexpr uint32_t Rows = R;
   static constexpr uint32_t Columns = C;
@@ -126,6 +141,8 @@ class Matrix {
     std::invoke(fn, *this);
   }
 
+  ~Matrix() override = default;
+
   auto begin() const { return begin_iterator<MatrixTag::kRowMajor>(this); }
 
   auto begin() { return begin_iterator<MatrixTag::kRowMajor>(this); }
@@ -146,7 +163,7 @@ class Matrix {
 
   auto end_across() { return end_iterator<MatrixTag::kColumnMajor>(this); }
 
-  float GetRowMajor(size_t index) const {
+  float GetRowMajor(size_t index) const override {
     return store_[RowMajorIndexToNative(index)];
   }
 
@@ -156,7 +173,7 @@ class Matrix {
     return store_[RowMajorIndexToNative(index)];
   }
 
-  float GetColumnMajor(size_t index) const {
+  float GetColumnMajor(size_t index) const override {
     return store_[ColumnMajorIndexToNative(index)];
   }
 
@@ -345,9 +362,8 @@ class Multiplication {
   const Matrix<RC, C, T2, S2>& b_;
 };
 
-template <uint32_t R, uint32_t RC, uint32_t C,
-          std::convertible_to<std::span<const float>> S1,
-          std::convertible_to<std::span<const float>> S2>
+template <uint32_t R, uint32_t RC, uint32_t C, ContinuousStore S1,
+          ContinuousStore S2>
 class Multiplication<R, RC, C, MatrixTag::kRowMajor, S1,
                      MatrixTag::kColumnMajor, S2> {
  public:
@@ -359,10 +375,11 @@ class Multiplication<R, RC, C, MatrixTag::kRowMajor, S1,
   void operator()(Matrix<R, C, MatrixTag::kRowMajor, S>& result) const {
     std::span<const float> a = a_.store();
     std::span<const float> b = b_.store();
+    auto it = result.begin();
     for (size_t row = 0; row < R; ++row) {
       for (size_t column = 0; column < C; ++column) {
-        result.GetRowMajor(row * C + column) =
-            DotProduct(a.subspan(row * RC, RC), b.subspan(column * RC, RC));
+        *it = DotProduct(a.subspan(row * RC, RC), b.subspan(column * RC, RC));
+        ++it;
       }
     }
   }
@@ -371,10 +388,11 @@ class Multiplication<R, RC, C, MatrixTag::kRowMajor, S1,
   void operator()(Matrix<R, C, MatrixTag::kColumnMajor, S>& result) const {
     std::span<const float> a = a_.store();
     std::span<const float> b = b_.store();
+    auto it = result.begin_across();
     for (size_t column = 0; column < C; ++column) {
       for (size_t row = 0; row < R; ++row) {
-        result.GetColumnMajor(column * R + row) =
-            DotProduct(a.subspan(row * RC, RC), b.subspan(column * RC, RC));
+        *it = DotProduct(a.subspan(row * RC, RC), b.subspan(column * RC, RC));
+        ++it;
       }
     }
   }
@@ -382,6 +400,45 @@ class Multiplication<R, RC, C, MatrixTag::kRowMajor, S1,
  private:
   const Matrix<R, RC, MatrixTag::kRowMajor, S1>& a_;
   const Matrix<RC, C, MatrixTag::kColumnMajor, S2>& b_;
+};
+
+template <uint32_t R, uint32_t RC, uint32_t C, ContinuousStore S1, MatrixTag T2,
+          ContinuousStore S2>
+  requires(T2 == MatrixTag::kRowMajor || C == 1)
+class Multiplication<R, RC, C, MatrixTag::kColumnMajor, S1, T2, S2> {
+ public:
+  Multiplication(const Matrix<R, RC, MatrixTag::kColumnMajor, S1>* a,
+                 const Matrix<RC, C, T2, S2>* b)
+      : a_(*a), b_(*b) {}
+
+  template <MatrixTag T, typename S>
+  void operator()(Matrix<R, C, T, S>& result) const {
+    for (uint32_t r = 0; r < R; ++r) {
+      for (uint32_t c = 0; c < C; ++c) {
+        float sum = 0;
+        for (uint32_t rc = 0; rc < RC; ++rc) {
+          sum += a_.GetRowMajor(r * RC + rc) * b_.GetRowMajor(rc * C + c);
+        }
+        result.GetRowMajor(r * C + c) = sum;
+      }
+    }
+  }
+
+  template <MatrixTag T, ContinuousStore S>
+    requires(T == MatrixTag::kColumnMajor || C == 1)
+  void operator()(Matrix<R, C, T, S>& result) const {
+    std::span a = a_.store();
+    std::span b = b_.store();
+    std::span<float> out = result.store();
+    std::fill(out.begin(), out.end(), 0.f);
+    for (uint32_t c = 0; c < C; ++c) {
+      MatrixByVector(a, b.subspan(c * RC, RC), out.subspan(c * R, R));
+    }
+  }
+
+ private:
+  const Matrix<R, RC, MatrixTag::kColumnMajor, S1>& a_;
+  const Matrix<RC, C, T2, S2>& b_;
 };
 
 }  // namespace details

@@ -2,7 +2,7 @@
 #define UCHEN_MATH_CONCEPTS_H
 
 #include <concepts>
-#include <cstddef>
+#include <span>
 
 namespace uchen::math {
 
@@ -23,10 +23,7 @@ concept Writable = requires(T t) {
 };
 
 template <typename S>
-concept ContinuousStore = requires(S s) {
-  { s.data() } -> std::convertible_to<const float*>;
-  { s.size() } -> std::convertible_to<size_t>;
-};
+concept ContinuousStore = std::convertible_to<S, std::span<const float>>;
 
 }  // namespace uchen::math
 

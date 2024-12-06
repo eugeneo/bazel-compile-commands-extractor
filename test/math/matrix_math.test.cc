@@ -48,7 +48,7 @@ TEST(MatrixMathTest, ColumnMajorMultiply) {
                      ::testing::FloatEq(.43f), ::testing::FloatEq(.5f)));
 }
 
-TEST(MatrixMathTest, OptimalMultiply) {
+TEST(MatrixMathTest, RCToR) {
   static constexpr uint32_t N = 256;
   RowMajorMatrix<N, N> a =
       MakeMatrix<N, N>(+[](size_t i) { return static_cast<float>(i); });
@@ -58,7 +58,7 @@ TEST(MatrixMathTest, OptimalMultiply) {
   EXPECT_EQ(c, a);
 }
 
-TEST(MatrixMathTest, OptimalMultiplyToColumnMajor) {
+TEST(MatrixMathTest, RCToC) {
   static constexpr uint32_t N = 256;
   RowMajorMatrix<N, N> a =
       MakeMatrix<N, N>(+[](size_t i) { return static_cast<float>(i); });
@@ -66,6 +66,27 @@ TEST(MatrixMathTest, OptimalMultiplyToColumnMajor) {
       +[](uint32_t r, uint32_t c) { return r == c ? 1.f : 0.f; });
   ColumnMajorMatrix<N, N> c = a * i;
   EXPECT_EQ(c, a);
+}
+
+TEST(MatrixMathTest, CRToC) {
+  static constexpr uint32_t N = 127;
+  ColumnMajorMatrix<N, N> a =
+      MakeMatrix<N, N>(+[](size_t i) { return static_cast<float>(i); });
+  RowMajorMatrix<N, N> i = MakeMatrix<N, N>(
+      +[](uint32_t r, uint32_t c) { return r == c ? 1.f : 0.f; });
+  ColumnMajorMatrix<N, N> c = a * i;
+  EXPECT_EQ(c, a);
+}
+
+TEST(MatrixMathTest, CRToR1) {
+  static constexpr uint32_t N = 127;
+  ColumnMajorMatrix<N, N> a =
+      MakeMatrix<N, N>(+[](size_t i) { return static_cast<float>(i); });
+  RowMajorMatrix<N, 1> i =
+      MakeMatrix<N, 1>(+[](size_t i) { return static_cast<float>(i == 1); });
+  RowMajorMatrix<N, 1> c = a * i;
+  EXPECT_THAT(c.store(),
+              ::testing::ElementsAreArray(std::span(a.store()).subspan(N, N)));
 }
 
 }  // namespace
