@@ -1,3 +1,4 @@
+#include <cstddef>
 #include <cstdint>
 
 #include <gmock/gmock.h>
@@ -75,7 +76,21 @@ TEST(MatrixMathTest, CRToC) {
   RowMajorMatrix<N, N> i = MakeMatrix<N, N>(
       +[](uint32_t r, uint32_t c) { return r == c ? 1.f : 0.f; });
   ColumnMajorMatrix<N, N> c = a * i;
-  EXPECT_EQ(c, a);
+  for (size_t i = 0; i < c.store().size(); ++i) {
+    ASSERT_FLOAT_EQ(c.store()[i], a.store()[i]) << i;
+  }
+}
+
+TEST(MatrixMathTest, CRToC1) {
+  static constexpr uint32_t N = 16;
+  ColumnMajorMatrix<1, N> a =
+      MakeMatrix<1, N>(+[](size_t i) { return static_cast<float>(i); });
+  RowMajorMatrix<N, N> i = MakeMatrix<N, N>(
+      +[](uint32_t r, uint32_t c) { return r == c ? 1.f : 0.f; });
+  ColumnMajorMatrix<1, N> c = a * i;
+  for (size_t i = 0; i < c.store().size(); ++i) {
+    ASSERT_FLOAT_EQ(c.store()[i], a.store()[i]) << i;
+  }
 }
 
 TEST(MatrixMathTest, CRToR1) {

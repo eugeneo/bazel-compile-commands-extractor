@@ -1,15 +1,13 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 
 #include "absl/log/check.h"  // IWYU pragma: keep
 #include "absl/log/log.h"    // IWYU pragma: keep
-#include "absl/strings/str_cat.h"
 
 #include "hwy/contrib/dot/dot-inl.h"
-
-HWY_BEFORE_NAMESPACE();  // at file scope
 
 namespace uchen::math {
 
@@ -18,59 +16,80 @@ namespace hn = ::hwy::HWY_NAMESPACE;
 namespace HWY_NAMESPACE {
 
 namespace {
-template <typename D, typename V>
-std::string ToString(D d, V v) {
-  std::string s;
-  for (size_t i = 0; i < hn::Lanes(d); ++i) {
-    if (i > 0) {
-      s += ", ";
-    }
-    s += absl::StrCat(hn::ExtractLane(v, i));
-  }
-  return s;
-}
 
-void LoopBody(std::span<const float> a, std::span<const float> b,
-              std::span<float> out) {
-  using D = hn::ScalableTag<float>;
-  constexpr D d;
-  const size_t kLanes = hn::Lanes(d);
+template <typename D>
+class Multiplication {
+ public:
   using V = hn::VFromD<D>;
-  const size_t outs = out.size();
-  const size_t v_split = outs & ~static_cast<size_t>(kLanes - 1);
-  std::array<V, d.MaxLanes()> ss;
-  for (size_t i = 0; i < kLanes; ++i) {
-    ss[i] = Set(d, b[i]);
-  }
-  uint32_t r = 0;
-  for (; r < v_split; r += kLanes) {
-    V result = hn::LoadU(d, &out[r]);
-    std::span<const float> base = a.subspan(r);
+  static constexpr size_t kMaxLanes = hn::MaxLanes(D());
+
+  Multiplication(D d, std::span<float> out)
+      : d_(d),
+        out_(out),
+        outs_(out.size()),
+        v_split_(out.size() & ~static_cast<size_t>(kLanes - 1)) {
+    // In theory, 2^23 should be enough for everyone... If this gets hit in
+    // reality will need to provide an alternative implementation. But realy,
+    // just align the matrix to the SIMD width then.
+    CHECK_LE(static_cast<long>(outs_ * kMaxLanes * sizeof(float)),
+             static_cast<long>(std::numeric_limits<int32_t>::max()));
     for (size_t i = 0; i < kLanes; ++i) {
-      V aa = hn::LoadU(d, base.data());
-      result = hn::MulAdd(aa, ss[i], result);
-      base = base.subspan(outs);
-    }
-    hn::StoreU(result, d, &out[r]);
-  }
-  for (; r < outs; ++r) {
-    const float* __restrict__ ap = &a[r];
-    for (size_t i = 0; i < kLanes; ++i) {
-      out[r] += *ap * b[i];
-      ap += outs;
+      offsets_[i] = i * outs_ * sizeof(float);
     }
   }
-}
+
+  void LoopBody(std::span<const float> a, std::span<const float> b) {
+    std::array<V, kMaxLanes> ss;
+    for (size_t i = 0; i < kLanes; ++i) {
+      ss[i] = Set(d_, b[i]);
+    }
+    uint32_t r = 0;
+    for (; r < v_split_; r += kLanes) {
+      V result = hn::LoadU(d_, &out_[r]);
+      std::span<const float> base = a.subspan(r);
+      for (size_t i = 0; i < kLanes; ++i) {
+        V aa = hn::LoadU(d_, base.data());
+        result = hn::MulAdd(aa, ss[i], result);
+        base = base.subspan(outs_);
+      }
+      hn::StoreU(result, d_, &out_[r]);
+    }
+    if (r < outs_) {
+      V bb = hn::LoadU(d_, b.data());
+      auto offsets = hn::Load(hn::ScalableTag<int32_t>{}, offsets_.data());
+      for (; r < outs_; ++r) {
+        V aa = hn::GatherOffset(d_, &a[r], offsets);
+        aa = hn::Mul(aa, bb);
+        out_[r] += hn::GetLane(hn::SumOfLanes(d_, aa));
+      }
+    }
+  }
+
+  void operator()(std::span<const float> a, std::span<const float> b) {
+    const size_t h_split = b.size() & ~static_cast<size_t>(kLanes - 1);
+    for (size_t c = 0; c < h_split; c += kLanes) {
+      LoopBody(a.subspan(c * outs_), b.subspan(c));
+    }
+  }
+
+ private:
+  D d_;
+  const size_t kLanes = hn::Lanes(d_);
+  std::span<float> out_;
+  const size_t outs_;
+  const size_t v_split_;
+  HWY_ALIGN std::array<int32_t, kMaxLanes> offsets_;
+};
 
 }  // namespace
 
-void ColumnsByRow(std::span<const float> a, std::span<const float> b,
-                  std::span<float> out) {
+HWY_ATTR void ColumnsByRow(std::span<const float> a, std::span<const float> b,
+                           std::span<float> out) {
   DCHECK_EQ(a.size() % b.size(), 0u);
   DCHECK_EQ(out.size(), a.size() / b.size());
   using D = hn::ScalableTag<float>;
-  using V = hn::VFromD<D>;
   constexpr D d;
+  using V = hn::VFromD<D>;
   const size_t outs = out.size();
   const size_t kLanes = hn::Lanes(d);
   const size_t v_split = outs & ~static_cast<size_t>(kLanes - 1);
@@ -100,11 +119,9 @@ void ColumnsByRow(std::span<const float> a, std::span<const float> b,
     SIMD lanes. It is processed without vectorizing. It's maximum size is (Lanes
     - 1)^2, 9 on AVX.
   */
-  uint32_t c = 0;
-  for (; c < h_split; c += kLanes) {
-    LoopBody(a.subspan(c * outs), b.subspan(c), out);
-  }
-  for (; c < b.size(); ++c) {
+  Multiplication m(d, out);
+  m(a, b);
+  for (size_t c = h_split; c < b.size(); ++c) {
     const float s = b[c];
     V sv = Set(d, s);
     auto base = a.subspan(c * outs, outs);
@@ -117,6 +134,8 @@ void ColumnsByRow(std::span<const float> a, std::span<const float> b,
     }
   }
 }
+
+HWY_ATTR uint16_t GetLanes() { return hn::Lanes(hn::ScalableTag<float>{}); }
 
 // NOLINTNEXTLINE(google-readability-namespace-comments)
 }  // namespace HWY_NAMESPACE
@@ -137,9 +156,10 @@ float DotProduct(std::span<const float> a, std::span<const float> b) {
 
 void MatrixByVector(std::span<const float> a, std::span<const float> b,
                     std::span<float> out) {
-  HWY_NAMESPACE::ColumnsByRow(a, b, out);
+  // HWY_NAMESPACE::ColumnsByRow(a, b, out);
+  HWY_STATIC_DISPATCH(ColumnsByRow)(a, b, out);
 }
 
-}  // namespace uchen::math
+uint16_t GetLanesForTest() { return HWY_STATIC_DISPATCH(GetLanes()); }
 
-HWY_AFTER_NAMESPACE();
+}  // namespace uchen::math

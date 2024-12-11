@@ -1,6 +1,7 @@
 #ifndef UCHEN_MATH_PRIMITIVES_H
 #define UCHEN_MATH_PRIMITIVES_H
 
+#include <cstdint>
 #include <span>
 
 namespace uchen::math {
@@ -15,6 +16,11 @@ float DotProduct(std::span<const float> a, std::span<const float> b);
 */
 void MatrixByVector(std::span<const float> a, std::span<const float> b,
                     std::span<float> out);
+
+// Returns the number of SIMD lanes.
+// Code outside this header should not use this function. It is only here for
+// tests that need to test edge cases.
+uint16_t GetLanesForTest();
 
 }  // namespace uchen::math
 
