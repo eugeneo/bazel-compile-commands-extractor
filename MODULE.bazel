@@ -10,7 +10,7 @@ bazel_dep(name = "googletest", version = "1.14.0")
 git_override(
     module_name = "googletest",
     remote = "https://github.com/google/googletest.git",
-    commit = "79219e26e0e36b415a5804b6b017ad6c6cd99ad8",
+    commit = "f3c355f9dd382bc2c323be2713e351a578b68c61",
 )
 
 bazel_dep(name = "google_benchmark", version = "1.8.3")
