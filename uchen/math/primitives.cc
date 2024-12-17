@@ -27,38 +27,36 @@ class Multiplication {
       : d_(d),
         out_(out),
         outs_(out.size()),
-        v_split_(out.size() & ~static_cast<size_t>(kLanes - 1)) {
-    // In theory, 2^23 should be enough for everyone... If this gets hit in
-    // reality will need to provide an alternative implementation. But realy,
-    // just align the matrix to the SIMD width then.
-    CHECK_LE(static_cast<long>(outs_ * kMaxLanes * sizeof(float)),
-             static_cast<long>(std::numeric_limits<int32_t>::max()));
-    for (size_t i = 0; i < kLanes; ++i) {
-      offsets_[i] = i * outs_ * sizeof(float);
+        v_split_(out.size() & ~static_cast<size_t>(kLanes - 1)) {}
+
+  void LoopBody(std::span<const float> a, std::span<const float> b,
+                size_t h_split) {
+    std::array<V, kMaxLanes> ss;
+    for (size_t c = 0; c < h_split; c += kLanes) {
+      for (size_t i = 0; i < kLanes; ++i) {
+        ss[i] = Set(d_, b.subspan(c)[i]);
+      }
+      uint32_t r = 0;
+      for (; r < v_split_; r += kLanes) {
+        V result = hn::LoadU(d_, &out_[r]);
+        std::span<const float> base = a.subspan(c * outs_).subspan(r);
+        for (size_t i = 0; i < kLanes; ++i) {
+          V aa = hn::LoadU(d_, base.data());
+          result = hn::MulAdd(aa, ss[i], result);
+          base = base.subspan(outs_);
+        }
+        hn::StoreU(result, d_, &out_[r]);
+      }
     }
   }
 
-  void LoopBody(std::span<const float> a, std::span<const float> b) {
-    std::array<V, kMaxLanes> ss;
-    for (size_t i = 0; i < kLanes; ++i) {
-      ss[i] = Set(d_, b[i]);
-    }
-    uint32_t r = 0;
-    for (; r < v_split_; r += kLanes) {
-      V result = hn::LoadU(d_, &out_[r]);
-      std::span<const float> base = a.subspan(r);
-      for (size_t i = 0; i < kLanes; ++i) {
-        V aa = hn::LoadU(d_, base.data());
-        result = hn::MulAdd(aa, ss[i], result);
-        base = base.subspan(outs_);
-      }
-      hn::StoreU(result, d_, &out_[r]);
-    }
-    if (r < outs_) {
-      V bb = hn::LoadU(d_, b.data());
-      auto offsets = hn::Load(hn::ScalableTag<int32_t>{}, offsets_.data());
-      for (; r < outs_; ++r) {
-        V aa = hn::GatherOffset(d_, &a[r], offsets);
+  void Loop2Body(std::span<const float> a, std::span<const float> b,
+                 size_t h_split) {
+    auto offsets = BuildOffsetsArray();
+    for (size_t c = 0; c < h_split; c += kLanes) {
+      V bb = hn::LoadU(d_, b.subspan(c).data());
+      for (size_t r = v_split_; r < outs_; ++r) {
+        V aa = hn::GatherOffset(d_, &a.subspan(c * outs_)[r], offsets);
         aa = hn::Mul(aa, bb);
         out_[r] += hn::GetLane(hn::SumOfLanes(d_, aa));
       }
@@ -67,18 +65,31 @@ class Multiplication {
 
   void operator()(std::span<const float> a, std::span<const float> b) {
     const size_t h_split = b.size() & ~static_cast<size_t>(kLanes - 1);
-    for (size_t c = 0; c < h_split; c += kLanes) {
-      LoopBody(a.subspan(c * outs_), b.subspan(c));
+    LoopBody(a, b, h_split);
+    if (v_split_ < outs_) {
+      Loop2Body(a, b, h_split);
     }
   }
 
  private:
+  hn::VFromD<hn::RebindToSigned<D>> BuildOffsetsArray() {
+    HWY_ALIGN std::array<int32_t, kMaxLanes> offsets;
+    // In theory, 2^23 should be enough for everyone... If this gets hit in
+    // reality will need to provide an alternative implementation. But realy,
+    // just align the matrix to the SIMD width then.
+    CHECK_LE(static_cast<long>(outs_ * kMaxLanes * sizeof(float)),
+             static_cast<long>(std::numeric_limits<int32_t>::max()));
+    for (size_t i = 0; i < kLanes; ++i) {
+      offsets[i] = i * outs_ * sizeof(float);
+    }
+    return Load(hn::RebindToSigned<D>(), offsets.data());
+  }
+
   D d_;
   const size_t kLanes = hn::Lanes(d_);
   std::span<float> out_;
   const size_t outs_;
   const size_t v_split_;
-  HWY_ALIGN std::array<int32_t, kMaxLanes> offsets_;
 };
 
 }  // namespace

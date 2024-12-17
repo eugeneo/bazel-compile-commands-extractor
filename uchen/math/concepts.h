@@ -2,28 +2,36 @@
 #define UCHEN_MATH_CONCEPTS_H
 
 #include <concepts>
-#include <span>
+#include <cstdint>
+
+#include "uchen/math/matrix_core.h"
 
 namespace uchen::math {
 
-template <typename Ind>
-concept Indexable = requires(const Ind& i) {
-  { i[0] } -> std::convertible_to<float>;
+template <typename Store>
+concept MatrixStore = requires {
+  { Store::R } -> std::convertible_to<uint32_t>;
+  { Store::C } -> std::convertible_to<uint32_t>;
+} && std::derived_from<Store, MatrixBase> && requires(const Store store) {
+  { store.GetColumnMajor(0) } -> std::convertible_to<float>;
+  { store.begin() } -> std::input_or_output_iterator;
+  { store.end() } -> std::input_or_output_iterator;
+  { store.begin_across() } -> std::input_or_output_iterator;
+  { store.end_across() } -> std::input_or_output_iterator;
 };
 
-template <typename T>
-concept Iterable = requires(T t) {
-  { *t.begin() } -> std::convertible_to<float>;
-  { t.end() } -> std::equality_comparable;
-};
+template <typename M, uint32_t R, uint32_t C>
+concept MatrixDim = std::derived_from<M, MatrixWithSize<R, C>>;
 
-template <typename T>
-concept Writable = requires(T t) {
-  { t[0] } -> std::assignable_from<float>;
+template <typename S>
+concept RowContinuous = requires(const S s) {
+  { s.begin() } -> std::contiguous_iterator;
 };
 
 template <typename S>
-concept ContinuousStore = std::convertible_to<S, std::span<const float>>;
+concept ColumnContinuous = requires(const S s) {
+  { s.begin_across() } -> std::contiguous_iterator;
+};
 
 }  // namespace uchen::math
 

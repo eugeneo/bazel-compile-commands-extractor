@@ -1,30 +1,20 @@
 #include "uchen/training/training.h"
 
-#include <algorithm>
 #include <array>
-#include <cstddef>
 #include <initializer_list>
-#include <memory>
 #include <span>
-#include <string_view>
-#include <type_traits>
 #include <utility>
-#include <valarray>
 #include <vector>
 
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
-#include "absl/log/log.h"
 #include "absl/strings/str_format.h"
 
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
-#include "test/test_lib.h"
 #include "uchen/layers.h"
 #include "uchen/linear.h"
 #include "uchen/parameters.h"
-#include "uchen/training/backprop.h"
-#include "uchen/training/loss.h"
 #include "uchen/vector.h"
 
 namespace uchen::training::testing {

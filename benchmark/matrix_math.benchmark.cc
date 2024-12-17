@@ -29,8 +29,8 @@ void BM_SpeedOfLight(benchmark::State& state) {
 
 void BM_Matrix(benchmark::State& state) {
   constexpr size_t N = 1024;
-  auto a = MakeMatrix<N, N>(std::vector<float>(N, 1.f));
-  auto b = MakeMatrix<N, N>(&Identity);
+  RowMajorMatrix<N, N> a = FnMatrix<N, N>([](size_t i) { return 1.f; });
+  auto b = FnMatrix<N, N>(&Identity);
   auto c = std::make_unique<RowMajorMatrix<N, N>>();
   for (auto _ : state) {
     *c = a + b;
@@ -40,15 +40,15 @@ void BM_Matrix(benchmark::State& state) {
 
 /*
 GCC:
-BM_OptimalMul            1461973 ns      1580574 ns          444
+BM_MulRowByColumnToRow          1182459 ns      1250356 ns          560
 Clang:
-BM_OptimalMul            1593357 ns      1770386 ns          385
+BM_MulRowByColumnToRow          1105331 ns      1169472 ns          602
 */
 void BM_MulRowByColumnToRow(benchmark::State& state) {
   constexpr size_t N = 256;
   RowMajorMatrix<N, N> a =
-      MakeMatrix<N, N>([&](size_t i) { return static_cast<float>(i); });
-  ColumnMajorMatrix<N, N> b = MakeMatrix<N, N>(
+      FnMatrix<N, N>([&](size_t i) { return static_cast<float>(i); });
+  ColumnMajorMatrix<N, N> b = FnMatrix<N, N>(
       [&](size_t r, size_t c) { return static_cast<float>(r == c); });
   for (auto _ : state) {
     RowMajorMatrix<N, N> c = a * b;
@@ -58,15 +58,15 @@ void BM_MulRowByColumnToRow(benchmark::State& state) {
 
 /*
 GCC:
-BM_OptimalMulToColumn    1433332 ns      1549899 ns          448
+BM_MulRowToColumnToColumn       1162824 ns      1229534 ns          561
 Clang:
-BM_OptimalMulToColumn    1601125 ns      1779030 ns          386
+BM_MulRowToColumnToColumn       1089948 ns      1153197 ns          588
 */
 void BM_MulRowToColumnToColumn(benchmark::State& state) {
   constexpr size_t N = 256;
   RowMajorMatrix<N, N> a =
-      MakeMatrix<N, N>([&](size_t i) { return static_cast<float>(i); });
-  ColumnMajorMatrix<N, N> b = MakeMatrix<N, N>(
+      FnMatrix<N, N>([&](size_t i) { return static_cast<float>(i); });
+  ColumnMajorMatrix<N, N> b = FnMatrix<N, N>(
       [&](size_t r, size_t c) { return static_cast<float>(r == c); });
   for (auto _ : state) {
     ColumnMajorMatrix<N, N> c = a * b;
@@ -76,15 +76,15 @@ void BM_MulRowToColumnToColumn(benchmark::State& state) {
 
 /*
 GCC:
-BM_MulColumnToColumnToColumn   17862776 ns     19277651 ns           35
+BM_MulColumnToRowToColumn       1374925 ns      1453787 ns          507
 Clang:
-BM_MulColumnToColumnToColumn    1080980 ns      1179241 ns          592
+BM_MulColumnToRowToColumn        901668 ns       954437 ns          728
 */
 void BM_MulColumnToRowToColumn(benchmark::State& state) {
   constexpr size_t N = 255;
   ColumnMajorMatrix<N, N> a =
-      MakeMatrix<N, N>([&](size_t i) { return static_cast<float>(i); });
-  RowMajorMatrix<N, N> b = MakeMatrix<N, N>(
+      FnMatrix<N, N>([&](size_t i) { return static_cast<float>(i); });
+  RowMajorMatrix<N, N> b = FnMatrix<N, N>(
       [&](size_t r, size_t c) { return static_cast<float>(r == c); });
   for (auto _ : state) {
     ColumnMajorMatrix<N, N> c = a * b;
@@ -92,11 +92,17 @@ void BM_MulColumnToRowToColumn(benchmark::State& state) {
   }
 }
 
+/*
+GCC:
+BM_MulColumnToColumnToColumn   18561685 ns     18876014 ns           37
+Clang:
+BM_MulColumnToColumnToColumn   13810943 ns     14042542 ns           50
+*/
 void BM_MulColumnToColumnToColumn(benchmark::State& state) {
   constexpr size_t N = 255;
   ColumnMajorMatrix<N, N> a =
-      MakeMatrix<N, N>([&](size_t i) { return static_cast<float>(i); });
-  ColumnMajorMatrix<N, N> b = MakeMatrix<N, N>(
+      FnMatrix<N, N>([&](size_t i) { return static_cast<float>(i); });
+  ColumnMajorMatrix<N, N> b = FnMatrix<N, N>(
       [&](size_t r, size_t c) { return static_cast<float>(r == c); });
   for (auto _ : state) {
     ColumnMajorMatrix<N, N> c = a * b;
@@ -109,8 +115,8 @@ void BM_MulColumnToColumnToColumn(benchmark::State& state) {
 // ----------------------------------------------------------
 // Benchmark                Time             CPU   Iterations
 // ----------------------------------------------------------
-// BM_SpeedOfLight     867367 ns       932196 ns          698
-// BM_Matrix           857477 ns       921573 ns          756
+// BM_SpeedOfLight                  896411 ns       948423 ns          724
+// BM_Matrix                       3212312 ns      3398692 ns          204
 //
 
 //
@@ -118,9 +124,9 @@ void BM_MulColumnToColumnToColumn(benchmark::State& state) {
 // ----------------------------------------------------------
 // Benchmark                Time             CPU   Iterations
 // ----------------------------------------------------------
-// BM_SpeedOfLight     545088 ns       551552 ns         1216
-// BM_Matrix          4765111 ns      1401312 ns          511
-
+// BM_SpeedOfLight                  797635 ns       843441 ns          819
+// BM_Matrix                       3037714 ns      3212001 ns          217
+//
 BENCHMARK(BM_SpeedOfLight);
 BENCHMARK(BM_Matrix);
 BENCHMARK(BM_MulRowByColumnToRow);

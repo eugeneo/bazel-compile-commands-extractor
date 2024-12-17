@@ -23,7 +23,7 @@ namespace uchen::math::testing {
 namespace {
 
 TEST(MatrixTest, DefaultConstructor) {
-  constexpr RowMajorMatrix<3, 4> m(
+  RowMajorMatrix<3, 4> m(
       std::array<float, 12>{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1});
   EXPECT_THAT(m, ::testing::ElementsAre(1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1));
 }
@@ -33,12 +33,13 @@ TEST(MatrixTest, StrCat) {
   data.fill(1);
   RowMajorMatrix<20, 4> m(std::move(data));
   static_assert(std::random_access_iterator<decltype(m.begin())>);
+  EXPECT_TRUE(std::random_access_iterator<decltype(m.begin())>);
   std::string s = absl::StrCat(m);
   EXPECT_EQ(s, "(20,4){1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,...}");
 }
 
 TEST(FnMatrixTest, Basics) {
-  auto m = MakeMatrix<3, 2>(
+  auto m = FnMatrix<3, 2>(
       +[](uint32_t r, uint32_t c) { return static_cast<float>(r * 10 + c); });
   static_assert(std::bidirectional_iterator<decltype(m.begin())>);
   EXPECT_EQ(m.GetRowMajor(0), 0);
@@ -56,7 +57,7 @@ TEST(MatrixTest, AssignRowMatrix) {
 }
 
 TEST(MatrixTest, AssignFnMatrix) {
-  RowMajorMatrix<2, 3> b = MakeMatrix<2, 3>(
+  RowMajorMatrix<2, 3> b = FnMatrix<2, 3>(
       +[](uint32_t r, uint32_t c) { return static_cast<float>(r * 10 + c); });
   EXPECT_THAT(b, ::testing::ElementsAre(0, 1, 2, 10, 11, 12));
 }
@@ -66,7 +67,7 @@ TEST(MatrixTest, AssignOps) {
   RowMajorMatrix<2, 3> b(std::array<float, 6>{10, 20, 30, 40, 50, 60});
   a += b;
   EXPECT_THAT(a, ::testing::ElementsAre(11, 22, 33, 44, 55, 66));
-  a -= MakeMatrix<2, 3>(
+  a -= FnMatrix<2, 3>(
       +[](uint32_t r, uint32_t c) { return static_cast<float>(r * 10 + c); });
   EXPECT_THAT(a, ::testing::ElementsAre(11, 21, 31, 34, 44, 54));
   a *= 4;
@@ -75,25 +76,14 @@ TEST(MatrixTest, AssignOps) {
   EXPECT_THAT(a, ::testing::ElementsAre(22, 42, 62, 68, 88, 108));
 }
 
-TEST(MatrixTest, AssignToFn) {
-  std::array<float, 6> data;
-  auto a = MakeMatrix<3, 2>([&](size_t i) -> float& { return data[i]; });
-  a = MakeMatrix<3, 2>([](size_t i) -> float { return i; });
-  EXPECT_THAT(data, ::testing::ElementsAre(0, 1, 2, 3, 4, 5));
-}
-
 TEST(MatrixTest, AssignToIterator) {
   RowMajorMatrix<3, 2> a(std::array<float, 6>{1, 2, 3, 4, 5, 6});
   *a.begin() = 10;
   EXPECT_THAT(a, ::testing::ElementsAre(10, 2, 3, 4, 5, 6));
 }
 
-TEST(MatrixTest, IterableConcept) {
-  static_assert(Iterable<std::array<float, 3>>);
-}
-
 TEST(MatrixTest, RowMajorTwoArg) {
-  auto rm = MakeMatrix<3, 3, MatrixTag::kRowMajor>(
+  auto rm = FnMatrix<3, 3>(
       +[](uint32_t r, uint32_t c) { return static_cast<float>(r * 10 + c); });
   EXPECT_THAT(rm, ::testing::ElementsAre(0, 1, 2, 10, 11, 12, 20, 21, 22));
   std::array<float, 9> data;
@@ -101,7 +91,7 @@ TEST(MatrixTest, RowMajorTwoArg) {
   EXPECT_THAT(data, ::testing::ElementsAre(0, 1, 2, 10, 11, 12, 20, 21, 22));
   AsColumnMajorView<3, 3>(std::span<float>(data)) = rm;
   EXPECT_THAT(data, ::testing::ElementsAre(0, 10, 20, 1, 11, 21, 2, 12, 22));
-  auto cm = MakeMatrix<3, 3, MatrixTag::kColumnMajor>(
+  auto cm = FnMatrix<3, 3>(
       +[](uint32_t r, uint32_t c) { return static_cast<float>(r * 10 + c); });
   AsRowMajorView<3, 3>(std::span<float>(data)) = cm;
   EXPECT_THAT(data, ::testing::ElementsAre(0, 1, 2, 10, 11, 12, 20, 21, 22));
@@ -111,9 +101,9 @@ TEST(MatrixTest, RowMajorTwoArg) {
 
 TEST(MatrixTest, IterateAcrossRowMajor) {
   RowMajorMatrix<3, 2> m =
-      MakeMatrix<3, 2>(+[](size_t a) { return static_cast<float>(a); });
+      FnMatrix<3, 2>(+[](size_t a) { return static_cast<float>(a); });
   EXPECT_FLOAT_EQ(m.GetColumnMajor(1), 2);
-  m.GetColumnMajor(2) = 42;
+  m.GetColumnMajorRef(2) = 42;
   EXPECT_FLOAT_EQ(m.GetRowMajor(4), 42);
   *++m.begin_across() = 10;
   std::vector<float> v(m.begin_across(), m.end_across());
@@ -122,19 +112,29 @@ TEST(MatrixTest, IterateAcrossRowMajor) {
 
 TEST(MatrixTest, IterateAcrossColumnMajor) {
   ColumnMajorMatrix<3, 2> m =
-      MakeMatrix<3, 2>(+[](size_t a) { return static_cast<float>(a); });
+      FnMatrix<3, 2>(+[](size_t a) { return static_cast<float>(a); });
   EXPECT_FLOAT_EQ(m.GetRowMajor(2), 2);
-  m.GetRowMajor(2) = 42;
+  m.GetRowMajorRef(2) = 42;
   EXPECT_THAT(std::vector<float>(m.begin_across(), m.end_across()),
               ::testing::ElementsAre(0, 42, 4, 1, 3, 5));
   static_assert(
       std::is_same_v<decltype(std::declval<decltype(m)>().begin_across()),
                      float*>);
+  EXPECT_TRUE(
+      (std::is_same_v<decltype(std::declval<decltype(m)>().begin_across()),
+                      float*>));
   auto it = m.begin_across();
   ++it;
   *it = 10;
   std::vector<float> v(m.begin_across(), m.end_across());
   EXPECT_THAT(v, ::testing::ElementsAre(0, 10, 4, 1, 3, 5));
+}
+
+TEST(MatrixTest, Transposed) {
+  RowMajorMatrix<3, 2> m =
+      FnMatrix<3, 2>(+[](size_t a) { return static_cast<float>(a); });
+  auto t = m.transposed();
+  EXPECT_THAT(t, ::testing::ElementsAre(0, 2, 4, 1, 3, 5));
 }
 
 }  // namespace

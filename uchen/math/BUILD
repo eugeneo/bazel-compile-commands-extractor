@@ -6,7 +6,9 @@ cc_library(
     hdrs = [
         "concepts.h",
         "matrix.h",
-        "matrix_math.h",
+        "matrix_core.h",
+        "matrix_functional.h",
+        "multiplication.h",
     ],
     deps = [
         ":primitives",
