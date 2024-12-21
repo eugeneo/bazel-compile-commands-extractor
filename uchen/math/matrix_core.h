@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <vector>
 
 namespace uchen::math {
 
@@ -183,16 +184,9 @@ class ColumnMajorLayout : public MatrixWithSize<Rows, Cols> {
 
   std::span<element_type, size()> data_view() { return store_; }
 
-  details::ReadonlyRowIterator begin() const {
-    return details::ReadonlyRowIterator(this, 0);
-  }
-
+  auto begin() const { return details::ReadonlyRowIterator(this, 0); }
   auto begin() { return Iterator(this, store_, 0); }
-
-  details::ReadonlyRowIterator end() const {
-    return details::ReadonlyRowIterator(this, size());
-  }
-
+  auto end() const { return details::ReadonlyRowIterator(this, size()); }
   auto end() { return Iterator(this, store_, size()); }
 
   auto begin_across() const { return store_.begin(); }
@@ -305,8 +299,17 @@ class RowMajorLayout : public MatrixWithSize<Rows, Cols> {
     return {R, C, data, index};
   }
 
-  static constexpr details::ReadonlyRowIterator Iterator(
-      MatrixBase* matrix, std::span<const float> data, size_t index) {
+  static constexpr details::WritableCrossIterator Iterator(
+      MatrixBase* matrix, std::vector<float>& data, size_t index) {
+    return {R, C, data, index};
+  }
+
+  template <typename C>
+    requires(std::convertible_to<C, std::span<const float>> &&
+             !std::convertible_to<C, std::span<float>>)
+  static constexpr details::ReadonlyRowIterator Iterator(MatrixBase* matrix,
+                                                         C& data,
+                                                         size_t index) {
     return {matrix, index};
   }
 

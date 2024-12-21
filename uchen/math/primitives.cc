@@ -8,10 +8,12 @@
 #include "absl/log/log.h"    // IWYU pragma: keep
 
 #include "hwy/contrib/dot/dot-inl.h"
+#include "hwy/contrib/math/math-inl.h"
 
 namespace uchen::math {
 
 namespace hn = ::hwy::HWY_NAMESPACE;
+HWY_BEFORE_NAMESPACE();
 
 namespace HWY_NAMESPACE {
 
@@ -92,6 +94,56 @@ class Multiplication {
   const size_t v_split_;
 };
 
+template <typename D>
+hn::VFromD<D> Max(D d, const float* HWY_RESTRICT inp, size_t split,
+                  size_t end) {
+  using V = hn::VFromD<D>;
+  V max = Set(d, -std::numeric_limits<float>::infinity());
+  const float* HWY_RESTRICT r = inp;
+  for (; r < inp + split; r += hn::Lanes(d)) {
+    max = Max(max, LoadU(d, r));
+  }
+  float scalar = 0;
+  for (; r < inp + end; ++r) {
+    scalar = std::max(scalar, *r);
+  }
+  return Max(Set(d, scalar), SumOfLanes(d, max));
+}
+
+template <typename D>
+hn::VFromD<D> Exp(D d, hn::VFromD<D> v, const float* HWY_RESTRICT inp,
+                  float* HWY_RESTRICT out, hn::VFromD<D> max, size_t split,
+                  size_t end) {
+  using V = hn::VFromD<D>;
+  V accum = Zero(d);
+  size_t r;
+  for (r = 0; r < split; r += hn::Lanes(d)) {
+    V exp = Exp(d, Sub(LoadU(d, inp + r), max));
+    accum = Add(accum, exp);
+    StoreU(exp, d, out + r);
+  }
+  float sum = 0;
+  float scalar = GetLane(max);
+  for (; r < end; ++r) {
+    out[r] = std::exp(inp[r] - scalar);
+    sum += out[r];
+  }
+  return Add(Set(d, sum), SumOfLanes(d, accum));
+}
+
+template <typename D>
+void Div(D d, hn::VFromD<D> divisor, float* HWY_RESTRICT out, size_t split,
+         size_t count) {
+  size_t r;
+  for (r = 0; r < split; r += hn::Lanes(d)) {
+    StoreU(Div(LoadU(d, out + r), divisor), d, out + r);
+  }
+  float sum = GetLane(divisor);
+  for (; r < count; ++r) {
+    out[r] /= sum;
+  }
+}
+
 }  // namespace
 
 HWY_ATTR void ColumnsByRow(std::span<const float> a, std::span<const float> b,
@@ -146,10 +198,26 @@ HWY_ATTR void ColumnsByRow(std::span<const float> a, std::span<const float> b,
   }
 }
 
+HWY_ATTR void CWSoftmax(std::span<const float> in, std::span<float> out,
+                        uint32_t rows) {
+  using D = hn::ScalableTag<float>;
+  constexpr D d;
+  using V = hn::VFromD<D>;
+  const size_t end = rows & ~static_cast<size_t>(hn::Lanes(d) - 1);
+  for (size_t c = 0; c < in.size(); c += rows) {
+    const float* inp = in.data() + c;
+    float* o = out.data() + c;
+    V max = Max(d, inp, end, rows);
+    V accum = Exp(d, max, inp, o, max, end, rows);
+    Div(d, accum, o, end, rows);
+  }
+}
+
 HWY_ATTR uint16_t GetLanes() { return hn::Lanes(hn::ScalableTag<float>{}); }
 
 // NOLINTNEXTLINE(google-readability-namespace-comments)
 }  // namespace HWY_NAMESPACE
+HWY_AFTER_NAMESPACE();
 
 float DotProduct(std::span<const float> a, std::span<const float> b) {
   CHECK_EQ(a.size(), b.size());
@@ -167,10 +235,14 @@ float DotProduct(std::span<const float> a, std::span<const float> b) {
 
 void MatrixByVector(std::span<const float> a, std::span<const float> b,
                     std::span<float> out) {
-  // HWY_NAMESPACE::ColumnsByRow(a, b, out);
   HWY_STATIC_DISPATCH(ColumnsByRow)(a, b, out);
 }
 
-uint16_t GetLanesForTest() { return HWY_STATIC_DISPATCH(GetLanes()); }
+void ColumnWiseSoftmax(std::span<const float> in, std::span<float> out,
+                       uint32_t rows) {
+  HWY_STATIC_DISPATCH(CWSoftmax)(in, out, rows);
+}
+
+uint16_t GetLanesForTest() { return HWY_STATIC_DISPATCH(GetLanes)(); }
 
 }  // namespace uchen::math

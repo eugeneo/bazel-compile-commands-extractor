@@ -34,3 +34,16 @@ cc_test(
         "@googletest//:gtest",
     ],
 )
+
+cc_test(
+    name = "softmax_test",
+    size = "small",
+    srcs = ["softmax.test.cc"],
+    deps = [
+        "//uchen/math:matrix",
+        "//uchen/math:softmax",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest",
+    ],
+)

@@ -1,50 +1,69 @@
-#include "uchen/softmax.h"
+#include "uchen/math/softmax.h"
 
 #include <cmath>
 #include <cstddef>
-#include <iostream>
-#include <limits>
-#include <valarray>
+#include <vector>
 
 #include <benchmark/benchmark.h>
 
-#include "uchen/layers.h"
+#include "uchen/math/matrix.h"
 
-std::valarray<float> Softmax(const std::valarray<float>& weights) {
-  // Double because the numbers can get big.
-  std::valarray<float> exps = std::exp(weights);
-  return exps / exps.sum();
-}
+namespace {
 
-static void BM_SoftmaxFloat(benchmark::State& state) {
-  std::valarray weights(34.f, 5);
+constexpr size_t N = 1024;
+
+void BM_Column(benchmark::State& state) {
+  std::vector<float> input(N * N, 20);
+  std::vector<float> output(N * N, 0);
+  auto a = uchen::math::AsColumnMajorView<N, N>(std::span<const float>(input));
   for (auto _ : state) {
-    benchmark::DoNotOptimize(Softmax(weights));
+    uchen::math::AsColumnMajorView<N, N>(std::span<float>(output)) = Softmax(a);
+    benchmark::DoNotOptimize(output[20]);
   }
 }
 
-static void BM_SoftmaxDouble(benchmark::State& state) {
-  float v = 700;
-  uchen::CategoricalResult<std::string_view, 5> result(
-      {"a", "b", "c", "d", "e"}, {v, v, v, v, v});
+void BM_Row(benchmark::State& state) {
+  std::vector<float> input(N * N, 20);
+  std::vector<float> output(N * N, 0);
+  auto a = uchen::math::AsRowMajorView<N, N>(std::span<const float>(input));
   for (auto _ : state) {
-    benchmark::DoNotOptimize(result.Softmax());
+    uchen::math::AsRowMajorView<N, N>(std::span<float>(output)) = Softmax(a);
+    benchmark::DoNotOptimize(output[20]);
   }
 }
 
-template <typename V>
-static void BM_Square(benchmark::State& state) {
-  V v = V(3.0);
+void BM_Cross(benchmark::State& state) {
+  std::vector<float> input(N * N, 20);
+  std::vector<float> output(N * N, 0);
+  auto a = uchen::math::AsRowMajorView<N, N>(std::span<const float>(input));
   for (auto _ : state) {
-    benchmark::DoNotOptimize(v * v);
+    uchen::math::AsColumnMajorView<N, N>(std::span<float>(output)) = Softmax(a);
+    benchmark::DoNotOptimize(output[20]);
   }
 }
 
-BENCHMARK(BM_SoftmaxFloat);
-BENCHMARK(BM_SoftmaxDouble);
-BENCHMARK(BM_Square<_Float16>);
-BENCHMARK(BM_Square<float>);
-BENCHMARK(BM_Square<double>);
-BENCHMARK(BM_Square<long double>);
+/*
+GCC:
+-----------------------------------------------------
+Benchmark           Time             CPU   Iterations
+-----------------------------------------------------
+BM_Column      894350 ns       953312 ns          725
+BM_Row       21035533 ns     22422403 ns           31
+BM_Cross     10001458 ns     10660809 ns           58
+
+Clang:
+-----------------------------------------------------
+Benchmark           Time             CPU   Iterations
+-----------------------------------------------------
+BM_Column     1432443 ns      1455113 ns          471
+BM_Row       22086310 ns     22976358 ns           31
+BM_Cross     11404660 ns     12008418 ns           60
+*/
+
+BENCHMARK(BM_Column);
+BENCHMARK(BM_Row);
+BENCHMARK(BM_Cross);
+
+}  // namespace
 
 BENCHMARK_MAIN();

@@ -3,6 +3,7 @@
 
 #include <stddef.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <limits>
@@ -12,6 +13,8 @@
 
 #include "uchen/layer_traits.h"
 #include "uchen/linear.h"
+#include "uchen/math/matrix.h"
+#include "uchen/math/softmax.h"
 #include "uchen/vector.h"
 
 namespace uchen {
@@ -26,7 +29,7 @@ class CategoricalResult {
   CategoricalResult() = default;
 
   CategoricalResult(const std::array<Category, S>& categories,
-                    Vector<double, S> weights)
+                    Vector<float, S> weights)
       : categories_(categories), weights_(std::move(weights)) {
     best_ = std::numeric_limits<size_t>::max();
     double best_weight = std::numeric_limits<double>::lowest();
@@ -56,29 +59,14 @@ class CategoricalResult {
     return categories_[best_];
   }
 
-  Vector<double, S> raw_weights() const { return weights_; }
+  Vector<float, S> raw_weights() const { return weights_; }
   std::array<Category, S> categories() const { return categories_; }
 
-  Vector<float, S> Softmax() const {
-    // Double because the numbers can get big.
-    std::array<double, S> exps;
-    std::span span = weights_.data();
-    double sum = 0;
-    for (size_t i = 0; i < S; ++i) {
-      exps[i] = std::exp(span[i]);
-      sum += exps[i];
-    }
-    for (size_t i = 0; i < S; ++i) {
-      exps[i] /= sum;
-    }
+  math::ColumnMajorMatrix<S, 1> Softmax() const {
     // Now the range is [0, 1], double is overkill. Typecast is fine, there will
     // be a limited number of categories.
-    auto result = memory::ArrayStore<float, S>::NewInstance();
-    auto data = result->data();
-    for (size_t i = 0; i < S; ++i) {
-      data[i] = exps[i];
-    }
-    return Vector<float, S>(std::move(result));
+    return math::Softmax(
+        math::AsColumnMajorView<S, 1>(std::span<const float>(weights_.data())));
   }
 
   template <std::equality_comparable_with<Category> C>
@@ -99,12 +87,13 @@ class CategoricalResult {
     } else {
       absl::Format(&sink, "C(%v){", category.best_match());
     }
-    Vector softmax = category.Softmax();
+    math::Matrix softmax = category.Softmax();
+    auto it = softmax.begin_across();
     for (size_t i = 0; i < S; ++i) {
       if constexpr (std::is_arithmetic_v<Category>) {
-        absl::Format(&sink, "%d: %2.2f", category.categories_[i], softmax[i]);
+        absl::Format(&sink, "%d: %2.2f", category.categories_[i], *it++);
       } else {
-        absl::Format(&sink, "%v: %2.2f", category.categories_[i], softmax[i]);
+        absl::Format(&sink, "%v: %2.2f", category.categories_[i], *it++);
       }
       if (i < S - 1) {
         absl::Format(&sink, ", ");
@@ -119,7 +108,7 @@ class CategoricalResult {
 
  private:
   std::array<Category, S> categories_;
-  Vector<double, S> weights_;
+  Vector<float, S> weights_;
   size_t best_;
 };
 
@@ -145,12 +134,10 @@ class Categories {
 
   CategoricalResult<Category, S> operator()(const input_t& inputs) const {
     DCHECK_EQ(inputs.size(), S);
-    auto store = memory::ArrayStore<double, S>::NewInstance();
-    for (size_t i = 0; i < S; ++i) {
-      store->data()[i] = inputs[i];
-    }
+    auto store = memory::ArrayStore<float, S>::NewInstance();
+    std::copy(inputs.begin(), inputs.end(), store->data().begin());
     return CategoricalResult<Category, S>(categories_,
-                                          Vector<double, S>(std::move(store)));
+                                          Vector<float, S>(std::move(store)));
   }
 
   constexpr std::span<const Category, S> categories() const {

@@ -47,8 +47,20 @@ void Multiply(const Matrix<S1>& a_, const Matrix<S2>& b_, auto& result) {
   });
 }
 
+template <typename S1, typename S2>
+void Multiply(const Matrix<S1>& a, const Matrix<S2>& b, auto& result) {
+  constexpr size_t RC = S1::C;
+  PerElement(result, [&](uint32_t r, uint32_t c) {
+    float sum = 0;
+    for (uint32_t rc = 0; rc < RC; ++rc) {
+      sum += a.GetRowMajor(r * RC + rc) * b.GetColumnMajor(c * RC + rc);
+    }
+    return sum;
+  });
+}
+
 template <ColumnContinuous S1, RowContinuous S2, ColumnContinuous S3>
-void Multiply(const Matrix<S1>& a_, const Matrix<S2>& b_, S3& result) {
+void MultiplyBest(const Matrix<S1>& a_, const Matrix<S2>& b_, S3& result) {
   constexpr size_t R = S1::R;
   constexpr size_t RC = S1::C;
   constexpr size_t C = S2::C;
@@ -64,18 +76,6 @@ void Multiply(const Matrix<S1>& a_, const Matrix<S2>& b_, S3& result) {
 }
 
 template <typename S1, typename S2>
-void Multiply(const Matrix<S1>& a, const Matrix<S2>& b, auto& result) {
-  constexpr size_t RC = S1::C;
-  PerElement(result, [&](uint32_t r, uint32_t c) {
-    float sum = 0;
-    for (uint32_t rc = 0; rc < RC; ++rc) {
-      sum += a.GetRowMajor(r * RC + rc) * b.GetColumnMajor(c * RC + rc);
-    }
-    return sum;
-  });
-}
-
-template <typename S1, typename S2>
   requires(S1::C == S2::R)
 class Multiplication {
  public:
@@ -85,7 +85,12 @@ class Multiplication {
   template <typename S>
     requires(S::R == S1::R && S::C == S2::C)
   constexpr void operator()(Matrix<S>& result) const {
-    Multiply(a_, b_, result);
+    if constexpr (ColumnContinuous<S1> && RowContinuous<S2> &&
+                  ColumnContinuous<S>) {
+      MultiplyBest(a_, b_, result);
+    } else {
+      Multiply(a_, b_, result);
+    }
   }
 
  private:

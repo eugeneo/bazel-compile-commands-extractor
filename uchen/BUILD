@@ -41,6 +41,7 @@ cc_library(
     visibility = ["//visibility:public"],
     deps = [
         ":runtime",
+        "//uchen/math:softmax",
     ],
 )
 

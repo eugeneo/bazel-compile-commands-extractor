@@ -26,5 +26,19 @@ cc_library(
         "@abseil-cpp//absl/log:log",
         "@highway//:dot",
         "@highway//:hwy",
+        "@highway//:math",
+        "@highway//:unroller",
+    ],
+)
+
+cc_library(
+    name = "softmax",
+    srcs = [],
+    hdrs = ["softmax.h"],
+    deps = [
+        ":matrix",
+        "@abseil-cpp//absl/log:check",
+        "@abseil-cpp//absl/log:log",
+        "@abseil-cpp//absl/strings:str_format",
     ],
 )

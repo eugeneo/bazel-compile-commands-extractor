@@ -1,49 +1,11 @@
 #ifndef UCHEN_TEST_LIB_H
 #define UCHEN_TEST_LIB_H
 
-#include <memory>
-#include <ostream>
-#include <utility>
-#include <valarray>
+#include <vector>
 
-#include "gmock/gmock.h"
-#include "uchen/parameters.h"
-
-namespace std {
-
-template <typename T>
-void PrintTo(const std::valarray<T>& array, std::ostream* os) {
-  *os << "[" << array.size() << "]{";
-  bool first = true;
-  for (auto& v : array) {
-    if (!first) {
-      *os << ", ";
-    }
-    *os << v;
-    first = false;
-  }
-  *os << "}";
-}
-
-}  // namespace std
+#include <gtest/gtest.h>
 
 namespace uchen::testing {
-
-MATCHER_P(EqValarray, expected, "") {
-  if (arg.size() != expected.size()) {
-    *result_listener << "size mismatch: " << arg.size()
-                     << " != " << expected.size();
-    return false;
-  }
-  for (std::size_t i = 0; i < arg.size(); ++i) {
-    if (arg[i] < expected[i] - 0.005f || arg[i] > expected[i] + 0.005f) {
-      *result_listener << "value mismatch at index " << i << ": " << arg[i]
-                       << " != " << expected[i];
-      return false;
-    }
-  }
-  return true;
-}
 
 inline std::vector<float> RearrangeLinear(
     const std::vector<std::vector<float>>& data) {

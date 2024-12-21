@@ -53,7 +53,7 @@ class alignas(8) ArrayStore final : public memory::Deletable {
     std::copy(std::move_iterator(init.begin()), std::move_iterator(init.end()),
               data_.begin());
   }
-  explicit ArrayStore(std::forward_iterator auto begin, auto end) {
+  explicit ArrayStore(auto begin, auto end) {
     std::copy(begin, end, data_.begin());
   }
 

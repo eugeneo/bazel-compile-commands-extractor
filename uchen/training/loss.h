@@ -22,7 +22,9 @@ struct CrossEntropy {
   template <typename Cat, size_t S>
   Vector<float, S> Gradient(const CategoricalResult<Cat, S>& y,
                             const C& y_hat) const {
-    auto result = memory::ArrayStore<float, S>::NewInstance(y.Softmax().data());
+    auto sm = y.Softmax();
+    auto result =
+        memory::ArrayStore<float, S>::NewInstance(sm.begin(), sm.end());
     result->data()[y.IndexOf(y_hat)] -= 1;
     return Vector<float, S>(std::move(result));
   }
@@ -35,7 +37,7 @@ struct CrossEntropy {
     for (const auto& [category, weight] : y.MatchDetails()) {
       ++i;
       if (category == y_hat) {
-        double v = y.Softmax()[i];
+        float v = y.Softmax().GetColumnMajor(i);
         // Weight should never be zero. But is there truly anyone we can trust
         // in this world?
         return -std::log(v == 0 ? std::numeric_limits<float>::min() : v);
