@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <tuple>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -9,6 +10,8 @@
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
 
+#include "gtest/gtest.h"
+#include "uchen/math/concepts.h"
 #include "uchen/math/matrix.h"
 
 namespace uchen::math::testing {
@@ -29,15 +32,66 @@ TEST(SoftmaxTest, SingleColumn) {
   }
 }
 
-TEST(SoftmaxTest, ThirtyOneByThirtyOneColumn) {
-  constexpr size_t N = 31;
-  ColumnMajorMatrix<N, N> m = FnMatrix<N, N>(
+class NameGenerator {
+ public:
+  template <typename T>
+  static std::string GetName(int i) {
+    return absl::StrCat(name<std::tuple_element_t<0, T>>(), " x ",
+                        name<std::tuple_element_t<1, T>>());
+  }
+
+ private:
+  template <typename T>
+  static std::string name() {
+    if constexpr (RowContinuous<T>) {
+      return "Row";
+    } else if constexpr (ColumnContinuous<T>) {
+      return "Column";
+    } else {
+      return "Unknown";
+    }
+  }
+};
+
+template <typename T>
+class ThirtyOneByThirtyOne : public ::testing::Test {
+ public:
+  using input_type = std::tuple_element_t<0, T>;
+  using output_type = std::tuple_element_t<1, T>;
+};
+
+using MyTypes31 = ::testing::Types<
+    std::tuple<ColumnMajorMatrix<31, 31>, ColumnMajorMatrix<31, 31>>,
+    std::tuple<RowMajorMatrix<31, 31>, RowMajorMatrix<31, 31>>,
+    std::tuple<RowMajorMatrix<31, 31>, ColumnMajorMatrix<31, 31>>,
+    std::tuple<ColumnMajorMatrix<31, 31>, RowMajorMatrix<31, 31>>>;
+
+TYPED_TEST_SUITE(ThirtyOneByThirtyOne, MyTypes31, NameGenerator);
+
+template <typename T>
+class TwoByTwo : public ::testing::Test {
+ public:
+  using input_type = std::tuple_element_t<0, T>;
+  using output_type = std::tuple_element_t<1, T>;
+};
+
+using MyTypes2 = ::testing::Types<
+    std::tuple<ColumnMajorMatrix<2, 2>, ColumnMajorMatrix<2, 2>>,
+    std::tuple<RowMajorMatrix<2, 2>, RowMajorMatrix<2, 2>>,
+    std::tuple<RowMajorMatrix<2, 2>, ColumnMajorMatrix<2, 2>>,
+    std::tuple<ColumnMajorMatrix<2, 2>, RowMajorMatrix<2, 2>>>;
+
+TYPED_TEST_SUITE(TwoByTwo, MyTypes2, NameGenerator);
+
+TYPED_TEST(TwoByTwo, Sm) {
+  constexpr size_t N = 2;
+  typename TestFixture::input_type m = FnMatrix<N, N>(
       +[](uint32_t r, uint32_t c) { return 1.f + static_cast<float>(r == c); });
-  ColumnMajorMatrix<N, N> s = Softmax(m);
+  typename TestFixture::input_type s = Softmax(m);
   std::array<float, N * N> expected;
-  expected.fill(0.03f);
+  expected.fill(0.2689f);
   for (size_t i = 0; i < N; ++i) {
-    expected[i * N + i] = 0.083f;
+    expected[i * N + i] = 0.7310f;
   }
   auto it = s.begin_across();
   for (size_t c = 0; c < N; ++c) {
@@ -48,49 +102,11 @@ TEST(SoftmaxTest, ThirtyOneByThirtyOneColumn) {
   }
 }
 
-TEST(SoftmaxTest, ThirtyOneByThirtyOneRow) {
-  constexpr size_t N = 31;
-  RowMajorMatrix<N, N> m = FnMatrix<N, N>(
+TYPED_TEST(ThirtyOneByThirtyOne, Sm) {
+  constexpr size_t N = TestFixture::input_type::R;
+  typename TestFixture::input_type m = FnMatrix<N, N>(
       +[](uint32_t r, uint32_t c) { return 1.f + static_cast<float>(r == c); });
-  RowMajorMatrix<N, N> s = Softmax(m);
-  std::array<float, N * N> expected;
-  expected.fill(0.03f);
-  for (size_t i = 0; i < N; ++i) {
-    expected[i * N + i] = 0.083f;
-  }
-  auto it = s.begin_across();
-  for (size_t c = 0; c < N; ++c) {
-    for (size_t r = 0; r < N; ++r) {
-      EXPECT_NEAR(*it++, expected[c * N + r], 1e-3)
-          << "element " << r << ", " << c;
-    }
-  }
-}
-
-TEST(SoftmaxTest, ThirtyOneByThirtyOneDiff) {
-  constexpr size_t N = 31;
-  ColumnMajorMatrix<N, N> m = FnMatrix<N, N>(
-      +[](uint32_t r, uint32_t c) { return 1.f + static_cast<float>(r == c); });
-  RowMajorMatrix<N, N> s = Softmax(m);
-  std::array<float, N * N> expected;
-  expected.fill(0.03f);
-  for (size_t i = 0; i < N; ++i) {
-    expected[i * N + i] = 0.083f;
-  }
-  auto it = s.begin_across();
-  for (size_t c = 0; c < N; ++c) {
-    for (size_t r = 0; r < N; ++r) {
-      EXPECT_NEAR(*it++, expected[c * N + r], 1e-3)
-          << "element " << r << ", " << c;
-    }
-  }
-}
-
-TEST(SoftmaxTest, ThirtyOneByThirtyOneFromFn) {
-  constexpr size_t N = 31;
-  auto m = FnMatrix<N, N>(
-      +[](uint32_t r, uint32_t c) { return 1.f + static_cast<float>(r == c); });
-  RowMajorMatrix<N, N> s = Softmax(m);
+  typename TestFixture::input_type s = Softmax(m);
   std::array<float, N * N> expected;
   expected.fill(0.03f);
   for (size_t i = 0; i < N; ++i) {

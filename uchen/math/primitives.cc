@@ -1,4 +1,7 @@
+#include "uchen/math/primitives.h"
+
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -111,9 +114,8 @@ hn::VFromD<D> Max(D d, const float* HWY_RESTRICT inp, size_t split,
 }
 
 template <typename D>
-hn::VFromD<D> Exp(D d, hn::VFromD<D> v, const float* HWY_RESTRICT inp,
-                  float* HWY_RESTRICT out, hn::VFromD<D> max, size_t split,
-                  size_t end) {
+hn::VFromD<D> Exp(D d, const float* HWY_RESTRICT inp, float* HWY_RESTRICT out,
+                  hn::VFromD<D> max, size_t split, size_t end) {
   using V = hn::VFromD<D>;
   V accum = Zero(d);
   size_t r;
@@ -204,12 +206,73 @@ HWY_ATTR void CWSoftmax(std::span<const float> in, std::span<float> out,
   constexpr D d;
   using V = hn::VFromD<D>;
   const size_t end = rows & ~static_cast<size_t>(hn::Lanes(d) - 1);
+  const float* inp = in.data();
+  float* o = out.data();
   for (size_t c = 0; c < in.size(); c += rows) {
-    const float* inp = in.data() + c;
-    float* o = out.data() + c;
     V max = Max(d, inp, end, rows);
-    V accum = Exp(d, max, inp, o, max, end, rows);
+    V accum = Exp(d, inp, o, max, end, rows);
     Div(d, accum, o, end, rows);
+    inp += rows;
+    o += rows;
+  }
+}
+
+HWY_ATTR void RWSoftmax(std::span<const float> in, std::span<float> out,
+                        uint32_t cols) {
+  using D = hn::ScalableTag<float>;
+  constexpr D d;
+  using V = hn::VFromD<D>;
+  const size_t rows = in.size() / cols;
+  size_t split = cols & ~static_cast<size_t>(hn::Lanes(d) - 1);
+  size_t c = 0;
+  for (; c < split; c += hn::Lanes(d)) {
+    V max = Set(d, -std::numeric_limits<float>::infinity());
+    const float* HWY_RESTRICT base = in.data() + c;
+    for (size_t r = 0; r < rows; ++r) {
+      max = Max(max, LoadU(d, base));
+      base += cols;
+    }
+    base = in.data() + c;
+    float* o = out.data() + c;
+    V accum = Zero(d);
+    for (size_t r = 0; r < rows; ++r) {
+      V exp = Exp(d, Sub(LoadU(d, base), max));
+      accum = Add(accum, exp);
+      StoreU(exp, d, o);
+      base += cols;
+      o += cols;
+    }
+    base = in.data() + c;
+    o = out.data() + c;
+    for (size_t r = 0; r < rows; ++r) {
+      StoreU(Div(LoadU(d, o), accum), d, o);
+      base += cols;
+      o += cols;
+    }
+  }
+  std::array<float, hn::MaxLanes(d)> maxs;
+  maxs.fill(-std::numeric_limits<float>::infinity());
+  for (size_t r = 0; r < rows; ++r) {
+    const float* HWY_RESTRICT base = in.data() + r * cols + split;
+    for (size_t c = 0; c < cols - split; ++c) {
+      maxs[c] = std::max(maxs[c], base[c]);
+    }
+  }
+  std::array<float, hn::MaxLanes(d)> sums;
+  sums.fill(0);
+  for (size_t r = 0; r < rows; ++r) {
+    const float* HWY_RESTRICT base = in.data() + r * cols + split;
+    float* o = out.data() + r * cols + split;
+    for (size_t c = 0; c < cols - split; ++c) {
+      o[c] = std::exp(base[c] - maxs[c]);
+      sums[c] += o[c];
+    }
+  }
+  for (size_t r = 0; r < rows; ++r) {
+    float* o = out.data() + r * cols + split;
+    for (size_t c = 0; c < cols - split; ++c) {
+      o[c] /= sums[c];
+    }
   }
 }
 
@@ -241,6 +304,11 @@ void MatrixByVector(std::span<const float> a, std::span<const float> b,
 void ColumnWiseSoftmax(std::span<const float> in, std::span<float> out,
                        uint32_t rows) {
   HWY_STATIC_DISPATCH(CWSoftmax)(in, out, rows);
+}
+
+void RowWiseSoftmax(std::span<const float> in, std::span<float> out,
+                    uint32_t cols) {
+  HWY_STATIC_DISPATCH(RWSoftmax)(in, out, cols);
 }
 
 uint16_t GetLanesForTest() { return HWY_STATIC_DISPATCH(GetLanes)(); }

@@ -20,6 +20,13 @@ void Softmax(const Matrix<S1>& input, Matrix<S2>& output) {
   ColumnWiseSoftmax(input_span, output_span, S1::R);
 }
 
+template <RowContinuous S1, RowContinuous S2>
+void Softmax(const Matrix<S1>& input, Matrix<S2>& output) {
+  std::span input_span{std::to_address(input.begin()), input.size()};
+  std::span output_span{std::to_address(output.begin()), output.size()};
+  RowWiseSoftmax(input_span, output_span, S1::C);
+}
+
 template <typename S1, typename S2>
 void Softmax(const Matrix<S1>& input, Matrix<S2>& output) {
   for (uint32_t c = 0; c < S1::C; ++c) {

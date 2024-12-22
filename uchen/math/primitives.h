@@ -18,6 +18,10 @@ void MatrixByVector(std::span<const float> a, std::span<const float> b,
 void ColumnWiseSoftmax(std::span<const float> in, std::span<float> out,
                        uint32_t rows);
 
+// Softmax that walks the matrix that is stored in row-major format.
+void RowWiseSoftmax(std::span<const float> in, std::span<float> out,
+                    uint32_t cols);
+
 // Returns the number of SIMD lanes.
 // Code outside this header should not use this function. It is only here for
 // tests that need to test edge cases.
