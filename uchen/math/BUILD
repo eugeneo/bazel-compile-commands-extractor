@@ -24,10 +24,10 @@ cc_library(
     deps = [
         "@abseil-cpp//absl/log:check",
         "@abseil-cpp//absl/log:log",
+        "@highway//:algo",
         "@highway//:dot",
         "@highway//:hwy",
         "@highway//:math",
-        "@highway//:unroller",
     ],
 )
 

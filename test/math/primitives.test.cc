@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <span>
+#include <vector>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -14,8 +15,6 @@
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
 #include "absl/log/log.h"  // IWYU pragma: keep
-
-#include "hwy/highway.h"
 
 namespace uchen::math::testing {
 namespace {
@@ -41,8 +40,8 @@ TEST(PrimitivesTest, DotProduct_2LengthNoCrash) {
 TEST(PrimitivesTest, DotProduct_MulLarge) {
   // Make it not a power of 2. Some SIMD pain.
   constexpr uint32_t N = 1024 * 512 - 3;
-  std::array<float, N> a;
-  std::array<float, N> b;
+  std::vector<float> a(N);
+  std::vector<float> b(N);
   for (size_t i = 0; i < N; ++i) {
     a[i] = 1.f / static_cast<float>(i + 2);
     b[i] = static_cast<float>(i + 2) / static_cast<float>(N);
@@ -142,7 +141,6 @@ TEST(PrimitivesTest, MatrixByVectorRight) {
 TEST(PrimitivesTest, MatrixByVectorCorner) {
   size_t Cols = GetLanesForTest() - 1;
   size_t Rows = GetLanesForTest() - 1;
-  LOG(INFO) << "Cols: " << Cols << " Rows: " << Rows;
   std::array<float, kMaxLanes * kMaxLanes * 2> a;
   std::array<float, kMaxLanes * 2> b;
   for (size_t i = 0; i < Cols; ++i) {

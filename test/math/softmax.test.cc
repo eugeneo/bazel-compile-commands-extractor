@@ -20,7 +20,8 @@ namespace {
 TEST(SoftmaxTest, SingleColumn) {
   auto m = FnMatrix<16, 1>(
       +[](uint32_t r, uint32_t c) { return 1.f + static_cast<float>(r == 4); });
-  ColumnMajorMatrix<16, 1> s = Softmax(m);
+  ColumnMajorMatrix<16, 1> s;
+  Softmax(m, s);
   std::array<float, 16> expected;
   expected.fill(0.0564389);
   expected[4] = 0.153417;

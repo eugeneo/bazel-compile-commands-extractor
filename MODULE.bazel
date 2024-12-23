@@ -1,10 +1,11 @@
-'''
+"""
 Uchen core - ML framework
-'''
+"""
 module(name = "uchen-core", version = "0.1", compatibility_level = 1)
 
 bazel_dep(name = "abseil-cpp", version = "20240722.0.bcr.2")
 bazel_dep(name = "highway", version = "1.2.0")
+
 git_override(
     module_name = "highway",
     remote = "https://github.com/google/highway.git",
@@ -32,8 +33,3 @@ git_override(
     remote = "https://github.com/eugeneo/bazel-compile-commands-extractor.git",
     commit = "0ae99b7adb025b251962942f6e8a698a5539888b",
 )
-
-# local_path_override(
-#     module_name = "hedron_compile_commands",
-#     path = "/home/eostroukhov/code/misc/bazel-compile-commands-extractor",
-# )

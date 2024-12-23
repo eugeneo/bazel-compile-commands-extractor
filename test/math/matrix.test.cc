@@ -117,12 +117,6 @@ TEST(MatrixTest, IterateAcrossColumnMajor) {
   m.GetRowMajorRef(2) = 42;
   EXPECT_THAT(std::vector<float>(m.begin_across(), m.end_across()),
               ::testing::ElementsAre(0, 42, 4, 1, 3, 5));
-  static_assert(
-      std::is_same_v<decltype(std::declval<decltype(m)>().begin_across()),
-                     float*>);
-  EXPECT_TRUE(
-      (std::is_same_v<decltype(std::declval<decltype(m)>().begin_across()),
-                      float*>));
   auto it = m.begin_across();
   ++it;
   *it = 10;
