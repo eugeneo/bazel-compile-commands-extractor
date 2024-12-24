@@ -1,6 +1,5 @@
 #include "uchen/math/primitives.h"
 
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -15,6 +14,7 @@
 #include "hwy/contrib/dot/dot-inl.h"
 #include "hwy/contrib/math/math-inl.h"
 #include "hwy/highway.h"
+#include "hwy/print-inl.h"
 
 namespace uchen::math {
 
@@ -26,52 +26,100 @@ namespace HWY_NAMESPACE {
 namespace {
 
 template <typename D>
-hn::VFromD<D> Max(D d, const float* HWY_RESTRICT inp, size_t split,
-                  size_t end) {
-  using V = hn::VFromD<D>;
-  V max = Set(d, -std::numeric_limits<float>::infinity());
-  const float* HWY_RESTRICT r = inp;
-  for (; r < inp + split; r += hn::Lanes(d)) {
-    max = Max(max, LoadU(d, r));
-  }
-  float scalar = 0;
-  for (; r < inp + end; ++r) {
-    scalar = std::max(scalar, *r);
-  }
-  return Max(Set(d, scalar), SumOfLanes(d, max));
-}
-
-template <typename D>
-hn::VFromD<D> Exp(D d, const float* HWY_RESTRICT inp, float* HWY_RESTRICT out,
-                  hn::VFromD<D> max, size_t split, size_t end) {
+hn::VFromD<D> ColumnExpSum(D d, const float* HWY_RESTRICT inp,
+                           float* HWY_RESTRICT out, hn::VFromD<D> max,
+                           size_t split, size_t end) {
   using V = hn::VFromD<D>;
   V accum = Zero(d);
-  size_t r;
-  for (r = 0; r < split; r += hn::Lanes(d)) {
-    V exp = Exp(d, Sub(LoadU(d, inp + r), max));
+  hn::Transform1(d, out, split, inp, [max, &accum](D d, V, V in) {
+    auto exp = Exp(d, Sub(in, max));
     accum = Add(accum, exp);
-    StoreU(exp, d, out + r);
+    return exp;
+  });
+  V remaining = Zero(d);
+  if (split <= end) {
+    auto m = FirstN(d, end - split);
+    remaining =
+        IfThenElseZero(m, Exp(d, Sub(LoadN(d, inp + split, end - split), max)));
+    StoreN(remaining, d, out + split, end & (hn::Lanes(d) - 1));
   }
-  float sum = 0;
-  float scalar = GetLane(max);
-  for (; r < end; ++r) {
-    out[r] = std::exp(inp[r] - scalar);
-    sum += out[r];
+  return SumOfLanes(d, Add(accum, remaining));
+}
+
+struct FullVector {
+  template <typename D>
+  hn::VFromD<D> Load(D d, const float* HWY_RESTRICT in) const {
+    return LoadU(d, in);
   }
-  return Add(Set(d, sum), SumOfLanes(d, accum));
+
+  template <typename D>
+  void Store(hn::VFromD<D> v, D d, float* HWY_RESTRICT out) const {
+    StoreU(v, d, out);
+  }
+};
+
+class PartialVector {
+ public:
+  explicit PartialVector(size_t lanes) : lanes(lanes) {}
+
+  template <typename D>
+  hn::VFromD<D> Load(D d, const float* HWY_RESTRICT in) const {
+    return LoadN(d, in, lanes);
+  }
+
+  template <typename D>
+  void Store(hn::VFromD<D> v, D d, float* HWY_RESTRICT out) const {
+    StoreN(v, d, out, lanes);
+  }
+
+ private:
+  size_t lanes;
+};
+
+template <typename D>
+hn::VFromD<D> ParallelMax(D d, const float* HWY_RESTRICT in, size_t count,
+                          size_t stride, const auto& ld) {
+  using V = hn::VFromD<D>;
+  V max = Set(d, -std::numeric_limits<float>::infinity());
+  for (size_t r = 0; r < count; ++r) {
+    max = Max(max, ld.Load(d, in));
+    in += stride;
+  }
+  return max;
 }
 
 template <typename D>
-void Div(D d, hn::VFromD<D> divisor, float* HWY_RESTRICT out, size_t split,
-         size_t count) {
-  size_t r;
-  for (r = 0; r < split; r += hn::Lanes(d)) {
-    StoreU(Div(LoadU(d, out + r), divisor), d, out + r);
+hn::VFromD<D> ParallelExpSum(D d, const float* HWY_RESTRICT in,
+                             float* HWY_RESTRICT out, hn::VFromD<D> max,
+                             size_t count, size_t stride, const auto& ld) {
+  using V = hn::VFromD<D>;
+  V sum = Zero(d);
+  for (size_t r = 0; r < count; ++r) {
+    V exp = Exp(d, Sub(ld.Load(d, in), max));
+    sum = Add(sum, exp);
+    ld.Store(exp, d, out);
+    in += stride;
+    out += stride;
   }
-  float sum = GetLane(divisor);
-  for (; r < count; ++r) {
-    out[r] /= sum;
+  return sum;
+}
+
+template <typename D>
+void ParallelDiv(D d, float* HWY_RESTRICT inout, hn::VFromD<D> sum,
+                 size_t count, size_t stride, const auto& ld) {
+  for (size_t r = 0; r < count; ++r) {
+    ld.Store(Div(ld.Load(d, inout), sum), d, inout);
+    inout += stride;
   }
+}
+
+template <typename D>
+void ParallelSoftmax(D d, const float* HWY_RESTRICT in, float* HWY_RESTRICT out,
+                     size_t count, size_t stride, const auto& ld) {
+  using V = hn::VFromD<D>;
+  V max = ParallelMax(d, in, count, stride, ld);
+  V sum = ParallelExpSum(d, in, out, max, count, stride, ld);
+  ParallelDiv(d, out, sum, count, stride, ld);
 }
 
 }  // namespace
@@ -101,9 +149,12 @@ HWY_ATTR void CWSoftmax(std::span<const float> in, std::span<float> out,
   const float* inp = in.data();
   float* o = out.data();
   for (size_t c = 0; c < in.size(); c += rows) {
-    V max = Max(d, inp, end, rows);
-    V accum = Exp(d, inp, o, max, end, rows);
-    Div(d, accum, o, end, rows);
+    V max = Set(d, -std::numeric_limits<float>::infinity());
+    hn::Foreach(d, inp, rows, max, [&max](D d, V v) { max = Max(max, v); });
+    max = hn::MaxOfLanes(d, max);
+    V divisor = ColumnExpSum(d, inp, o, max, end, rows);
+    hn::Transform(d, o, rows,
+                  [divisor](D, hn::VFromD<D> v) { return Div(v, divisor); });
     inp += rows;
     o += rows;
   }
@@ -113,58 +164,15 @@ HWY_ATTR void RWSoftmax(std::span<const float> in, std::span<float> out,
                         uint32_t cols) {
   using D = hn::ScalableTag<float>;
   constexpr D d;
-  using V = hn::VFromD<D>;
   const size_t rows = in.size() / cols;
-  size_t split = cols & ~static_cast<size_t>(hn::Lanes(d) - 1);
-  size_t c = 0;
-  for (; c < split; c += hn::Lanes(d)) {
-    V max = Set(d, -std::numeric_limits<float>::infinity());
-    const float* HWY_RESTRICT base = in.data() + c;
-    for (size_t r = 0; r < rows; ++r) {
-      max = Max(max, LoadU(d, base));
-      base += cols;
-    }
-    base = in.data() + c;
-    float* o = out.data() + c;
-    V accum = Zero(d);
-    for (size_t r = 0; r < rows; ++r) {
-      V exp = Exp(d, Sub(LoadU(d, base), max));
-      accum = Add(accum, exp);
-      StoreU(exp, d, o);
-      base += cols;
-      o += cols;
-    }
-    base = in.data() + c;
-    o = out.data() + c;
-    for (size_t r = 0; r < rows; ++r) {
-      StoreU(Div(LoadU(d, o), accum), d, o);
-      base += cols;
-      o += cols;
-    }
+  size_t full_columns = cols & ~static_cast<size_t>(hn::Lanes(d) - 1);
+  FullVector full;
+  for (size_t c = 0; c < full_columns; c += hn::Lanes(d)) {
+    ParallelSoftmax(d, in.data() + c, out.data() + c, rows, cols, full);
   }
-  std::array<float, hn::MaxLanes(d)> maxs;
-  maxs.fill(-std::numeric_limits<float>::infinity());
-  for (size_t r = 0; r < rows; ++r) {
-    const float* HWY_RESTRICT base = in.data() + r * cols + split;
-    for (size_t c = 0; c < cols - split; ++c) {
-      maxs[c] = std::max(maxs[c], base[c]);
-    }
-  }
-  std::array<float, hn::MaxLanes(d)> sums;
-  sums.fill(0);
-  for (size_t r = 0; r < rows; ++r) {
-    const float* HWY_RESTRICT base = in.data() + r * cols + split;
-    float* o = out.data() + r * cols + split;
-    for (size_t c = 0; c < cols - split; ++c) {
-      o[c] = std::exp(base[c] - maxs[c]);
-      sums[c] += o[c];
-    }
-  }
-  for (size_t r = 0; r < rows; ++r) {
-    float* o = out.data() + r * cols + split;
-    for (size_t c = 0; c < cols - split; ++c) {
-      o[c] /= sums[c];
-    }
+  if (full_columns != cols) {
+    ParallelSoftmax(d, in.data() + full_columns, out.data() + full_columns,
+                    rows, cols, PartialVector(cols - full_columns));
   }
 }
 

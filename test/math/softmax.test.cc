@@ -116,7 +116,7 @@ TYPED_TEST(ThirtyOneByThirtyOne, Sm) {
   auto it = s.begin_across();
   for (size_t c = 0; c < N; ++c) {
     for (size_t r = 0; r < N; ++r) {
-      EXPECT_NEAR(*it++, expected[c * N + r], 1e-3)
+      ASSERT_NEAR(*it++, expected[c * N + r], 1e-3)
           << "element " << r << ", " << c;
     }
   }
