@@ -58,6 +58,22 @@ Benchmark           Time             CPU   Iterations
 BM_Column     1610274 ns      1756506 ns          399
 BM_Row        3223952 ns      3514578 ns          197
 BM_Cross     10247907 ns     11176722 ns           60
+
+VC++:
+-----------------------------------------------------
+Benchmark           Time             CPU   Iterations
+-----------------------------------------------------
+BM_Column     1053070 ns      1045850 ns          747
+BM_Row        3218425 ns      3208705 ns          224
+BM_Cross     12231350 ns     12187500 ns           50
+
+Clang M2
+-----------------------------------------------------
+Benchmark           Time             CPU   Iterations
+-----------------------------------------------------
+BM_Column      979890 ns       979660 ns          686
+BM_Row        2762588 ns      2762107 ns          252
+BM_Cross      5792393 ns      5791119 ns          126
 */
 
 BENCHMARK(BM_Column);
