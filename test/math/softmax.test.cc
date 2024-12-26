@@ -122,6 +122,16 @@ TYPED_TEST(ThirtyOneByThirtyOne, Sm) {
   }
 }
 
+TEST(SimpleSoftmax, TakenFromAttnTest) {
+  std::array<float, 6> m = {0, 1, 1, 0, .1, .1};
+  math::RowMajorMatrix<2, 3> o = Softmax(math::AsColumnMajorView<2, 3>(m));
+  EXPECT_THAT(o,
+              ::testing::ElementsAre(::testing::FloatNear(0.269, 0.001),
+                                     ::testing::FloatNear(0.731, 0.001), .5f,
+                                     ::testing::FloatNear(0.731, 0.001),
+                                     ::testing::FloatNear(0.269, 0.001), .5f));
+}
+
 }  // namespace
 }  // namespace uchen::math::testing
 

@@ -10,6 +10,7 @@
 
 #include "uchen/inferrence_context.h"
 #include "uchen/layer_traits.h"
+#include "uchen/math/matrix.h"
 #include "uchen/memory.h"
 #include "uchen/parameters.h"
 #include "uchen/vector.h"
@@ -105,6 +106,10 @@ struct LayerInput<Model, 0> {
 };
 
 inline float Emancipate(float f) { return f; }
+template <typename S>
+math::RowMajorMatrix<S::R, S::C> Emancipate(const math::Matrix<S>& m) {
+  return math::RowMajorMatrix<S::R, S::C>(m);
+}
 
 template <typename... Ls>
 class Model {

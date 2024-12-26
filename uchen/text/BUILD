@@ -1,16 +1,17 @@
-# cc_library(
-#     name = "attention",
-#     srcs = [],
-#     hdrs = [
-#         "attention.h",
-#     ],
-#     visibility = ["//visibility:public"],
-#     deps = [
-#         ":embeddings",
-#         "//uchen:runtime",
-#         "//uchen/math:matrix",
-#     ],
-# )
+cc_library(
+    name = "attention",
+    srcs = [],
+    hdrs = [
+        "attention.h",
+    ],
+    visibility = ["//visibility:public"],
+    deps = [
+        ":embeddings",
+        "//uchen:runtime",
+        "//uchen/math:matrix",
+        "//uchen/math:softmax",
+    ],
+)
 
 cc_library(
     name = "embeddings",

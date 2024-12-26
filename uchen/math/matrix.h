@@ -99,18 +99,15 @@ class Matrix final : public Store {
   }
 };
 
-namespace details {
-
-
-
-}  // namespace details
-
 template <uint32_t R, uint32_t C>
 using RowMajorMatrix =
     Matrix<RowMajorLayout<R, C, std::array<float, static_cast<size_t>(R) * C>>>;
 template <uint32_t R, uint32_t C>
 using ColumnMajorMatrix = Matrix<
     ColumnMajorLayout<R, C, std::array<float, static_cast<size_t>(R) * C>>>;
+template <uint32_t R, uint32_t C>
+using RowMajorView = Matrix<
+    RowMajorLayout<R, C, std::span<const float, static_cast<size_t>(R) * C>>>;
 
 template <uint32_t R, uint32_t C>
 auto FnMatrix(absl::AnyInvocable<float(uint32_t, uint32_t) const> fn) {

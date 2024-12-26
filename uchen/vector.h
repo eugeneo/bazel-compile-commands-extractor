@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <initializer_list>
 #include <memory>
 #include <span>
@@ -10,6 +11,7 @@
 #include "absl/strings/str_format.h"
 
 #include "uchen/layer_traits.h"
+#include "uchen/math/matrix.h"
 #include "uchen/memory.h"
 
 #ifndef UCHEN_VECTOR_H
@@ -50,6 +52,9 @@ class Vector {
   Vector(std::span<const V, C> data,
          std::unique_ptr<memory::Deletable> store = nullptr)
       : data_(data), store_(std::move(store)) {}
+
+  template <typename S>
+  Vector(const math::Matrix<S>& matrix) : Vector(matrix.data_view(), nullptr) {}
 
   auto begin() const { return data_.begin(); }
   auto end() const { return data_.end(); }
@@ -140,6 +145,12 @@ class Vector {
   }
 
   operator std::span<const V, C>() const { return data_; }
+
+  template <uint32_t R, uint32_t C1>
+    requires(C == static_cast<size_t>(R) * C1)
+  operator math::RowMajorView<R, C1>() const {
+    return math::RowMajorView<R, C1>(data_);
+  }
 
  private:
   std::span<const V, C> data_;

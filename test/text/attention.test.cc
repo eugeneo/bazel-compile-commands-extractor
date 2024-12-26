@@ -93,12 +93,61 @@ auto JoinArrays(Args... args) {
   return result;
 }
 
-TEST(AttentionTest, DISABLED_StacksOnEmbeddings) {
-  auto model = Embeddings<2, 4, 3> | Attention;
-  ModelParameters p(&model, {});
-  std::array<uint32_t, 2> data = {1, 2};
+constexpr std::array<float, 45> kParameters = {
+    // Embeddings params
+    -1.f,
+    -1.f,
+    -1.f,
+    1.f,
+    1.f,
+    1.f,
+    2.f,
+    2.f,
+    2.f,
+    // Attention params
+    // Keys matrix
+    .1f,
+    .2f,
+    .3f,
+    .4f,
+    .5f,
+    .6f,
+    .7f,
+    .8f,
+    .9f,
+    // Queries matrix
+    .1f,
+    .2f,
+    .3f,
+    .4f,
+    .5f,
+    .6f,
+    .7f,
+    .8f,
+    .9f,
+    // Values matrix
+    .1f,
+    .2f,
+    .3f,
+    .4f,
+    .5f,
+    .6f,
+    .7f,
+    .8f,
+    .9f,
+};
+
+TEST(AttentionTest, StacksOnEmbeddings) {
+  constexpr auto model = Embeddings<2, 4, 3> | Attention;
+  ModelParameters p(&model, kParameters);
+  std::array<uint32_t, 2> data = {2, 1};
   auto res = model(data, p);
-  EXPECT_THAT(res, ::testing::ElementsAre(1, 2, 3));
+  EXPECT_THAT(res, ::testing::ElementsAre(::testing::FloatNear(4.798, .001),
+                                          ::testing::FloatNear(4.79996, .001),
+                                          ::testing::FloatNear(4.6669, .001),
+                                          ::testing::FloatNear(2.39894, .001),
+                                          ::testing::FloatNear(2.39998, .001),
+                                          ::testing::FloatNear(2.33345, .001)));
 }
 
 TEST(AttentionLayerContextTest, ValuesCalculation) {
@@ -109,7 +158,8 @@ TEST(AttentionLayerContextTest, ValuesCalculation) {
       std::array<float, 4>{0}, std::array<float, 4>{0},
       std::array<float, 4>{0});
   std::array input = Pack<3, 2>({{.1, .2}, {1.3, 1.4}, {.5, .6}});
-  Vector result = context.Calculate({input, nullptr}, {parameters, nullptr});
+  auto result =
+      context.Calculate(math::RowMajorView<3, 2>(input), {parameters, nullptr});
   EXPECT_THAT(context.keys(), ::testing::ElementsAre(.3, .33, 2.58, 2.85,
                                                      ::testing::FloatEq(1.06),
                                                      ::testing::FloatEq(1.17)));
@@ -117,20 +167,20 @@ TEST(AttentionLayerContextTest, ValuesCalculation) {
               ::testing::ElementsAre(
                   ::testing::FloatEq(1.4), ::testing::FloatEq(2), 11, 16.4,
                   ::testing::FloatEq(4.6), ::testing::FloatEq(6.8)));
-  EXPECT_THAT(
-      context.values(),
-      ::testing::ElementsAre(::testing::FloatEq(.35), ::testing::FloatEq(.38),
-                             2.75, 3.02, ::testing::FloatEq(1.15), ::testing::FloatEq(1.26)));
+  EXPECT_THAT(context.values(),
+              ::testing::ElementsAre(
+                  ::testing::FloatEq(.35), ::testing::FloatEq(.38), 2.75, 3.02,
+                  ::testing::FloatEq(1.15), ::testing::FloatEq(1.26)));
   EXPECT_THAT(context.attention(),
               ::testing::ElementsAre(33.676, ::testing::FloatEq(50.12),
                                      ::testing::FloatEq(37.194), 55.356));
-  math::ColumnMatrix<2, 2> as = context.attention_softmax();
+  math::ColumnMajorMatrix<2, 2> as = context.attention_softmax();
   EXPECT_THAT(as, ::testing::ElementsAre(::testing::FloatNear(0.029, 0.001),
                                          ::testing::FloatNear(0.005, 0.001),
                                          ::testing::FloatNear(0.97, 0.01),
                                          ::testing::FloatNear(0.995, 0.001)));
-  EXPECT_EQ(as.data(0, 0) + as.data(1, 0), 1);
-  EXPECT_EQ(as.data(0, 1) + as.data(1, 1), 1);
+  EXPECT_EQ(as.GetRowMajor(0) + as.GetRowMajor(2), 1);
+  EXPECT_EQ(as.GetRowMajor(1) + as.GetRowMajor(3), 1);
   EXPECT_THAT(result,
               ::testing::ElementsAre(
                   ::testing::FloatNear(.35 * .029 + .38 * 0.97, .01),
@@ -139,17 +189,6 @@ TEST(AttentionLayerContextTest, ValuesCalculation) {
                   ::testing::FloatNear(2.75 * .005 + 3.02 * 0.995, .01),
                   ::testing::FloatNear(1.15 * .029 + 1.26 * 0.97, .01),
                   ::testing::FloatNear(1.15 * .005 + 1.26 * 0.99, .01)));
-}
-
-TEST(SoftmaxTest, TwoByTwo) {
-  std::array<float, 6> m = {0, 1, 1, 0, .1, .1};
-  math::RowMatrix<2, 3> o;
-  impl::Softmax(math::AsColumnMatrixView<2, 3>(m), o);
-  EXPECT_THAT(o,
-              ::testing::ElementsAre(::testing::FloatNear(0.269, 0.001),
-                                     ::testing::FloatNear(0.731, 0.001), .5f,
-                                     ::testing::FloatNear(0.731, 0.001),
-                                     ::testing::FloatNear(0.269, 0.001), .5f));
 }
 
 }  // namespace uchen::text::testing

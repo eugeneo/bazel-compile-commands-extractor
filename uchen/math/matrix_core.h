@@ -182,6 +182,7 @@ class ColumnMajorLayout : public MatrixWithSize<Rows, Cols> {
 
   element_type& GetColumnMajorRef(size_t index) { return store_[index]; }
 
+  std::span<const element_type, size()> data_view() const { return store_; }
   std::span<element_type, size()> data_view() { return store_; }
 
   auto begin() const { return details::ReadonlyRowIterator(this, 0); }
@@ -262,6 +263,7 @@ class RowMajorLayout : public MatrixWithSize<Rows, Cols> {
     return store_[ColumnMajorIndexToNative(index)];
   }
 
+  std::span<const element_type, size()> data_view() const { return store_; }
   std::span<element_type, size()> data_view() { return store_; }
 
   auto begin() const { return store_.begin(); }

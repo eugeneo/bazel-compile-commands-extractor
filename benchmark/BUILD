@@ -1,4 +1,13 @@
 cc_binary(
+    name = "attention",
+    srcs = ["attention.benchmark.cc"],
+    deps = [
+        "//uchen/text:attention",
+        "@google_benchmark//:benchmark_main",
+    ],
+)
+
+cc_binary(
     name = "linear",
     srcs = ["linear.cc"],
     deps = [
@@ -27,8 +36,8 @@ cc_binary(
     name = "matrixmul",
     srcs = ["matrixmul.benchmark.cc"],
     deps = [
-        "//uchen/math:primitives",
         "//uchen/math:matrix",
+        "//uchen/math:primitives",
         "@abseil-cpp//absl/log",
         "@abseil-cpp//absl/log:check",
         "@abseil-cpp//absl/log:initialize",
