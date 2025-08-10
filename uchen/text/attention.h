@@ -22,9 +22,10 @@ constexpr size_t PC(size_t W) { return W * W * 3; }
 template <size_t Ts, size_t W>
 class AttentionLayerContext {
  public:
+  using parameters = Parameters<PC(W)>;
+
   const math::RowMajorMatrix<Ts, W>& Calculate(
-      const math::RowMajorView<Ts, W>& input,
-      const Parameters<PC(W)>& parameters) {
+      const math::RowMajorView<Ts, W>& input, const parameters& parameters) {
     std::span s = parameters;
     // Computing the keys, queries and values
     //

@@ -5,7 +5,6 @@
 
 #include <benchmark/benchmark.h>
 
-#include "uchen/parameters.h"
 #include "uchen/vector.h"
 
 namespace {
@@ -30,12 +29,13 @@ void BM_Attention(benchmark::State& state) {
   constexpr size_t PC = T * (E + 1) * 3;
   std::vector<float> v_input(T * E);
   std::vector<float> parameters(PC);
-  auto attention =
-      std::make_unique<uchen::text::impl::AttentionLayerContext<T, E>>();
+  using Attention = uchen::text::impl::AttentionLayerContext<T, E>;
+  auto attention = std::make_unique<Attention>();
   uchen::Vector<float, T * E> input(
       std::span<const float>(v_input).template first<T * E>());
-  uchen::Parameters<PC> p(
-      std::span<const float>(parameters).template first<PC>());
+  typename Attention::parameters p{
+      std::span<const float>(parameters)
+          .template first<Attention::parameters::Size>()};
   for (auto _ : state) {
     auto result = attention->Calculate(input, p);
     benchmark::DoNotOptimize(result);

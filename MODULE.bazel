@@ -4,26 +4,15 @@ Uchen core - ML framework
 module(name = "uchen-core", version = "0.1", compatibility_level = 1)
 
 bazel_dep(name = "abseil-cpp", version = "20250512.1")
-bazel_dep(name = "highway", version = "1.2.0")
+bazel_dep(name = "googletest", version = "1.17.0")
+bazel_dep(name = "google_benchmark", version = "1.9.4")
 
+# Highway - is not updated often enough
+bazel_dep(name = "highway", version = "1.2.0")
 git_override(
     module_name = "highway",
     remote = "https://github.com/google/highway.git",
     commit = "39a9d0ba38b69076a49e28b61c5a95589f44bdb4",
-)
-
-bazel_dep(name = "googletest", version = "1.15.2")
-git_override(
-    module_name = "googletest",
-    remote = "https://github.com/google/googletest.git",
-    commit = "f8ed0e687c806bc70871f3f556d848a79bff4c01",
-)
-
-bazel_dep(name = "google_benchmark", version = "1.8.5")
-git_override(
-    module_name = "google_benchmark",
-    remote = "https://github.com/google/benchmark.git",
-    commit = "7f727750846552fb507d778b2b125dd6d32061bf",
 )
 
 # Dev dependencies
