@@ -9,7 +9,7 @@ bazel_dep(name = "highway", version = "1.2.0")
 git_override(
     module_name = "highway",
     remote = "https://github.com/google/highway.git",
-    commit = "9414b48aeec251b69e6cadbfa42bebb5ddae1c34",
+    commit = "39a9d0ba38b69076a49e28b61c5a95589f44bdb4",
 )
 
 bazel_dep(name = "googletest", version = "1.15.2")
