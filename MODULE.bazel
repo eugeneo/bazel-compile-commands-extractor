@@ -6,14 +6,10 @@ module(name = "uchen-core", version = "0.1", compatibility_level = 1)
 bazel_dep(name = "abseil-cpp", version = "20250512.1")
 bazel_dep(name = "googletest", version = "1.17.0")
 bazel_dep(name = "google_benchmark", version = "1.9.4")
+bazel_dep(name = "rules_cc", version = "0.2.0")
 
 # Highway - is not updated often enough
-bazel_dep(name = "highway", version = "1.2.0")
-git_override(
-    module_name = "highway",
-    remote = "https://github.com/google/highway.git",
-    commit = "39a9d0ba38b69076a49e28b61c5a95589f44bdb4",
-)
+bazel_dep(name = "highway", version = "1.3.0")
 
 # Dev dependencies
 bazel_dep(name = "hedron_compile_commands", dev_dependency = True)
