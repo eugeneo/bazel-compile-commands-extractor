@@ -112,7 +112,7 @@ class FlatStore final : public Store,
   std::span<float> data() { return data_; }
 
  private:
-  std::array<float, Model::all_parameters_count()> data_;
+  std::array<float, Model::all_parameters_count()> data_ alignas(16);
 };
 
 template <typename Model>
@@ -174,6 +174,7 @@ class ModelParametersIterator {
     size_t index =
         index_ - internal::LayerIndexes<Model>::start_end(layer).first;
     auto [span, handle] = parameters_->parameters()->GetLayerParameters(layer);
+    handle_ = std::move(handle);
     return span[index];
   }
 
@@ -202,6 +203,7 @@ class ModelParametersIterator {
  private:
   const ModelParameters<Model>* parameters_;
   size_t index_;
+  mutable std::shared_ptr<memory::Deletable> handle_;
 };
 
 template <typename Model>
@@ -346,7 +348,7 @@ class ModelParameters {
 
   const Model* model() const { return model_; }
 
-  auto parameters() const { return parameters_; }
+  std::shared_ptr<Store> parameters() const { return parameters_; }
 
  private:
   const Model* model_ = nullptr;

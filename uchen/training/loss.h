@@ -51,9 +51,9 @@ struct CrossEntropy {
 template <typename V, size_t C>
 struct SquaredLoss {
   using value_type = Vector<V, C>;
+  using target_t = Vector<V, C>;
 
-  Vector<float, C> Gradient(const value_type& y,
-                            const value_type& y_hat) const {
+  Vector<float, C> Gradient(const value_type& y, const target_t& y_hat) const {
     std::span yys = y.data();
     std::span yhs = y_hat.data();
     auto store = memory::ArrayStore<float, C>::NewInstance();
@@ -64,7 +64,7 @@ struct SquaredLoss {
     return Vector<float, C>(std::move(store));
   }
 
-  double Loss(const value_type& y, const value_type& y_hat) const {
+  double Loss(const value_type& y, const target_t& y_hat) const {
     std::span yys = y.data();
     std::span yhs = y_hat.data();
     double accum = 0;

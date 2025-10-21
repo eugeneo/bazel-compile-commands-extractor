@@ -36,6 +36,18 @@ constexpr FloatTensor<Dims...> IotaTensor() {
   return result;
 }
 
+template <size_t... Dims>
+  requires(sizeof...(Dims) > 0)
+FloatTensor<Dims...> Generate(const auto& func) {
+  FloatTensor<Dims...> result;
+  std::array<size_t, sizeof...(Dims)> index;
+  index.fill(0);
+  do {
+    result(index) = std::invoke(func, index);
+  } while (IncrementIndex<Dims...>(index));
+  return result;
+}
+
 }  // namespace uchen::core
 
 #endif  // TEST_TENSOR_TENSOR_TEST_UTIL_H

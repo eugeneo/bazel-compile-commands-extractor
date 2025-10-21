@@ -1,12 +1,15 @@
+load("@rules_cc//cc:defs.bzl", "cc_library")
+
 cc_library(
     name = "training",
     srcs = [],
     hdrs = [
+        "adam.h",
         "backprop.h",
         "loss.h",
-        "model_gradients.h",
         "parameter_gradients.h",
         "training.h",
+        "training_pass.h",
     ],
     visibility = ["//visibility:public"],
     deps = [
@@ -36,6 +39,7 @@ cc_library(
     hdrs = ["kaiming_he.h"],
     visibility = ["//visibility:public"],
     deps = [
+        "//uchen:rnn",
         "//uchen:runtime",
     ],
 )

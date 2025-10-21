@@ -48,11 +48,7 @@ TEST(TransposeTest, Transpose) {
   EXPECT_EQ(transposed(0, 1, 0), tensor(0, 0, 1));
   EXPECT_EQ(transposed(0, 2, 0), tensor(0, 0, 2));
   EXPECT_EQ(transposed(0, 0, 1), tensor(0, 1, 0));
-  // EXPECT_EQ(translator.Translate(1, tensor), 8);
-  // EXPECT_EQ(translator.Translate(31, tensor), 31);
-  // EXPECT_EQ(translator.Translate(2, tensor), 16);
-  // EXPECT_EQ(translator.Translate(3, tensor), 24);
-  // EXPECT_EQ(translator.Translate(4, tensor), 1);
+  EXPECT_EQ(transposed(1, 0, 1), tensor(1, 1, 0));
 }
 
 }  // namespace

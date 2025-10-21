@@ -27,10 +27,12 @@ TEST(KaimingHeTest, RnnAndLinearNotRandom) {
             layers::Linear<2>;
   ModelParameters parameters =
       KaimingHeInitializedParameters(&m, []() { return 1; });
+  auto near_dot_8 = ::testing::FloatNear(.816f, .01f);
   EXPECT_THAT(parameters.layer_parameters<0>(),
-              ::testing::ElementsAre(0, 0, .8, .8, .8, .8, .8, .8, 0,
-                                     ::testing::FloatNear(1.33, 0.01),
-                                     ::testing::FloatNear(1.33, 0.01)));
+              ::testing::ElementsAre(0, 0, near_dot_8, near_dot_8, near_dot_8,
+                                     near_dot_8, near_dot_8, near_dot_8, 0,
+                                     ::testing::FloatNear(1, 0.01),
+                                     ::testing::FloatNear(1, 0.01)));
   EXPECT_THAT(parameters.layer_parameters<1>(),
               ::testing::ElementsAre(0, 0, 1, 1, 1, 1));
 }

@@ -5,7 +5,7 @@ package(default_visibility = ["//visibility:public"])
 cc_library(
     name = "tensor",
     srcs = [
-        "float_tensor.cc"
+        "float_tensor.cc",
     ],
     hdrs = [
         "float_tensor.h",

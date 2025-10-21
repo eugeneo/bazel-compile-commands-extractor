@@ -2,7 +2,6 @@
 
 #include <array>
 #include <initializer_list>
-#include <span>
 #include <utility>
 #include <vector>
 
@@ -68,7 +67,7 @@ TEST(TrainingDataTest, MoveOnly) {
 }
 
 TEST(TrainingDataTest, Split) {
-  TrainingData<int, int> data(arr);
+  TrainingData<int, int> data(arr.begin(), arr.end());
   auto [training, validation] = data.Split(.8);
   EXPECT_THAT(training, ::testing::ElementsAre(arr[0], arr[1], arr[2], arr[3],
                                                arr[4], arr[5], arr[6], arr[7]));
@@ -76,20 +75,21 @@ TEST(TrainingDataTest, Split) {
 }
 
 TEST(TrainingDataTest, Shuffle) {
-  TrainingData data = TrainingData<int, int>(arr).Shuffle();
+  TrainingData data = TrainingData<int, int>(arr.begin(), arr.end()).Shuffle();
   EXPECT_THAT(data, ::testing::UnorderedElementsAre(
                         arr[0], arr[1], arr[2], arr[3], arr[4], arr[5], arr[6],
                         arr[7], arr[8], arr[9]));
 }
 
 TEST(TrainingDataTest, Batches) {
-  std::vector batches = TrainingData<int, int>(arr).BatchWithSize(4);
+  std::vector batches =
+      TrainingData<int, int>(arr.begin(), arr.end()).BatchWithSize(4);
   EXPECT_THAT(batches,
               ::testing::ElementsAre(
                   ::testing::ElementsAre(arr[0], arr[1], arr[2], arr[3]),
                   ::testing::ElementsAre(arr[4], arr[5], arr[6], arr[7]),
                   ::testing::ElementsAre(arr[8], arr[9])));
-  batches = TrainingData<int, int>(arr).BatchWithSize(5);
+  batches = TrainingData<int, int>(arr.begin(), arr.end()).BatchWithSize(5);
   EXPECT_THAT(
       batches,
       ::testing::ElementsAre(

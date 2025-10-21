@@ -1,3 +1,5 @@
+load("@rules_cc//cc:defs.bzl", "cc_test")
+
 cc_test(
     name = "backprop_test",
     size = "small",
@@ -52,21 +54,6 @@ cc_test(
     ],
 )
 
-
-cc_test(
-    name = "model_gradients_test",
-    size = "small",
-    srcs = ["model_gradients.test.cc"],
-    deps = [
-        "//test:test_lib",
-        "//uchen:runtime",
-        "//uchen/training",
-        "@abseil-cpp//absl/log",
-        "@abseil-cpp//absl/log:initialize",
-        "@googletest//:gtest_main",
-    ],
-)
-
 cc_test(
     name = "rnn_test",
     size = "small",
@@ -76,6 +63,20 @@ cc_test(
         "//uchen:runtime",
         "//uchen/training",
         "//uchen/training:rnn",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest_main",
+    ],
+)
+
+cc_test(
+    name = "training_pass_test",
+    size = "small",
+    srcs = ["training_pass.test.cc"],
+    deps = [
+        "//test:test_lib",
+        "//uchen:runtime",
+        "//uchen/training",
         "@abseil-cpp//absl/log",
         "@abseil-cpp//absl/log:initialize",
         "@googletest//:gtest_main",

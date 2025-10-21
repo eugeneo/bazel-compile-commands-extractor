@@ -35,6 +35,7 @@ class Vector {
   using resize = Vector<V, C + S>;
 
   constexpr static size_t elements = C;
+  constexpr static size_t extent = C;
 
   Vector() : Vector(V{0}) {}
 

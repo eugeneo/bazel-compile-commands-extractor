@@ -9,7 +9,7 @@
 namespace uchen::text::impl {
 
 template <size_t CS, size_t TT, size_t EL>
-Vector<float, 1> ComputeGradients(
+Vector<float, EmbeddingsLayer<CS, TT, EL>::input_t::extent> ComputeGradients(
     const EmbeddingsLayer<CS, TT, EL>& /* layer */,
     const typename EmbeddingsLayer<CS, TT, EL>::input_t& input,
     Vector<float, CS * EL> output_gradients,

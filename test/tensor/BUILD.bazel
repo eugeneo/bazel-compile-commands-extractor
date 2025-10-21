@@ -30,6 +30,20 @@ cc_test(
     ],
 )
 
+cc_test(
+    name = "tensor_mul_test",
+    srcs = [
+        "tensor_mul.test.cc",
+    ],
+    deps = [
+        ":tensor_test_util",
+        "//uchen/tensor",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest",
+    ],
+)
+
 cc_library(
     name = "tensor_test_util",
     testonly = True,

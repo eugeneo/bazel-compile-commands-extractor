@@ -1,8 +1,7 @@
-#include "uchen/training/rnn.h"
+#include "uchen/training/rnn.h"  // IWYU pragma: keep - provides overloads
 
 #include <array>
 #include <cstddef>
-#include <memory>
 #include <optional>
 #include <valarray>
 
@@ -13,13 +12,11 @@
 #include "absl/log/initialize.h"
 
 #include "gmock/gmock.h"
-#include "test/test_lib.h"
-#include "uchen/layers.h"
 #include "uchen/linear.h"
 #include "uchen/parameters.h"
 #include "uchen/rnn.h"
-#include "uchen/training/backprop.h"
-#include "uchen/training/model_gradients.h"
+#include "uchen/training/loss.h"
+#include "uchen/training/training_pass.h"
 #include "uchen/vector.h"
 
 namespace uchen::training {
@@ -49,10 +46,11 @@ TEST(RnnTrainingTest, SmallGradient) {
   std::array input = {Vector<float, 1>{.5}, Vector<float, 1>{-.5}};
   std::span<const Vector<float, 1>> s = input;
   ModelParameters parameters(&m, std::valarray{0.f, 1.f, .2f, 0.f, 2.f});
-  ForwardPassResult fp(&m, s, parameters);
+  TrainingPass fp(&m, s, parameters, SquaredLoss<float, 1>{});
   EXPECT_THAT(fp.result(), ::testing::ElementsAre(-.3));
-  EXPECT_THAT(fp.CalculateParameterGradients({1}).second,
-              ::testing::ElementsAre(1.4, -0.3, 1, .2, 0.1));
+  EXPECT_THAT(fp.BackPass({1}).parameter_gradients,
+              ::testing::ElementsAre(::testing::FloatNear(-3.64, .01f), 0.78,
+                                     -2.6, -0.52, -0.26));
 }
 
 TEST(RnnTrainingTest, NewImplementation) {
@@ -62,12 +60,11 @@ TEST(RnnTrainingTest, NewImplementation) {
   EXPECT_THAT(m(data, ModelParameters(&m, 1)), ::testing::ElementsAre(10));
   ModelParameters parameters(&m, 1);
   std::span<const Vector<float, 1>> span = data;
-  ForwardPassResult forward_pass(&m, span, parameters);
+  TrainingPass forward_pass(&m, span, parameters, SquaredLoss<float, 1>{});
   EXPECT_THAT(forward_pass.result(), ::testing::ElementsAre(10));
-  auto parameter_gradients =
-      forward_pass.CalculateParameterGradients({2}).second;
+  auto parameter_gradients = forward_pass.BackPass({2}).parameter_gradients;
   EXPECT_THAT(parameter_gradients,
-              ::testing::ElementsAre(6, 10, 8, 8, 2, 2, 6, 6));
+              ::testing::ElementsAre(48, 80, 64, 64, 16, 16, 48, 48));
 }
 
 }  // namespace

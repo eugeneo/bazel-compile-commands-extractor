@@ -175,6 +175,8 @@ class AssignableTensor : public virtual BasicTensor {
       self.set(i, other.get(i));
     }
   }
+
+  static void assign(AssignableTensor& self, const Assignable& other) {}
 };
 
 class MultiplicationResult final : public AssignableTensor::Assignable {
@@ -225,10 +227,14 @@ class FloatTensor final : public AssignableTensor {
 
   FloatTensor() = default;
   FloatTensor(FloatTensor&&) = default;
+  FloatTensor(const Assignable& assignable) { assign(*this, assignable); }
 
   size_t dim(size_t dim) const override { return kDims[dim]; }
   size_t rank() const override { return sizeof...(Dims); }
-  FloatTensor& operator=(const Assignable& other) override { return *this; }
+  FloatTensor& operator=(const Assignable& other) override {
+    assign(*this, other);
+    return *this;
+  }
 
   template <std::integral... T>
     requires(sizeof...(T) == sizeof...(Dims))

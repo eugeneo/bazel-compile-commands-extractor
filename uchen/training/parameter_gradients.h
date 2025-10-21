@@ -1,9 +1,11 @@
 #ifndef UCHEN_TRAINING_PARAMETER_GRADIENTS_H
 #define UCHEN_TRAINING_PARAMETER_GRADIENTS_H
 
+#include <algorithm>
 #include <cstddef>
+#include <memory>
 #include <span>
-#include <vector>
+#include <utility>
 
 #include "absl/strings/str_format.h"
 #include "absl/strings/str_join.h"
@@ -17,11 +19,31 @@ template <typename Model>
 class ParameterGradients {
  public:
   using value_type = float;
+  constexpr static size_t elements = Model::all_parameters_count();
 
-  ParameterGradients() : gradients_(Model::all_parameters_count(), 0.f) {}
+  ParameterGradients() {
+    auto store = memory::ArrayStore<float, elements>::NewInstance();
+    gradients_ = store->data();
+    store_handle_ = std::move(store);
+  }
 
   explicit ParameterGradients(const Model* /* inference */)
       : ParameterGradients() {}
+
+  ParameterGradients(const Model* /*model*/, float init) {
+    auto store = memory::ArrayStore<float, elements>::NewInstance(init);
+    gradients_ = store->data();
+    store_handle_ = std::move(store);
+  }
+
+  ParameterGradients(const Model* /* model */, std::span<float, elements> data,
+                     std::shared_ptr<memory::Deletable> store_handle = nullptr)
+      : gradients_(data), store_handle_(std::move(store_handle)) {}
+
+  ParameterGradients(const ParameterGradients& /* other */) = delete;
+  ParameterGradients(ParameterGradients&& /* other */) = default;
+
+  ParameterGradients& operator=(ParameterGradients&& other) = default;
 
   template <size_t L>
   std::span<float, Model::template Traits<L>::parameter_count>
@@ -51,6 +73,14 @@ class ParameterGradients {
     return *this;
   }
 
+  ParameterGradients& operator+=(std::span<const float> other) {
+    CHECK_EQ(gradients_.size(), other.size());
+    for (size_t i = 0; i < gradients_.size(); ++i) {
+      gradients_[i] += other[i];
+    }
+    return *this;
+  }
+
   ParameterGradients& operator*=(float f) {
     for (size_t i = 0; i < gradients_.size(); i++) {
       gradients_[i] *= f;
@@ -76,7 +106,8 @@ class ParameterGradients {
     }
   }
 
-  std::vector<float> gradients_;
+  std::span<float> gradients_;
+  std::shared_ptr<uchen::memory::Deletable> store_handle_;
 };
 
 template <typename Model>
@@ -91,12 +122,16 @@ ParameterGradients<Model> operator/(ParameterGradients<Model> a, float b) {
 }
 
 template <typename Model>
-ParameterGradients<Model> operator*(ParameterGradients<Model> a, float b) {
-  return a *= b;
+ParameterGradients<Model> operator*(const ParameterGradients<Model>& a,
+                                    float b) {
+  ParameterGradients<Model> r;
+  std::copy(a.begin(), a.end(), r.begin());
+  r *= b;
+  return r;
 }
 
 template <typename Model>
-ParameterGradients<Model> operator-(const ModelParameters<Model>& a,
+ParameterGradients<Model> operator-(ModelParameters<Model> a,
                                     const ModelParameters<Model>& b) {
   ParameterGradients<Model> gradients;
   std::span p1 = a.data();
@@ -110,10 +145,10 @@ ParameterGradients<Model> operator-(const ModelParameters<Model>& a,
 template <typename Model>
 ModelParameters<Model> operator+(const ModelParameters<Model>& parameters,
                                  const ParameterGradients<Model>& gradients) {
-  std::shared_ptr<std::vector<float>> result =
-      std::make_shared<std::vector<float>>(*parameters.store());
+  auto result = ParametersCopy(parameters);
+  std::span span = result->data();
   for (size_t i = 0; i < Model::all_parameters_count(); i++) {
-    (*result)[i] += gradients[i];
+    span[i] += gradients[i];
   }
   return ModelParameters<Model>(parameters.model(), result);
 }

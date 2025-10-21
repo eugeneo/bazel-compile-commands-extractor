@@ -1,4 +1,3 @@
-#include <cmath>
 #include <cstddef>
 #include <utility>
 #include <vector>
@@ -36,7 +35,8 @@ TEST(GradientDescentTest, LinearRegression) {
   EXPECT_EQ(model.all_parameters_count(), 7);
   std::vector validation = {inputs.front(), inputs.back()};
   Training training(&model, {&model, {0, 0, -5, 5, 0, 0, 0}});
-  TrainingData<Vector<float, 1>, Vector<float, 1>> data(inputs);
+  TrainingData<Vector<float, 1>, Vector<float, 1>> data(inputs.begin(),
+                                                        inputs.end());
   for (size_t generation = 1; training.Loss(data) > 0.0001; ++generation) {
     training = training.Generation(data, 0.001);
     ASSERT_LT(generation, 500);
