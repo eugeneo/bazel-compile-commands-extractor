@@ -112,7 +112,9 @@ class FlatStore final : public Store,
   std::span<float> data() { return data_; }
 
  private:
-  std::array<float, Model::all_parameters_count()> data_ alignas(16);
+  // AVX512 requires 32-byte alignment for floats.
+  std::array<float, Model::all_parameters_count()> data_ alignas(8 *
+                                                                 sizeof(float));
 };
 
 template <typename Model>

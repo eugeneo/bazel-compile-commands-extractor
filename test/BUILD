@@ -1,3 +1,5 @@
+load("@rules_cc//cc:defs.bzl", "cc_test", "cc_library")
+
 cc_test(
     name = "arena_test",
     size = "small",
@@ -10,6 +12,43 @@ cc_test(
         "@googletest//:gtest_main",
     ],
 )
+
+cc_test(
+    name = "convolution_test",
+    srcs = ["convolution.test.cc"],
+    deps = [
+        "//uchen:convolution",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:globals",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest",
+    ],
+)
+
+cc_test(
+    name = "convolution_backprop_test",
+    srcs = ["convolution_backprop.test.cc"],
+    deps = [
+        "//uchen:convolution",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:globals",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest",
+    ],
+)
+
+cc_test(
+    name = "convolution_layer_test",
+    srcs = ["convolution_layer.test.cc"],
+    deps = [
+        "//uchen:convolution",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:globals",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest",
+    ],
+)
+
 
 cc_test(
     name = "layers_test",

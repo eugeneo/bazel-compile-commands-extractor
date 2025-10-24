@@ -72,7 +72,8 @@ class ArrayStore final : public memory::Deletable {
   constexpr size_t size() const { return C; }
 
  private:
-  std::array<V, C> data_ alignas(16);
+  // AVX512 requires 32-byte alignment for floats.
+  std::array<V, C> data_ alignas(8 * sizeof(float));
 };
 
 template <typename ScratchSpace>
