@@ -10,6 +10,8 @@ namespace uchen::training {
 template <typename M>
 class AdamOptimizer {
  public:
+  explicit AdamOptimizer([[maybe_unused]] M* model) : AdamOptimizer() {}
+
   AdamOptimizer(float beta1 = 0.9f, float beta2 = 0.999f, float eps = 1e-8f,
                 ParameterGradients<M> m = {}, ParameterGradients<M> v = {},
                 size_t step = 1)
@@ -21,11 +23,12 @@ class AdamOptimizer {
         step_(step) {}
 
   AdamOptimizer(const AdamOptimizer& other)
-      : AdamOptimizer(other.beta1_, other.beta2_, other.eps_, {}, {}, other.step_) {
+      : AdamOptimizer(other.beta1_, other.beta2_, other.eps_, {}, {},
+                      other.step_) {
     std::copy(other.m_.begin(), other.m_.end(), m_.begin());
     std::copy(other.v_.begin(), other.v_.end(), v_.begin());
   }
-  AdamOptimizer(const AdamOptimizer&& optimizer) = default;
+  AdamOptimizer(AdamOptimizer&& optimizer) = default;
 
   AdamOptimizer& operator=(const AdamOptimizer& other) = default;
   AdamOptimizer& operator=(AdamOptimizer&& other) = default;
@@ -33,7 +36,7 @@ class AdamOptimizer {
   std::pair<ModelParameters<M>, AdamOptimizer<M>> operator()(
       const ModelParameters<M>& params, const ParameterGradients<M>& grads,
       size_t batch_size, float learning_rate) const {
-    CHECK_GE(step_, 1);
+    CHECK_GE(step_, 1u);
     ParameterGradients<M> m;
     ParameterGradients<M> v;
     ParameterGradients<M> deltas;  // update buffer
@@ -59,7 +62,7 @@ class AdamOptimizer {
       deltas[i] = lr_scaled * m_hat / (std::sqrt(v_hat) + eps_);
     }
     // update params
-    return {params + deltas, AdamOptimizer{beta1_, beta2_, eps_, std::move(m),
+    return {params - deltas, AdamOptimizer{beta1_, beta2_, eps_, std::move(m),
                                            std::move(v), step_ + 1}};
   }
 

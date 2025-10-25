@@ -25,29 +25,6 @@ cc_test(
     ],
 )
 
-cc_test(
-    name = "convolution_backprop_test",
-    srcs = ["convolution_backprop.test.cc"],
-    deps = [
-        "//uchen:convolution",
-        "@abseil-cpp//absl/log",
-        "@abseil-cpp//absl/log:globals",
-        "@abseil-cpp//absl/log:initialize",
-        "@googletest//:gtest",
-    ],
-)
-
-cc_test(
-    name = "convolution_layer_test",
-    srcs = ["convolution_layer.test.cc"],
-    deps = [
-        "//uchen:convolution",
-        "@abseil-cpp//absl/log",
-        "@abseil-cpp//absl/log:globals",
-        "@abseil-cpp//absl/log:initialize",
-        "@googletest//:gtest",
-    ],
-)
 
 
 cc_test(

@@ -41,6 +41,13 @@ void Relu(std::span<float> data);
 
 }  // namespace implementation
 
+template <size_t S>
+Vector<float, S> FilterGradient([[maybe_unused]] const std::identity& a,
+                                const Vector<float, S>& b,
+                                [[maybe_unused]] const auto& c) {
+  return b;
+}
+
 /*
  * This is a streamlined backport of Tensor from future uchen-core. It only
  * supports what is needed for this example.
@@ -169,7 +176,7 @@ template <typename Nested = std::identity>
 class Flatten {
  public:
   constexpr Flatten() = default;
-  constexpr explicit Flatten(Nested nested) : nested_(std::move(nested)){};
+  constexpr explicit Flatten(Nested nested) : nested_(std::move(nested)) {};
 
   template <size_t Ch, size_t H, size_t W>
   Vector<float, Ch * H * W> operator()(ConvolutionInput<Ch, H, W> input) const {
@@ -251,10 +258,9 @@ static constexpr Layer Conv2d =
 template <size_t OutputChannels, size_t KernelHeight = 3,
           size_t KernelWidth = KernelHeight, size_t PaddingHeight = 0,
           size_t PaddingWidth = PaddingHeight>
-constexpr auto Conv2dWithFilter(auto filter)
-    -> Layer<Conv2dLayerDesc<OutputChannels, KernelHeight, KernelWidth,
-                             PaddingHeight, PaddingWidth,
-                             std::remove_cvref_t<decltype(filter)>>> {
+constexpr auto Conv2dWithFilter(auto filter) -> Layer<
+    Conv2dLayerDesc<OutputChannels, KernelHeight, KernelWidth, PaddingHeight,
+                    PaddingWidth, std::remove_cvref_t<decltype(filter)>>> {
   using Conv2dLayer =
       Conv2dLayerDesc<OutputChannels, KernelHeight, KernelWidth, PaddingHeight,
                       PaddingWidth, std::remove_cvref_t<decltype(filter)>>;

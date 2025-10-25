@@ -15,11 +15,25 @@ cc_test(
 )
 
 cc_test(
+    name = "convolution_backprop_test",
+    srcs = ["convolution_backprop.test.cc"],
+    deps = [
+        "//uchen:convolution",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:globals",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest",
+    ],
+)
+
+cc_test(
     name = "grad_e2e_test",
     size = "small",
     srcs = ["grad.e2e.test.cc"],
     deps = [
+        "//uchen:convolution",
         "//uchen/training",
+        "//uchen/training:kaiminghe",
         "@abseil-cpp//absl/log",
         "@abseil-cpp//absl/log:initialize",
         "@googletest//:gtest_main",

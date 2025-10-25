@@ -1,3 +1,4 @@
+#include <array>
 #include <cstddef>
 #include <utility>
 #include <vector>
@@ -7,8 +8,12 @@
 #include "absl/log/globals.h"
 #include "absl/log/initialize.h"
 
+#include "uchen/convolution.h"
 #include "uchen/layers.h"
 #include "uchen/parameters.h"
+#include "uchen/training/adam.h"
+#include "uchen/training/kaiming_he.h"
+#include "uchen/training/loss.h"
 #include "uchen/training/training.h"
 #include "uchen/vector.h"
 
@@ -65,6 +70,36 @@ TEST(GradientDescentTest, TwoXPlusOne) {
   ModelParameters parameter = t.parameters();
   EXPECT_NEAR(model({7}, parameter)[0], 15, 0.08);
   EXPECT_NEAR(model({10}, parameter)[0], 21, 0.08);
+}
+
+TEST(GradientDescentTest, ConvolutionWithAdam) {
+  using Arg = convolution::ConvolutionInput<4, 3, 3>;
+  Model model = layers::Input<Arg> |
+                convolution::Conv2d<4, 3, 3, 0, 0, convolution::Flatten<>>;
+  std::array<float, Arg::elements> input1 alignas(16 * sizeof(float));
+  input1.fill(0.f);
+  input1[0] = 1.f;
+  input1[1] = 2.f;
+  std::array<float, Arg::elements> input2 alignas(16 * sizeof(float));
+  input2.fill(0.f);
+  input2[0] = 1.f;
+  input2[1] = -2.f;
+  TrainingData<Arg, Vector<float, 4>> training = {
+      {Arg(std::span<float, Arg::elements>(input1.data(), Arg::elements),
+           nullptr),
+       Vector<float, 4>{10, 3, 0, -2}},
+      {Arg(std::span<float, Arg::elements>(input2.data(), Arg::elements),
+           nullptr),
+       Vector<float, 4>{0.f, 3, 0, -2}},
+  };
+  ModelParameters parameters = KaimingHeInitializedParameters(&model, 42);
+  Training r{&model, parameters, SquaredLoss<float, 4>(),
+             AdamOptimizer(&model)};
+  size_t generation = 1;
+  for (; r.Loss(training) > 0.1e-5f; ++generation) {
+    ASSERT_LT(generation, 150);
+    r = r.Generation(training, 0.5);
+  }
 }
 
 }  // namespace
