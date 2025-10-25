@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <limits>
+#include <type_traits>
 #include <utility>
 
 #include "absl/log/log.h"
@@ -14,14 +15,10 @@
 
 namespace uchen::training {
 
-template <typename C>
 struct CrossEntropy {
-  using value_type = C;
-  using target_t = C;
-
   template <typename Cat, size_t S>
   Vector<float, S> Gradient(const CategoricalResult<Cat, S>& y,
-                            const C& y_hat) const {
+                            const std::type_identity_t<Cat>& y_hat) const {
     auto sm = y.Softmax();
     auto result =
         memory::ArrayStore<float, S>::NewInstance(sm.begin(), sm.end());
@@ -29,8 +26,9 @@ struct CrossEntropy {
     return Vector<float, S>(std::move(result));
   }
 
-  template <size_t S>
-  float Loss(const CategoricalResult<C, S>& y, const C& y_hat) const {
+  template <typename Cat, size_t S>
+  float Loss(const CategoricalResult<Cat, S>& y,
+             const std::type_identity_t<Cat>& y_hat) const {
     size_t i = -1;
     // SSE instructions for vector multiplication are cool, but brute force here
     // is more efficient.
@@ -48,31 +46,31 @@ struct CrossEntropy {
   }
 };
 
-template <typename V, size_t C>
 struct SquaredLoss {
-  using value_type = Vector<V, C>;
-  using target_t = Vector<V, C>;
-
-  Vector<float, C> Gradient(const value_type& y, const target_t& y_hat) const {
+  template <typename A, typename B>
+    requires(A::elements == B::elements)
+  Vector<float, A::elements> Gradient(const A& y, const B& y_hat) const {
     std::span yys = y.data();
     std::span yhs = y_hat.data();
-    auto store = memory::ArrayStore<float, C>::NewInstance();
+    auto store = memory::ArrayStore<float, A::elements>::NewInstance();
     std::span r = store->data();
-    for (size_t i = 0; i < C; ++i) {
+    for (size_t i = 0; i < A::elements; ++i) {
       r[i] = 2 * (yys[i] - yhs[i]);
     }
-    return Vector<float, C>(std::move(store));
+    return Vector<float, A::elements>(std::move(store));
   }
 
-  double Loss(const value_type& y, const target_t& y_hat) const {
+  template <typename A, typename B>
+    requires(A::elements == B::elements)
+  double Loss(const A& y, const B& y_hat) const {
     std::span yys = y.data();
     std::span yhs = y_hat.data();
     double accum = 0;
-    for (size_t i = 0; i < C; ++i) {
+    for (size_t i = 0; i < A::elements; ++i) {
       double v = yys[i] - yhs[i];
       accum += v * v;
     }
-    return accum / C;
+    return accum / A::elements;
   }
 };
 
@@ -81,12 +79,12 @@ struct DefaultLoss;
 
 template <typename V, size_t C>
 struct DefaultLoss<Vector<V, C>> {
-  using type = SquaredLoss<V, C>;
+  using type = SquaredLoss;
 };
 
 template <typename C, size_t S>
 struct DefaultLoss<CategoricalResult<C, S>> {
-  using type = CrossEntropy<C>;
+  using type = CrossEntropy;
 };
 
 }  // namespace uchen::training

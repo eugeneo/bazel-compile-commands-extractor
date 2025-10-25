@@ -20,19 +20,20 @@ namespace uchen::training::testing {
 namespace {
 
 TEST(SquaredLoss, Forward) {
-  SquaredLoss<float, 3> l;
-  auto result = l.Loss({-1.5, 0, 2.5}, {0.5, 1, 2});
+  SquaredLoss l;
+  auto result =
+      l.Loss(Vector<float, 3>{-1.5, 0, 2.5}, Vector<float, 3>{0.5, 1, 2});
   EXPECT_FLOAT_EQ(result, (4 + 1 + 0.25) / 3);
 }
 
 TEST(SquaredLoss, Backward) {
-  auto result =
-      SquaredLoss<float, 4>().Gradient({-1.5, 0, 2.5, 0}, {0.5, 1, 2, 0});
+  auto result = SquaredLoss().Gradient(Vector<float, 4>{-1.5, 0, 2.5, 0},
+                                       Vector<float, 4>{0.5, 1, 2, 0});
   EXPECT_THAT(result, ::testing::ElementsAre(-4, -2, 1, 0));
 }
 
 TEST(CrossEntropy, Case1) {
-  CrossEntropy<std::string_view> loss;
+  CrossEntropy loss;
   CategoricalResult<std::string_view, 2> result({"a", "b"}, {0.5f, 0.5f});
   EXPECT_FLOAT_EQ(loss.Loss(result, "a"), 0.693147);
   auto gradients = loss.Gradient(result, "a");
@@ -42,7 +43,7 @@ TEST(CrossEntropy, Case1) {
 
 TEST(CrossEntropy, Case2) {
   Categories<std::string, float, 4> cats({"a", "b", "c", "d"});
-  CrossEntropy<std::string_view> loss;
+  CrossEntropy loss;
   CategoricalResult<std::string_view, 4> arg({"a", "b", "c", "d"},
                                              {0, 0, 1, 0});
   EXPECT_FLOAT_EQ(loss.Loss(arg, "b"), 1.7436684);
@@ -66,8 +67,7 @@ TEST(GradTest, EntropyLossFromVideo) {
       {{-0.1, 1.5, -2}, {2.4, -5.2, 0}, {-2.2, 3.7, 1}});
   params1.insert(params1.end(), params2.begin(), params2.end());
   ModelParameters parameters(&model, params1);
-  CrossEntropy<std::string_view> loss_fn;
-
+  CrossEntropy loss_fn;
   CategoricalResult result = model({0.04, 0.42}, parameters);
   EXPECT_THAT(result.Softmax(),
               ::testing::ElementsAre(::testing::FloatNear(0.15, .001f),

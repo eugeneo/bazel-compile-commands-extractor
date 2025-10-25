@@ -93,8 +93,7 @@ TEST(GradientDescentTest, ConvolutionWithAdam) {
        Vector<float, 4>{0.f, 3, 0, -2}},
   };
   ModelParameters parameters = KaimingHeInitializedParameters(&model, 42);
-  Training r{&model, parameters, SquaredLoss<float, 4>(),
-             AdamOptimizer(&model)};
+  Training r{&model, parameters, SquaredLoss(), AdamOptimizer(&model)};
   size_t generation = 1;
   for (; r.Loss(training) > 0.1e-5f; ++generation) {
     ASSERT_LT(generation, 150);

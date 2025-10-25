@@ -70,7 +70,7 @@ class TrainingPass {
 
   auto result() const { return result_; }
 
-  PassResult BackPass(const LossFn::target_t& target) {
+  PassResult BackPass(const auto& target) {
     ParameterGradients<M> gradients;
     auto input_gradients = ComputeParameterGradients(
         loss_fn_.Gradient(result_, target), gradients, M::kLayerIndexes);

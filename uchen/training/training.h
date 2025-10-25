@@ -229,8 +229,8 @@ class Training {
         loss_fn_(loss_fn),
         optimizer_(std::move(optimizer)) {}
 
-  template <typename I>
-  double Loss(const TrainingData<I, typename L::value_type>& data_set) const {
+  template <typename I, typename O>
+  double Loss(const TrainingData<I, O>& data_set) const {
     if (data_set.empty()) {
       return 0;
     }
@@ -255,9 +255,9 @@ class Training {
     return loss / data_set.size();
   }
 
-  template <typename I>
-  Training Generation(const TrainingData<I, typename L::value_type>& data_set,
-                      float learning_rate, double* out_loss = nullptr) const {
+  template <typename I, typename O>
+  Training Generation(const TrainingData<I, O>& data_set, float learning_rate,
+                      double* out_loss = nullptr) const {
     if (data_set.empty()) {
       if (out_loss != nullptr) {
         *out_loss = 0;
@@ -267,7 +267,7 @@ class Training {
 
     std::vector batches =
         data_set.BatchWithSize(data_set.size() / tasks(data_set.size()));
-    std::vector<GradientWorker> workers;
+    std::vector<GradientWorker<O>> workers;
     std::vector<std::thread> runners;
     std::vector<std::pair<ParameterGradients<M>, float>> gradients_losses(
         batches.size());
@@ -303,12 +303,12 @@ class Training {
 
   ModelParameters<M> parameters() const { return parameters_; }
 
+  template <typename O>
   class GradientWorker {
    public:
-    explicit GradientWorker(
-        const M* model,
-        TrainingData<typename M::input_t, typename L::value_type> batch,
-        ModelParameters<M> parameters, L loss_fn)
+    explicit GradientWorker(const M* model,
+                            TrainingData<typename M::input_t, O> batch,
+                            ModelParameters<M> parameters, L loss_fn)
         : model_(model),
           batch_(std::move(batch)),
           loss_fn_(std::move(loss_fn)),
@@ -329,7 +329,7 @@ class Training {
 
    private:
     const M* model_;
-    TrainingData<typename M::input_t, typename L::value_type> batch_;
+    TrainingData<typename M::input_t, O> batch_;
     ParameterGradients<M> gradients_;
     float loss_;
     L loss_fn_;
