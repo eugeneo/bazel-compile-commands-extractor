@@ -58,14 +58,13 @@ class TrainingPass {
     ParameterGradients<M> parameter_gradients;
   };
 
-  TrainingPass(const M* m, const I& input, const ModelParameters<M>& parameters,
+  TrainingPass(const I& input, const ModelParameters<M>& parameters,
                LossFn loss_fn)
-      : model_(m),
-        input_(input),
+      : input_(input),
         loss_fn_(std::move(loss_fn)),
         parameters_(parameters),
         ctx_(std::make_unique<ContextForGradientCalculation>()) {
-    result_ = (*m)(input, parameters, *ctx_);
+    result_ = (*parameters.model())(input, parameters, *ctx_);
   }
 
   auto result() const { return result_; }
@@ -119,17 +118,18 @@ class TrainingPass {
       auto&& ctx = std::get<L>(fpr_->ctx_->tuple());
 
       if constexpr (requires {
-                      ComputeGradients(fpr_->model_->template layer<L>(),
-                                       layer_in, loss_grad, params, grads,
-                                       &ctx);
+                      ComputeGradients(
+                          fpr_->parameters_.model()->template layer<L>(),
+                          layer_in, loss_grad, params, grads, &ctx);
                     }) {
         // Old overload
-        return ComputeGradients(fpr_->model_->template layer<L>(), layer_in,
-                                loss_grad, params, grads, &ctx);
+        return ComputeGradients(fpr_->parameters_.model()->template layer<L>(),
+                                layer_in, loss_grad, params, grads, &ctx);
       } else {
         // New overload
-        return ComputeGradients(fpr_->model_->template layer<L>(), layer_in,
-                                loss_grad, params, grads, &ctx, layer_output());
+        return ComputeGradients(fpr_->parameters_.model()->template layer<L>(),
+                                layer_in, loss_grad, params, grads, &ctx,
+                                layer_output());
       }
     }
 
@@ -183,7 +183,6 @@ class TrainingPass {
             loss_gradients);
   }
 
-  const M* model_;
   const I input_;
   LossFn loss_fn_;
   const ModelParameters<M> parameters_;

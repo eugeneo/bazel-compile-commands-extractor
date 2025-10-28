@@ -119,14 +119,14 @@ class RecordingRnnScratchArea final
   Vector<typename Base::value_type, HS> hh_run(
       const typename M::output_t& input, const HH& model,
       const ModelParameters<HH>& parameters) override {
-    hh_passes_.emplace_back(&model, input, parameters, HH_LOSS_FN{});
+    hh_passes_.emplace_back(input, parameters, HH_LOSS_FN{});
     return hh_passes_.back().result();
   }
 
   typename M::output_t mm_run(const typename Base::mm_input_t& input,
                               const M& model,
                               const ModelParameters<M>& parameters) override {
-    mm_passes_.emplace_back(&model, input, parameters, MM_LOSS_FN{});
+    mm_passes_.emplace_back(input, parameters, MM_LOSS_FN{});
     return mm_passes_.back().result();
   }
 

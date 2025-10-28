@@ -10,7 +10,7 @@ namespace uchen::training {
 template <typename M>
 class AdamOptimizer {
  public:
-  explicit AdamOptimizer([[maybe_unused]] M* model) : AdamOptimizer() {}
+  explicit AdamOptimizer([[maybe_unused]] const M* model) : AdamOptimizer() {}
 
   AdamOptimizer(float beta1 = 0.9f, float beta2 = 0.999f, float eps = 1e-8f,
                 ParameterGradients<M> m = {}, ParameterGradients<M> v = {},

@@ -46,7 +46,7 @@ TEST(RnnTrainingTest, SmallGradient) {
   std::array input = {Vector<float, 1>{.5}, Vector<float, 1>{-.5}};
   std::span<const Vector<float, 1>> s = input;
   ModelParameters parameters(&m, std::valarray{0.f, 1.f, .2f, 0.f, 2.f});
-  TrainingPass fp(&m, s, parameters, SquaredLoss{});
+  TrainingPass fp(s, parameters, SquaredLoss{});
   EXPECT_THAT(fp.result(), ::testing::ElementsAre(-.3));
   EXPECT_THAT(fp.BackPass(Vector<float, 1>{1}).parameter_gradients,
               ::testing::ElementsAre(::testing::FloatNear(-3.64, .01f), 0.78,
@@ -60,7 +60,7 @@ TEST(RnnTrainingTest, NewImplementation) {
   EXPECT_THAT(m(data, ModelParameters(&m, 1)), ::testing::ElementsAre(10));
   ModelParameters parameters(&m, 1);
   std::span<const Vector<float, 1>> span = data;
-  TrainingPass forward_pass(&m, span, parameters, SquaredLoss{});
+  TrainingPass forward_pass(span, parameters, SquaredLoss{});
   EXPECT_THAT(forward_pass.result(), ::testing::ElementsAre(10));
   auto parameter_gradients =
       forward_pass.BackPass(Vector<float, 1>{2}).parameter_gradients;

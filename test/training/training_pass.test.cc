@@ -22,7 +22,9 @@ TEST(TrainingPassTest, Basic) {
       Model<Linear<Vector<float, 1>, 2>>() | layers::Relu | layers::Linear<1>;
   Vector<float, 1> input(2);
   uchen::training::TrainingPass forward_pass(
-      &model, input, {&model, {1, -1, 1, -1, -3, 3, -3}}, SquaredLoss{});
+      input,
+      ModelParameters<decltype(model)>{&model, {1, -1, 1, -1, -3, 3, -3}},
+      SquaredLoss{});
   auto [loss, input_gradients, parameter_gradients] =
       forward_pass.BackPass(Vector<float, 1>{-1});
   EXPECT_NEAR(loss, 49, .1);
@@ -38,7 +40,7 @@ TEST(TrainingPassTest, GradientCalculator) {
   EXPECT_THAT(m({.5, 1.5}, parameters), ::testing::ElementsAre(3, 3, 3));
   SquaredLoss loss_fn;
   Vector<float, 2> input = {.5f, 1.5f};
-  TrainingPass fp(&m, input, parameters, loss_fn);
+  TrainingPass fp(input, parameters, loss_fn);
   auto [loss, input_gradients, parameter_gradients] =
       fp.BackPass(Vector<float, 3>{2, 3, 4});
 

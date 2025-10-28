@@ -316,7 +316,7 @@ class Training {
 
     void operator()() {
       for (const auto& [input, y_hat] : batch_) {
-        TrainingPass fpr(model_, input, parameters_, loss_fn_);
+        TrainingPass fpr( input, parameters_, loss_fn_);
         auto [loss, _, per_run_gradients] = fpr.BackPass(y_hat);
         gradients_ += per_run_gradients;
         loss_ += loss;
