@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@v6
     - name: Run tests
       env:
         CC: clang-18
@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@v6
     - name: Run tests
       env:
         CC: clang-18
@@ -34,7 +34,7 @@ jobs:
     container: gcc:12.4.0
 
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@v6
     - name: Install Bazelisk
       run: |
         apt update && apt upgrade -y && apt install curl -y && \
@@ -50,7 +50,7 @@ jobs:
     container: gcc:14.3.0
 
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@v6
     - name: Install Bazelisk
       run: |
         apt update && apt upgrade -y && apt install curl -y && \
@@ -65,7 +65,7 @@ jobs:
     runs-on: macos-latest
 
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@v6
     - name: Run tests
       run: bazel test --test_output=errors --cxxopt="-Wall" --cxxopt="-Werror" //test/...
 
@@ -74,7 +74,7 @@ jobs:
     runs-on: windows-latest
 
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@v6
     - name: Run tests
       run: bazel test --test_output=errors --cxxopt="/WX" //test/...
 
