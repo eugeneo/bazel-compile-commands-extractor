@@ -5,7 +5,7 @@ module(name = "uchen-core", version = "0.1", compatibility_level = 1)
 
 bazel_dep(name = "abseil-cpp", version = "20250814.1")
 bazel_dep(name = "googletest", version = "1.17.0.bcr.2")
-bazel_dep(name = "google_benchmark", version = "1.9.4")
+bazel_dep(name = "google_benchmark", version = "1.9.5")
 bazel_dep(name = "rules_cc", version = "0.2.16")
 
 # Highway - is not updated often enough
