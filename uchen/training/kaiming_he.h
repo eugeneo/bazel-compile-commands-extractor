@@ -18,7 +18,7 @@
 
 namespace uchen::training {
 
-inline absl::AnyInvocable<float()> UniformDistribution(
+inline absl::AnyInvocable<float()> StandardNormalDistribution(
     const std::optional<int>& seed = std::nullopt) {
   int s = 42;
   if (seed.has_value()) {
@@ -28,14 +28,14 @@ inline absl::AnyInvocable<float()> UniformDistribution(
     s = rd();
   }
   std::mt19937 gen(s);  // mersenne_twister_engine seeded with rd()
-  std::uniform_real_distribution<> distrib(0, 1);
+  std::normal_distribution<float> distrib(0.0f, 1.0f);
   return [gen, distrib]() mutable { return distrib(gen); };
 }
 
 template <typename M>
 ModelParameters<M> KaimingHeInitializedParameters(
-    const M* model,
-    absl::AnyInvocable<float()> distribution = UniformDistribution());
+    const M* model, absl::AnyInvocable<float()> distribution =
+                        StandardNormalDistribution());
 
 namespace internal {
 
@@ -138,7 +138,7 @@ template <typename M>
 ModelParameters<M> KaimingHeInitializedParameters(const M* model, int seed) {
   return ModelParameters<M>(
       model, std::make_shared<internal::KaimingHeParameterStore<M>>(
-                 model, std::move(UniformDistribution(seed))));
+                 model, std::move(StandardNormalDistribution(seed))));
 }
 
 }  // namespace uchen::training
