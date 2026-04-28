@@ -27,6 +27,18 @@ cc_test(
 )
 
 cc_test(
+    name = "conv_input_grad_repro_test",
+    srcs = ["conv_input_grad_repro.test.cc"],
+    deps = [
+        "//uchen:convolution",
+        "@abseil-cpp//absl/log",
+        "@abseil-cpp//absl/log:globals",
+        "@abseil-cpp//absl/log:initialize",
+        "@googletest//:gtest",
+    ],
+)
+
+cc_test(
     name = "grad_e2e_test",
     size = "small",
     srcs = ["grad.e2e.test.cc"],
