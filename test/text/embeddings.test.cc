@@ -20,7 +20,7 @@ namespace uchen::text::testing {
 
 TEST(EmbeddingsTest, Test) {
   Model model = Embeddings<3, 3, 3>;
-  EXPECT_EQ(model.all_parameters_count(), 9);
+  EXPECT_EQ(model.all_parameters_count(), 9u);
   std::array<uint32_t, 3> tokens = {0, 2, 0};
   ModelParameters parameters(&model, {1, 2, 3, 4, 5, 6, 7, 8, 9});
   EXPECT_THAT(model(tokens, parameters),

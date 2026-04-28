@@ -51,7 +51,7 @@ TEST(ParametersTest, LayerForIndexSimpleTest) {
     calculated.emplace_back(internal::LayerIndexes<M>::layer_for_index(i));
   }
   EXPECT_THAT(calculated, ::testing::ElementsAre(0, 0, 0));
-  EXPECT_EQ(internal::LayerIndexes<M>::layer_for_index(1000), 1);
+  EXPECT_EQ(internal::LayerIndexes<M>::layer_for_index(1000), 1u);
 }
 
 TEST(ParametersTest, LayerForIndexEvenCount) {
@@ -63,7 +63,7 @@ TEST(ParametersTest, LayerForIndexEvenCount) {
   }
   EXPECT_THAT(calculated,
               ::testing::ElementsAre(0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1));
-  EXPECT_EQ(internal::LayerIndexes<M>::layer_for_index(1000), 2);
+  EXPECT_EQ(internal::LayerIndexes<M>::layer_for_index(1000), 2u);
 }
 
 TEST(ParametersTest, LayerForIndexFullTest) {

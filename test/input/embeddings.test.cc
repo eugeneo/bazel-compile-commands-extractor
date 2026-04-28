@@ -73,7 +73,7 @@ TEST(EmbeddingTest, EmbedsTooLong) {
 template <size_t C>
 _Float16 CharacterValue(Vector<_Float16, C> v, size_t i) {
   std::valarray<_Float16> c(_Float16(0), 128);
-  for (int i = 0; i < c.size(); ++i) {
+  for (size_t i = 0; i < c.size(); ++i) {
     c[i] = i + 1;
   }
   const size_t classes = SourceFileTokenEncoder<_Float16, 1>::Classes;

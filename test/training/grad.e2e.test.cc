@@ -37,14 +37,14 @@ TEST(GradientDescentTest, LinearRegression) {
   auto inputs = GenerateLinearSeq<float>(-10, 0, 1, -0.5, 0);
   auto second_half = GenerateLinearSeq<float>(0, 10, 1, 1.5, 0);
   std::copy(second_half.begin(), second_half.end(), std::back_inserter(inputs));
-  EXPECT_EQ(model.all_parameters_count(), 7);
+  EXPECT_EQ(model.all_parameters_count(), 7u);
   std::vector validation = {inputs.front(), inputs.back()};
   Training training(&model, {&model, {0, 0, -5, 5, 0, 0, 0}});
   TrainingData<Vector<float, 1>, Vector<float, 1>> data(inputs.begin(),
                                                         inputs.end());
   for (size_t generation = 1; training.Loss(data) > 0.0001; ++generation) {
     training = training.Generation(data, 0.001);
-    ASSERT_LT(generation, 500);
+    ASSERT_LT(generation, 500u);
   }
   ModelParameters parameters = training.parameters();
   EXPECT_NEAR(model({-20}, parameters)[0], 10, 0.15);
@@ -63,7 +63,7 @@ TEST(GradientDescentTest, TwoXPlusOne) {
   };
   Training t(&model, {&model, {0, -20}});
   for (size_t generation = 1; t.Loss(validation) > 0.0001; ++generation) {
-    ASSERT_LT(generation, 500);
+    ASSERT_LT(generation, 500u);
     generation += 1;
     t = t.Generation(training, .1);
   }
@@ -96,7 +96,7 @@ TEST(GradientDescentTest, ConvolutionWithAdam) {
   Training r{&model, parameters, SquaredLoss(), AdamOptimizer(&model)};
   size_t generation = 1;
   for (; r.Loss(training) > 0.1e-5f; ++generation) {
-    ASSERT_LT(generation, 150);
+    ASSERT_LT(generation, 150u);
     r = r.Generation(training, 0.5);
   }
 }

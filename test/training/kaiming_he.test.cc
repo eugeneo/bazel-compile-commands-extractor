@@ -47,7 +47,7 @@ TEST(KaimingHeTest, RandomParameters) {
       diff_count++;
     }
   }
-  EXPECT_GT(diff_count, 80) << p;
+  EXPECT_GT(diff_count, 80u) << p;
 }
 
 }  // namespace

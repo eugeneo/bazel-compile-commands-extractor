@@ -80,24 +80,24 @@ TEST(ModelTest, SingleLayer) {
 TEST(ModelTest, TwoLayers) {
   Model<TestInputLayer, TestLayer<3>> model(
       std::make_tuple(TestInputLayer(), TestLayer<3>()));
-  EXPECT_EQ(model.kLayers, 2);
-  EXPECT_EQ(decltype(model)::L<1>::parameter_count, 3);
+  EXPECT_EQ(model.kLayers, 2u);
+  EXPECT_EQ(decltype(model)::L<1>::parameter_count, 3u);
 }
 
 TEST(ModelTest, FourLayers) {
   Model<TestInputLayer, TestLayer<3>, TestLayer<2>, TestLayer<4>> model =
       Model(std::make_tuple(TestInputLayer(), TestLayer<3>(), TestLayer<2>(),
                             TestLayer<4>()));
-  EXPECT_EQ(model.kLayers, 4);
-  EXPECT_EQ(model.all_parameters_count(), 9);
-  EXPECT_EQ(decltype(model)::L<1>::parameter_count, 3);
-  EXPECT_EQ(decltype(model)::L<3>::parameter_count, 4);
+  EXPECT_EQ(model.kLayers, 4u);
+  EXPECT_EQ(model.all_parameters_count(), 9u);
+  EXPECT_EQ(decltype(model)::L<1>::parameter_count, 3u);
+  EXPECT_EQ(decltype(model)::L<3>::parameter_count, 4u);
 }
 
 TEST(ModelTest, Piping) {
   auto model = kTestModel | kTestLayer<3> | kTestLayer<2> | kTestLayer<4>;
-  EXPECT_EQ(model.kLayers, 4);
-  EXPECT_EQ(model.all_parameters_count(), 20);
+  EXPECT_EQ(model.kLayers, 4u);
+  EXPECT_EQ(model.all_parameters_count(), 20u);
   EXPECT_EQ(model(5, {&model, {1,  2,  3,  4,  5,  6,  7,  8,  9,  10,
                                11, 12, 13, 14, 15, 16, 17, 18, 19, 20}}),
             220);
@@ -106,8 +106,8 @@ TEST(ModelTest, Piping) {
 TEST(ModelTest, PipingLayers) {
   auto layers = kTestLayer<1> | kTestLayer<2>;
   auto model = kTestModel | layers | layers;
-  EXPECT_EQ(model.kLayers, 5);
-  EXPECT_EQ(model.all_parameters_count(), 20);
+  EXPECT_EQ(model.kLayers, 5u);
+  EXPECT_EQ(model.all_parameters_count(), 20u);
   EXPECT_EQ(model(5, {&model, {1,  2,  3,  4,  5,  6,  7,  8,  9,  10,
                                11, 12, 13, 14, 15, 16, 17, 18, 19, 20}}),
             220);

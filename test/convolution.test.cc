@@ -310,8 +310,8 @@ TEST(ConvolutionLayerTest, Forward) {
   data[4 * (3 * 5 + 1) + 1 + 100] = -7;
   data[4 * (3 * 5 + 2) + 1 + 100] = 11;
   uchen::ModelParameters parameters{&model, parameter_store};
-  EXPECT_EQ(parameters.size(), 400);
-  EXPECT_EQ(parameters.layer_parameters<1>().size(), 400);
+  EXPECT_EQ(parameters.size(), 400u);
+  EXPECT_EQ(parameters.layer_parameters<1>().size(), 400u);
   auto result = model(input, parameters);
   std::array row2 = {result(1, 0, 2), result(1, 1, 2), result(1, 2, 2),
                      result(1, 3, 2), result(1, 4, 2)};
@@ -348,7 +348,7 @@ TEST(ConvolutionLayerTest, Flatten) {
   uchen::convolution::Flatten<uchen::convolution::ReluFilter> filter;
   ConvolutionInput<4, 3, 3> inp;
   auto vector = filter(inp);
-  EXPECT_EQ(vector.size(), 36);
+  EXPECT_EQ(vector.size(), 36u);
   static_assert(
       std::is_same_v<decltype(filter(inp)), uchen::Vector<float, 4 * 3 * 3>>);
 }

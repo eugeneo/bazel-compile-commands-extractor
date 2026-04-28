@@ -29,10 +29,10 @@ TEST(FloatTensorTest, Tensor3d) {
 TEST(FloatTensorTest, Projection) {
   FloatTensor t = IotaTensor<2, 8, 4>();
   TensorProjection projection = TensorProjection::dim_slice(t, 1, 4, 4);
-  EXPECT_EQ(projection.rank(), 3);
-  EXPECT_EQ(projection.dim(0), 2);
-  EXPECT_EQ(projection.dim(1), 4);
-  EXPECT_EQ(projection.dim(2), 4);
+  EXPECT_EQ(projection.rank(), 3u);
+  EXPECT_EQ(projection.dim(0), 2u);
+  EXPECT_EQ(projection.dim(1), 4u);
+  EXPECT_EQ(projection.dim(2), 4u);
   EXPECT_EQ(projection(0, 0, 0), t(0, 4, 0));
   EXPECT_EQ(projection(0, 0, 1), t(0, 4, 1));
   EXPECT_EQ(projection(0, 1, 0), t(0, 5, 0));

@@ -108,7 +108,7 @@ struct TestStream {
 
 TEST(RnnTest, Model) {
   constexpr Model m = layers::Rnn<TestStream, 2>(layers::Linear<2>);
-  EXPECT_EQ(m.all_parameters_count(), 14);
+  EXPECT_EQ(m.all_parameters_count(), 14u);
   auto out =
       m({},
         {&m, {.1, -.1, .2, -.2, .3, -.3, .4, -.4, .5, -.5, .6, -.6, .7, -.7}});

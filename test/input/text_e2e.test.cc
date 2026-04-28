@@ -34,7 +34,7 @@ TEST(TextE2ETest, TokenizerLayer) {
       model1 | layers::TokenEncoder<10, SourceFileTokenEncoder<float, 5>>;
   ModelParameters parameters2(&model2, {});
   auto encoded = model2("int main() { return 0; }", parameters2);
-  EXPECT_EQ(encoded.size(), 3200);
+  EXPECT_EQ(encoded.size(), 3200u);
   std::set<size_t> non_zeroes = {44,   113,  183,  192,  368,  420,  492,  561,
                                  576,  651,  716,  768,  992,  1024, 1333, 1384,
                                  1463, 1528, 1536, 1603, 1664, 1940, 1984, 2274,
@@ -49,7 +49,7 @@ TEST(TextE2ETest, TokenizerToOnehot) {
   auto model = layers::TextTokenizer<SourceFileTokenizer> |
                layers::TokenEncoder<10, SourceFileTokenEncoder<float, 5>> |
                ::uchen::layers::Linear<2>;
-  EXPECT_EQ(model.all_parameters_count(), 6402);
+  EXPECT_EQ(model.all_parameters_count(), 6402u);
   std::vector<std::vector<float>> data;
   data.resize(2);
   for (size_t i = 0; i < data.size(); ++i) {
