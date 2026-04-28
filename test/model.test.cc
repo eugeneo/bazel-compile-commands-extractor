@@ -73,7 +73,7 @@ constexpr Layer<TestLayerDesc<ParCount>> kTestLayer;
 
 TEST(ModelTest, SingleLayer) {
   Model<TestInputLayer> model;
-  EXPECT_EQ(model.kLayers, 1);
+  EXPECT_EQ(model.kLayers, 1u);
   EXPECT_EQ(model(5, ModelParameters(&model, {})), 10.f);
 }
 
