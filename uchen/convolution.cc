@@ -363,11 +363,17 @@ V InputGradients(D d, const float* HWY_RESTRICT output_gradients,
   V v = hn::Zero(d);
   for (int output_channel = 0; output_channel < options.output_channels;
        ++output_channel) {
-    int kernel_data_index = kernel_first_element_offset +
-                            output_channel * options.kernel_height *
-                                options.kernel_width * options.input_channels;
-    int output_el = output_base + output_channel;
+    int kernel_channel_base =
+        kernel_first_element_offset +
+        output_channel * options.kernel_height * options.kernel_width *
+            options.input_channels;
+    int output_channel_base = output_base + output_channel;
     for (int y = min_y; y < max_y; ++y) {
+      int kernel_data_index =
+          kernel_channel_base +
+          (y - min_y) * options.kernel_width * options.input_channels;
+      int output_el = output_channel_base -
+                      (y - min_y) * output_cols * options.output_channels;
       for (int x = min_x; x < max_x; ++x) {
         v = hn::MulAdd(hn::Set(d, output_gradients[output_el]),
                        hn::Load(d, parameters + kernel_data_index), v);

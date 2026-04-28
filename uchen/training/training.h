@@ -142,6 +142,9 @@ class TrainingData {
     store_ = std::make_shared<InlineStore<value_type>>(begin_it, end_it);
   }
 
+  TrainingData(std::span<const std::pair<Input, Expected>> data)
+      : TrainingData(data.begin(), data.end()) {}
+
   explicit TrainingData(std::shared_ptr<Store<value_type>> store)
       : store_(std::move(store)) {}
 
