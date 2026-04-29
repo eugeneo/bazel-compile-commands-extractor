@@ -1131,6 +1131,16 @@ def _convert_compile_commands(aquery_output):
     Crucially, this de-Bazels the compile commands it takes as input, leaving something clangd can understand. The result is a command that could be run from the workspace root directly, with no bazel-specific environment variables, etc.
     """
 
+    # Drop header-only syntax-check actions (Bazel 9+ emits these alongside real compiles).
+    # They run with -fsyntax-only against a header (-x*-header) producing a *.processed validation output,
+    # so they have no source file in their arguments and would trip _get_files. The header itself will
+    # already be associated with a real source's compile command via _get_headers, so dropping is safe.
+    _header_lang_args = ('-xc-header', '-xc++-header', '-xobjective-c-header', '-xobjective-c++-header')
+    aquery_output.actions = [
+        action for action in aquery_output.actions
+        if not ('-fsyntax-only' in action.arguments and any(arg in _header_lang_args for arg in action.arguments))
+    ]
+
     # Tag actions as external if we're going to need to know that later.
     if {exclude_headers} == "external" and not {exclude_external_sources}:
         targets_by_id = {target.id : target.label for target in aquery_output.targets}
